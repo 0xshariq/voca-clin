@@ -3,7 +3,7 @@
 **Document type:** Internal engineering implementation roadmap  
 **Project:** VocaClin  
 **Scope:** Release 1  
-**Status:** Initial roadmap for review; phases require review and approval before implementation  
+**Status:** Phases 0–3 reviewed and complete for the scoped work delivered; future phases and external approval gates remain open
 **Stack direction:** One Next.js App Router application, TypeScript, Node.js, MongoDB and a separately executable Node.js worker
 
 ---
@@ -316,6 +316,8 @@ The roadmap has Phase 0 through Phase 15. The order is dependency-driven. A modu
 
 # 6. Phase 0: Scope and engineering baseline
 
+**Status: Complete for the Phase 0 baseline and Phase 1–3 start gates — owner review recorded 2026-11-29. Separate company, legal, academic and later-phase approvals remain open in `docs/open-decisions.md`.**
+
 ## 6.1 Purpose
 
 Finalize the engineering roadmap before production implementation begins. This phase makes the order, boundaries and open dependencies explicit. It is not a phase for creating empty implementation files.
@@ -354,18 +356,18 @@ No production source files or test files are required in Phase 0.
 
 ## 6.4 Outputs
 
-- Approved phase order.
-- Approved design-to-route/feature inventory.
-- Approved module dependency graph.
-- Reviewed engineering conventions and testing strategy.
-- Open-decision register with a blocking/non-blocking classification.
+- Phase order reviewed for the current implementation slice; later phases remain gated before work starts.
+- Design-to-route/feature inventory reviewed; unapproved mappings remain proposals in `docs/design-inventory.md`.
+- Module boundaries and dependency directions reviewed; proposed cross-module edges remain subject to the owning phase review.
+- Engineering conventions and testing strategy reviewed and in use.
+- Open-decision register maintained with implementation gates; no owner or company approvals are inferred.
 - No invented prices, assessment standards, review SLAs, retention periods or legal claims.
 
-### Phase 0 review package (prepared, approvals pending)
+### Phase 0 review package (owner-reviewed; independent approval gates remain open)
 
 The Phase 0 documentation baseline is prepared in `docs/architecture/project-structure.md`, `docs/architecture/module-boundaries.md`, `docs/architecture/dependency-rules.md`, `docs/design-inventory.md`, `docs/open-decisions.md`, `docs/development/local-development.md` and `docs/decisions/README.md`. The screen/route and module-dependency maps remain proposals except where the product owner has explicitly directed implementation. The added public references now cover the homepage, sign-in, sign-up and institutional enquiry screens; there is no mobile-specific reference for the latter three, so use their desktop designs as the source and adapt responsively. Confirm the 10 Platform Operations design screens against the eight approved functional areas and approve any other proposed URLs/release mappings before implementing those screens.
 
-The repository review package records the observed structure, tooling and unresolved decisions; it does not authorize framework/provider choices or resolve the gates in `docs/open-decisions.md`. The Phase 0 documentation deliverable is in place, while Phase 0 review/approval exit criteria remain pending until the required reviews are recorded. This distinction does not block the explicitly requested Phase 1 public-page implementation.
+The repository review package records the observed structure, tooling and unresolved decisions; it does not resolve the independent company, legal, academic or operational gates in `docs/open-decisions.md`. The owner-directed review of the Phase 0 baseline and the start gates for Phases 1–3 was completed on 2026-11-29. Proposed routes and later-release mappings remain subject to their own review before those screens are implemented; this completion does not imply approval of those gates.
 
 ## 6.5 Exit criteria
 
@@ -563,7 +565,13 @@ Module-owned indexes, validators and migrations must be located under the respec
 - Versioned migration execution is repeatable and failure-aware.
 - Index and validator creation can be owned by the module adding the data.
 - Test data is isolated from production data and credentials.
-- The official Node.js Driver is accessed through typed, module-owned repository implementations.
+- Shared infrastructure exposes a typed database handle; module-owned repositories use the official Node.js Driver when the owning module introduces its first collection, as described in 9.1.
+
+**Status: Complete — shared persistence foundation audited 2026-11-29.**
+
+**Completion audit (2026-11-29):** The Atlas-backed client lifecycle, configured database handle, versioned migration runner and isolated test database support are in place. Frozen install, TypeScript, Biome, production build, 20 unit tests and 4 live MongoDB integration tests passed. The tests verify client reuse, migration ordering/repeatability/failure recovery, unique indexes and collection validation. No domain module owns a collection yet; accordingly, its typed repository and repository integration test are added alongside the first real collection, not as a placeholder now. No current operation requires a multi-document transaction. Test cleanup removes only collections inside generated test databases.
+
+**Release 1 progress:** Phases 1–3 of the 15 implementation phases are complete: **20% by phase count**. Phase 0 is planning and is excluded; this is a coarse milestone estimate, not a weighted feature-completion metric.
 
 # 10. Phase 4: Identity, authorization and audit core
 

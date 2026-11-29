@@ -23,3 +23,12 @@ Use `withRequestContext` at a server request boundary to create an isolated UUID
 - `pnpm typecheck`
 - `pnpm test`
 - `pnpm lint`
+
+## MongoDB persistence
+
+- `getDatabase()` from `infrastructure/persistence/mongodb` is the shared database entry point. It returns the configured `Db`; module code must not create its own `MongoClient`.
+- The MongoDB Atlas integration supplies `MONGODB_URI`. `MONGODB_DATABASE` optionally selects a database and defaults to `voca_clin`. Both values are validated on the server and connection details are never included in validation errors or logs.
+- A module owns its migrations, collection validators and indexes under that module's `infrastructure/persistence/mongodb/` directory. Migration `version` identifiers are stable and lexically sortable; `up` functions must be idempotent so failed migrations can safely be retried.
+- Apply migrations explicitly through `runMigrations(database, migrations)` in a single migration process. Do not run schema changes on request startup. Use transactions only when a concrete multi-document invariant requires them.
+- Database integration tests use a fresh `vc_test_<id>` database per test and drop only its test-owned collections. Point `MONGODB_URI` at a development or dedicated test deployment, never production.
+- Run `pnpm test:database` separately from the unit suite; it requires a reachable MongoDB URI.

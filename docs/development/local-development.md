@@ -20,9 +20,13 @@ Use the repository's declared package manager and scripts. This phase configures
 5. Install Playwright Chromium once if needed with `pnpm exec playwright install chromium`, then run `pnpm test:e2e`.
 6. Run `pnpm build` for a production build. Do not use it to start the development preview.
 
-No application environment variables are required for the Phase 1 foundation. Do not commit `.env` files, secrets, user data or copied credentials. Production integrations and providers must be approved and connected in their relevant phases.
+Phase 1 required no application environment variables. Phase 3 uses `MONGODB_URI` from the connected MongoDB Atlas integration; for local development, set it to a local MongoDB URI. `MONGODB_DATABASE` optionally selects the app database and defaults to `voca_clin`. Do not commit `.env` files, secrets, user data or copied credentials.
+
+## MongoDB integration tests
+
+Run `pnpm test:database` with `MONGODB_URI` pointed at a development Atlas deployment or dedicated test deployment. Each test creates a random `vc_test_<id>` database and drops only its test-owned collections during cleanup. The suite must never use production connection strings or production credentials. Set `MONGODB_DATABASE` only when the application database should differ from `voca_clin`.
 
 ## Still open
 
 - Product-owner review gates for proposed feature routes and R1/later-release mappings remain open; the public homepage was explicitly authorized as a Phase 1 presentation surface.
-- Database provider/hosting, authentication provider approval, production hosting, worker/queue hosting and CI remain later-phase decision gates in `scope.md`.
+- Production database hosting/environment strategy, authentication provider approval, production hosting, worker/queue hosting and CI remain later-phase decision gates in `scope.md`.
