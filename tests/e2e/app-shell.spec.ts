@@ -52,7 +52,9 @@ test("Explore learning links reach the section and cards have accessible names",
   await expect(page).toHaveURL(/#explore-learning$/);
 });
 
-test("clicking a non-button input addon focuses its control", async ({ page }) => {
+test("clicking a non-button input addon focuses its control", async ({
+  page,
+}) => {
   await page.goto("/sign-in");
 
   const password = page.getByLabel("Password");
