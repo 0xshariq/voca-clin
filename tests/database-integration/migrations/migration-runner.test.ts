@@ -158,22 +158,24 @@ describe("MongoDB migration runner", () => {
     );
   });
 
-  it("serializes concurrent runs for the same database handle", async () => {
+  it("serializes concurrent runs across distinct handles for the same database", async () => {
     let executions = 0;
     const migration: MongoMigration = {
       version: "004-concurrent-run",
       description: "Verify in-process migration serialization",
       async up(database) {
         executions += 1;
+        await new Promise((resolve) => setTimeout(resolve, 25));
         await database
           .collection<{ _id: string }>("concurrency_probe")
           .insertOne({ _id: "once" });
       },
     };
+    const secondHandle = database.client.db(database.databaseName);
 
     const results = await Promise.all([
       runMigrations(database, [migration]),
-      runMigrations(database, [migration]),
+      runMigrations(secondHandle, [migration]),
     ]);
 
     expect(executions).toBe(1);

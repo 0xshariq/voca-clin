@@ -1,13 +1,13 @@
 import "server-only";
 
-import type { Db } from "mongodb";
+import type { Db, MongoClient } from "mongodb";
 import {
   type MongoMigration,
   type MongoMigrationRecord,
   mongoMigrationCollectionName,
 } from "./migration";
 
-const migrationQueues = new WeakMap<Db, Promise<void>>();
+const migrationQueues = new WeakMap<MongoClient, Map<string, Promise<void>>>();
 
 export type MigrationRunResult = Readonly<{
   applied: readonly string[];
@@ -18,13 +18,20 @@ export function runMigrations(
   database: Db,
   migrations: readonly MongoMigration[],
 ): Promise<MigrationRunResult> {
-  const previousRun = migrationQueues.get(database) ?? Promise.resolve();
+  let databaseQueues = migrationQueues.get(database.client);
+  if (!databaseQueues) {
+    databaseQueues = new Map();
+    migrationQueues.set(database.client, databaseQueues);
+  }
+
+  const databaseName = database.databaseName;
+  const previousRun = databaseQueues.get(databaseName) ?? Promise.resolve();
   const currentRun = previousRun.then(() =>
     applyMigrations(database, migrations),
   );
 
-  migrationQueues.set(
-    database,
+  databaseQueues.set(
+    databaseName,
     currentRun.then(
       () => undefined,
       () => undefined,
