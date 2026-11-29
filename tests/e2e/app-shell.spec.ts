@@ -52,17 +52,18 @@ test("Explore learning links reach the section and cards have accessible names",
   await expect(page).toHaveURL(/#explore-learning$/);
 });
 
-test("clicking a non-button input addon focuses its control", async ({
+test("authentication screens provide an accessible skip target and email sign-in", async ({
   page,
 }) => {
   await page.goto("/sign-in");
 
-  const password = page.getByLabel("Password");
-  await expect(password).toBeVisible();
-  await page
-    .locator('.access-input-wrap [data-slot="input-group-addon"]')
-    .click();
-  await expect(password).toBeFocused();
+  const skipLink = page.getByRole("link", { name: "Skip to authentication" });
+  await expect(skipLink).toBeVisible();
+  await skipLink.click();
+  await expect(page).toHaveURL(/#auth-form$/);
+  await expect(page.locator("#auth-form")).toBeFocused();
+  await expect(page.getByLabel("Email address")).toBeVisible();
+  await expect(page.getByRole("button", { name: /Google/ })).toHaveCount(0);
 });
 
 test("mobile navigation reaches the how-it-works section", async ({ page }) => {
@@ -95,19 +96,33 @@ test("public access and enquiry screens render their designed entry states", asy
 }) => {
   await page.goto("/sign-in");
   await expect(
-    page.getByRole("heading", { name: "Welcome back" }),
+    page.getByRole("region", { name: "Welcome back" }),
   ).toBeVisible();
   await expect(page.getByLabel("Email address")).toBeVisible();
+  await expect(page.getByRole("button", { name: /Google/ })).toHaveCount(0);
 
   await page.goto("/sign-up");
   await expect(
-    page.getByRole("heading", { name: "Create your account" }),
+    page.getByRole("region", { name: "Create your account" }),
   ).toBeVisible();
-  await expect(page.getByLabel("First name")).toBeVisible();
+  await expect(page.getByLabel("Email address")).toBeVisible();
+  await expect(page.getByLabel("Password")).toBeVisible();
+  await expect(page.getByRole("button", { name: /Google/ })).toHaveCount(0);
 
   await page.goto("/institutions/enquiry");
   await expect(
     page.getByRole("heading", { name: "Your enquiry" }),
   ).toBeVisible();
   await expect(page.getByLabel("Organisation name *")).toBeVisible();
+});
+
+test("private routes redirect members and keep staff pages closed", async ({
+  page,
+}) => {
+  const adminResponse = await page.goto("/admin");
+  expect(adminResponse?.status()).toBe(404);
+
+  await page.goto("/learn");
+  await expect(page).toHaveURL(/\/sign-in\?redirect_url=/);
+  await expect(page.getByLabel("Email address")).toBeVisible();
 });

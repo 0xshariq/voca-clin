@@ -11,10 +11,12 @@
     "format": "biome format --write .",
     "test": "vitest run",
     "test:database": "vitest run --config vitest.database.config.mts",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "db:migrate:phase4": "node --conditions=react-server --import tsx scripts/migrate-phase4.ts"
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",
+    "@clerk/nextjs": "^7.10.10",
     "@shadcn/react": "^0.3.1",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
@@ -40,6 +42,7 @@
     "@types/react-dom": "^19",
     "babel-plugin-react-compiler": "1.0.0",
     "tailwindcss": "4.3.3",
+    "tsx": "^4.23.15",
     "typescript": "^5",
     "vitest": "^5.1.1"
   },

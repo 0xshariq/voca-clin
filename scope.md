@@ -579,7 +579,7 @@ Module-owned indexes, validators and migrations must be located under the respec
 
 Implement the internal identity foundation and the minimum staff governance/audit controls before protected personal, institutional and administrative workflows are built.
 
-This phase establishes the initial core of `identity-access`, `platform-operations` and `audit-oversight`. Their remaining user-facing and operational capabilities are completed later.
+This phase establishes the initial core of `identity-access`, `platform-operations` and `audit-oversight`. Their remaining user-facing and operational capabilities are completed later. The product owner approved Clerk (APP-04) and selected a hash chain with an external anchor on 2026-11-29; session/MFA values and the role-permission matrix remain owner-provided, and the external anchor destination is still to be selected.
 
 ## 10.2 Implementation order
 
@@ -2194,7 +2194,6 @@ These items are not to be guessed. They must be resolved before the implementati
 | APP-01 | Ricoz approval for Next.js backend exception; fallback Express.js uses same domain/application layers | Final backend framework approval/deployment |
 | APP-02 | Ricoz approval for Vercel-first deployment | Production hosting |
 | APP-03 | Managed MongoDB provider/hosting approval; search choice depends on it | Production DB/search |
-| APP-04 | Ricoz approval for Clerk | Production authentication |
 | APP-05 | Worker hosting: Vercel Daemons or managed container host | Production worker deployment |
 | APP-06 | BullMQ + managed Redis candidate/provider approval | Durable worker queue |
 | SPEC-01 | First profession pathways | Launch curriculum/content and goal catalogs |
@@ -2230,6 +2229,8 @@ These items are not to be guessed. They must be resolved before the implementati
 | LEG-06 | Jurisdiction-specific security/privacy notification duties | Incident-response legal procedures |
 
 Company approval and legal review are separate from product-owner architecture approval. A technically implemented foundation is not permission to make unsupported legal, academic or regulatory claims.
+
+**Resolved owner decision:** APP-04 — Clerk approved for Release 1 on 2026-11-29. This approves the provider adapter and auth UI; it does not close the staff session/MFA, permission-matrix or audit-anchor-location gates.
 
 ---
 
@@ -2281,7 +2282,7 @@ Use this table during implementation. Do not mark a phase complete on the basis 
 | 1 | Audited 2026-11-29 | Complete | Frozen install, TypeScript, Biome, 17 unit tests, production build, 5 E2E tests | Yes | Responsive shell and approved design references verified at desktop and mobile sizes |
 | 2 | Audited 2026-11-29 | Complete | TypeScript, lint, unit tests, production build | Yes | Server-only env access, Zod validation, safe errors, request context and logging implemented; composition root deferred until concrete services exist |
 | 3 | Audited 2026-11-29 | Complete | Historical audit: frozen install, TypeScript, Biome, production build, 20 unit tests, 4 live MongoDB tests; current review: retry test, TypeScript, Biome | Yes | Client lifecycle, separate-handle queueing coverage and isolated test database; live suite not rerun (MONGODB_URI unavailable); module-owned repository remains deferred until its first collection |
-| 4 | Pending | — | — | — | |
+| 4 | APP-04 (Clerk) and hash-chain + external-anchor approach approved 2026-11-29 | Partial (~65%) | Frozen install, TypeScript, Biome, 31 unit tests, production build, agent-browser sign-in/responsive/redirect checks; Playwright E2E blocked (missing Chromium) | No | Awaiting CLERK_WEBHOOK_SIGNING_SECRET, owner session/MFA values, role-permission matrix, external anchor destination and migration authorization; database migrations not run |
 | 5 | Pending | — | — | — | |
 | 6 | Pending | — | — | — | |
 | 7 | Pending | — | — | — | |
@@ -2294,4 +2295,4 @@ Use this table during implementation. Do not mark a phase complete on the basis 
 | 14 | Pending | — | — | — | |
 | 15 | Pending | — | — | — | |
 
-**Current status:** Phases 0–3 are complete as recorded above, based on review, implementation, test evidence and verified exit criteria—not file creation alone. Phases 4–15 remain pending and must be reviewed and approved before implementation begins.
+**Current status:** Phases 0–3 are complete as recorded above. Phase 4 is in progress at approximately 65%; its exit criteria remain unverified while the owner-provided authentication and authorization values, external audit-anchor destination and migration authorization are outstanding. Phases 5–15 remain pending.

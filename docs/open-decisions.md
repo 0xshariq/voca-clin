@@ -9,7 +9,6 @@
 | APP-01 | Ricoz approval for Next.js backend exception; otherwise Express.js with unchanged domain/application boundaries | Production backend framework and deployment |
 | APP-02 | Ricoz approval for Vercel-first deployment | Production hosting |
 | APP-03 | Production managed MongoDB provider/hosting approval; dependent search choice | Production database/search |
-| APP-04 | Ricoz approval for Clerk | Production authentication |
 | APP-05 | Worker hosting choice (Vercel Daemons or managed container host) | Production worker deployment |
 | APP-06 | BullMQ and managed Redis candidate/provider approval | Durable queue |
 | SPEC-24 | Release cadence, maintenance windows and CI/deployment tooling | Release process |
@@ -59,6 +58,13 @@ SPEC-05, SPEC-13 and SPEC-14 remain in `scope.md` as later-release or conditiona
 - **Selected for Phase 2:** Zod 4 for runtime validation and inferred contract types. This engineering selection does not resolve any product-owner, Ricoz/company, legal/security, academic or operational gate.
 - TypeScript compile-time checking is not a substitute for validating untrusted input.
 
+## Phase 4 decision record
+
+- **APP-04 — Clerk:** approved by the product owner on 2026-11-29. The provider adapter and auth UI may proceed; runtime webhook signing configuration is still required.
+- **Audit integrity approach:** selected by the product owner on 2026-11-29 as a hash chain plus an external anchor. The external anchor provider and resource/location remain unselected, so anchored integrity and separated storage access are not yet operational.
+- **SPEC-19 / SPEC-21:** the product owner will provide staff inactivity/maximum session lifetime, MFA method and recovery values. No defaults are inferred.
+- **SPEC-26 / Appendix D:** the product owner will provide the approved role-permission matrix. No default role permissions are inferred.
+
 ## Status
 
-All entries above remain open unless the decision owner records explicit approval in this register or a linked decision record and updates `scope.md`. Documentation creation, a passing check, or inclusion in a design file is not approval. Non-blocking work may continue only when it does not depend on the unresolved item.
+All entries in the tables above remain open unless the decision owner records explicit approval in this register or a linked decision record and updates `scope.md`. Documentation creation, a passing check, or inclusion in a design file is not approval. Non-blocking work may continue only when it does not depend on the unresolved item.
