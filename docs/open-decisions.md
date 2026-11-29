@@ -8,7 +8,7 @@
 |---|---|---|
 | APP-01 | Ricoz approval for Next.js backend exception; otherwise Express.js with unchanged domain/application boundaries | Production backend framework and deployment |
 | APP-02 | Ricoz approval for Vercel-first deployment | Production hosting |
-| APP-03 | Managed MongoDB provider/hosting approval; dependent search choice | Production database/search |
+| APP-03 | Production managed MongoDB provider/hosting approval; dependent search choice | Production database/search |
 | APP-04 | Ricoz approval for Clerk | Production authentication |
 | APP-05 | Worker hosting choice (Vercel Daemons or managed container host) | Production worker deployment |
 | APP-06 | BullMQ and managed Redis candidate/provider approval | Durable queue |
