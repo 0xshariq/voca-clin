@@ -378,6 +378,8 @@ The repository review package records the observed structure, tooling and unreso
 
 # 7. Phase 1: Project/tooling and web foundation
 
+**Status: Complete — audited 2026-11-29.**
+
 ## 7.1 Purpose
 
 Make the existing Next.js project a reliable, consistent development environment and establish the minimal visual foundation for the website. Do not implement business features in this phase.
@@ -444,9 +446,13 @@ Also verify clean install, development server, production build, TypeScript and 
 - No business logic is implemented in route components or UI components.
 - No monorepo `apps/` or `packages/` layout has been introduced.
 
+**Completion audit (2026-11-29):** Frozen dependency installation, TypeScript, Biome, unit tests (17 passed), production build and Playwright E2E (5 passed) all succeeded. The homepage matched the approved desktop/mobile references in a manual browser check at 1440×900 and 390×844. Existing shadcn aliases/primitives and single-app layout were verified.
+
 ---
 
 # 8. Phase 2: Server conventions, contracts and composition
+
+**Status: Complete — audited 2026-11-29.**
 
 ## 8.1 Purpose
 
@@ -500,6 +506,8 @@ Establish the small set of cross-cutting server conventions used by all modules:
 - Runtime validation convention is documented and usable.
 - Dependency composition does not create circular module imports.
 - Shared contracts are organized by capability/operation rather than giant global files.
+
+**Completion audit (2026-11-29):** Server-only environment access, Zod validation, safe error mapping, request correlation and allowlisted structured logging are implemented and covered by unit tests. Typecheck, lint, unit tests and production build passed; route/UI code has no persistence or private server imports. No concrete business services exist yet, so the composition root remains intentionally deferred as scoped.
 
 ---
 
