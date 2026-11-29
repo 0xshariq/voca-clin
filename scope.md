@@ -569,7 +569,7 @@ Module-owned indexes, validators and migrations must be located under the respec
 
 **Status: Complete — shared persistence foundation audited 2026-11-29.**
 
-**Completion audit (2026-11-29):** The Atlas-backed client lifecycle, configured database handle, versioned migration runner and isolated test database support are in place. Frozen install, TypeScript, Biome, production build, 20 unit tests and 4 live MongoDB integration tests passed. The tests verify client reuse, migration ordering/repeatability/failure recovery, unique indexes and collection validation. No domain module owns a collection yet; accordingly, its typed repository and repository integration test are added alongside the first real collection, not as a placeholder now. No current operation requires a multi-document transaction. Test cleanup removes only collections inside generated test databases.
+**Completion audit (2026-11-29; rechecked during review):** The Atlas-backed client lifecycle, configured database handle, versioned migration runner and isolated test database support are in place. The original phase audit passed frozen install, TypeScript, Biome, production build, 20 unit tests and 4 live MongoDB integration tests. Test coverage includes client reuse, controlled failed-connection cleanup/retry, migration ordering/repeatability/failure recovery, queueing across separate handles for the same client/database, unique indexes and collection validation. In this review, the controlled retry test, TypeScript and Biome passed; the live MongoDB suite could not be rerun because `MONGODB_URI` is not available in this execution environment. No domain module owns a collection yet; accordingly, its typed repository and repository integration test are added alongside the first real collection, not as a placeholder now. No current operation requires a multi-document transaction. Test cleanup removes only collections inside generated test databases.
 
 **Release 1 progress:** Phases 1–3 of the 15 implementation phases are complete: **20% by phase count**. Phase 0 is planning and is excluded; this is a coarse milestone estimate, not a weighted feature-completion metric.
 
@@ -2277,10 +2277,10 @@ Use this table during implementation. Do not mark a phase complete on the basis 
 
 | Phase | Reviewed/approved | Implemented | Tests passed | Exit criteria verified | Notes |
 |---:|---|---|---|---|---|
-| 0 | Pending | — | — | — | |
-| 1 | Pending | — | — | — | |
-| 2 | Pending | — | — | — | |
-| 3 | Pending | — | — | — | |
+| 0 | Owner baseline review 2026-11-29 | Complete | N/A — documentation phase | Yes — baseline and Phase 1–3 start gates reviewed | Independent company, legal, academic and later-phase approvals remain open |
+| 1 | Audited 2026-11-29 | Complete | Frozen install, TypeScript, Biome, 17 unit tests, production build, 5 E2E tests | Yes | Responsive shell and approved design references verified at desktop and mobile sizes |
+| 2 | Audited 2026-11-29 | Complete | TypeScript, lint, unit tests, production build | Yes | Server-only env access, Zod validation, safe errors, request context and logging implemented; composition root deferred until concrete services exist |
+| 3 | Audited 2026-11-29 | Complete | Historical audit: frozen install, TypeScript, Biome, production build, 20 unit tests, 4 live MongoDB tests; current review: retry test, TypeScript, Biome | Yes | Client lifecycle, separate-handle queueing coverage and isolated test database; live suite not rerun (MONGODB_URI unavailable); module-owned repository remains deferred until its first collection |
 | 4 | Pending | — | — | — | |
 | 5 | Pending | — | — | — | |
 | 6 | Pending | — | — | — | |
@@ -2294,4 +2294,4 @@ Use this table during implementation. Do not mark a phase complete on the basis 
 | 14 | Pending | — | — | — | |
 | 15 | Pending | — | — | — | |
 
-**Current status:** This document is an initial, detailed proposal for review. No implementation phase is marked complete by creating this file. Each phase must be discussed and approved before its implementation begins.
+**Current status:** Phases 0–3 are complete as recorded above, based on review, implementation, test evidence and verified exit criteria—not file creation alone. Phases 4–15 remain pending and must be reviewed and approved before implementation begins.
