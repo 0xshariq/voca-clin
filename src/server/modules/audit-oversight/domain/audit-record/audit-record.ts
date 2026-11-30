@@ -72,6 +72,7 @@ export function createAuditRecord(input: AuditRecord): AuditRecord {
 
   return Object.freeze({
     ...input,
+    occurredAt: new Date(input.occurredAt.getTime()),
     approvals: Object.freeze(
       input.approvals.map((approval) => Object.freeze({ ...approval })),
     ),

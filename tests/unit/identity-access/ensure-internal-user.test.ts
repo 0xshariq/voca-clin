@@ -1,7 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { ensureInternalUser } from "@/server/modules/identity-access/application/identity/ensure-internal-user";
 import type { AuthIdentity } from "@/server/modules/identity-access/domain/auth-identity/auth-identity";
-import { IdentityMappingConflictError } from "@/server/modules/identity-access/domain/errors/identity-error";
+import {
+  IdentityMappingConflictError,
+  IdentitySubjectDeletedError,
+} from "@/server/modules/identity-access/domain/errors/identity-error";
 import type { InternalUser } from "@/server/modules/identity-access/domain/user/user";
 import { createInternalUser } from "@/server/modules/identity-access/domain/user/user";
 import type {
@@ -12,6 +15,7 @@ import type {
 class InMemoryIdentityUnitOfWork implements IdentityUnitOfWork {
   private readonly users = new Map<string, InternalUser>();
   private readonly identities = new Map<string, AuthIdentity>();
+  private readonly deletedSubjects = new Set<string>();
   private tail: Promise<void> = Promise.resolve();
 
   async findIdentity(
@@ -25,7 +29,13 @@ class InMemoryIdentityUnitOfWork implements IdentityUnitOfWork {
     return this.users.get(userId) ?? null;
   }
 
-  async deactivateByIdentity() {}
+  async isIdentityDeleted(_provider: "clerk", subjectId: string) {
+    return this.deletedSubjects.has(subjectId);
+  }
+
+  async deactivateByIdentity(_provider: "clerk", subjectId: string, _at: Date) {
+    this.deletedSubjects.add(subjectId);
+  }
 
   async transact<T>(
     work: (repositories: IdentityRepositories) => Promise<T>,
@@ -62,6 +72,15 @@ class InMemoryIdentityUnitOfWork implements IdentityUnitOfWork {
             this.identities.set(key, identity);
           },
         },
+        subjectStates: {
+          isDeleted: async (_provider, subjectId) =>
+            this.deletedSubjects.has(subjectId),
+          ensureActive: async (_provider, subjectId) =>
+            !this.deletedSubjects.has(subjectId),
+          markDeleted: async (_provider, subjectId) => {
+            this.deletedSubjects.add(subjectId);
+          },
+        },
       });
     } finally {
       release();
@@ -77,6 +96,88 @@ class InMemoryIdentityUnitOfWork implements IdentityUnitOfWork {
 }
 
 describe("ensureInternalUser", () => {
+  it("does not provision a subject after its deletion was recorded", async () => {
+    const unitOfWork = new InMemoryIdentityUnitOfWork();
+    const input = { provider: "clerk" as const, subjectId: "deleted_user_1" };
+
+    await unitOfWork.deactivateByIdentity("clerk", input.subjectId, new Date());
+
+    await expect(
+      ensureInternalUser(input, { unitOfWork }),
+    ).rejects.toBeInstanceOf(IdentitySubjectDeletedError);
+    expect(unitOfWork.countUsers()).toBe(0);
+    expect(unitOfWork.countIdentities()).toBe(0);
+  });
+
+  it("returns the winner when an identity mapping conflict is readable", async () => {
+    const winner = createInternalUser({
+      id: "internal_winner_1",
+      status: "active",
+      createdAt: new Date("2026-11-30T10:00:00.000Z"),
+      updatedAt: new Date("2026-11-30T10:00:00.000Z"),
+    });
+    let lookupCount = 0;
+    const unitOfWork = {
+      isIdentityDeleted: async () => false,
+      findIdentity: async () => {
+        lookupCount += 1;
+        return lookupCount === 1 ? null : winner.id;
+      },
+      findUser: async () => winner,
+      deactivateByIdentity: async () => undefined,
+      transact: async () => {
+        throw new IdentityMappingConflictError();
+      },
+    } as unknown as IdentityUnitOfWork;
+
+    await expect(
+      ensureInternalUser(
+        { provider: "clerk", subjectId: "conflicting_subject_1" },
+        { unitOfWork },
+      ),
+    ).resolves.toEqual({ userId: winner.id, status: winner.status });
+  });
+
+  it("propagates an identity conflict when no winner can be read", async () => {
+    const conflict = new IdentityMappingConflictError();
+    const unitOfWork = {
+      isIdentityDeleted: async () => false,
+      findIdentity: async () => null,
+      findUser: async () => null,
+      deactivateByIdentity: async () => undefined,
+      transact: async () => {
+        throw conflict;
+      },
+    } as unknown as IdentityUnitOfWork;
+
+    await expect(
+      ensureInternalUser(
+        { provider: "clerk", subjectId: "unreadable_winner_1" },
+        { unitOfWork },
+      ),
+    ).rejects.toBe(conflict);
+  });
+
+  it("propagates non-conflict transaction failures", async () => {
+    const failure = new Error("database unavailable");
+    const unitOfWork = {
+      isIdentityDeleted: async () => false,
+      findIdentity: async () => null,
+      findUser: async () => null,
+      deactivateByIdentity: async () => undefined,
+      transact: async () => {
+        throw failure;
+      },
+    } as unknown as IdentityUnitOfWork;
+
+    await expect(
+      ensureInternalUser(
+        { provider: "clerk", subjectId: "transaction_failure_1" },
+        { unitOfWork },
+      ),
+    ).rejects.toBe(failure);
+  });
+
   it("converges concurrent provisioning onto one internal identity", async () => {
     const unitOfWork = new InMemoryIdentityUnitOfWork();
     const input = { provider: "clerk" as const, subjectId: "user_external_1" };

@@ -1,6 +1,7 @@
 import type { MongoMigration } from "@/server/infrastructure/persistence/mongodb/migration";
 import { authIdentitiesCollection } from "./auth-identity-mongo-repository";
 import { clerkWebhookReceiptsCollection } from "./clerk-webhook-receipt-mongo-repository";
+import { identitySubjectStatesCollection } from "./identity-subject-state-mongo-repository";
 
 export const identityAccessMigrations: readonly MongoMigration[] = [
   {
@@ -24,6 +25,18 @@ export const identityAccessMigrations: readonly MongoMigration[] = [
         .createIndex(
           { eventId: 1 },
           { unique: true, name: "unique_clerk_webhook_event" },
+        );
+    },
+  },
+  {
+    version: "2026-11-30-identity-subject-state-002",
+    description: "Track active and deleted provider subject states",
+    async up(database) {
+      await database
+        .collection(identitySubjectStatesCollection)
+        .createIndex(
+          { provider: 1, subjectId: 1 },
+          { unique: true, name: "unique_provider_subject_state" },
         );
     },
   },

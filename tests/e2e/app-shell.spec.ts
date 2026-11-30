@@ -58,11 +58,14 @@ test("authentication screens provide an accessible skip target and email sign-in
   await page.goto("/sign-in");
 
   const skipLink = page.getByRole("link", { name: "Skip to authentication" });
+  await page.keyboard.press("Tab");
+  await expect(skipLink).toBeFocused();
   await expect(skipLink).toBeVisible();
-  await skipLink.click();
+  await page.keyboard.press("Enter");
   await expect(page).toHaveURL(/#auth-form$/);
   await expect(page.locator("#auth-form")).toBeFocused();
   await expect(page.getByLabel("Email address")).toBeVisible();
+  await expect(page.getByRole("link", { name: /sign up/i })).toBeVisible();
   await expect(page.getByRole("button", { name: /Google/ })).toHaveCount(0);
 });
 
@@ -106,7 +109,7 @@ test("public access and enquiry screens render their designed entry states", asy
     page.getByRole("region", { name: "Create your account" }),
   ).toBeVisible();
   await expect(page.getByLabel("Email address")).toBeVisible();
-  await expect(page.getByLabel("Password")).toBeVisible();
+  await expect(page.getByRole("textbox", { name: "Password" })).toBeVisible();
   await expect(page.getByRole("button", { name: /Google/ })).toHaveCount(0);
 
   await page.goto("/institutions/enquiry");

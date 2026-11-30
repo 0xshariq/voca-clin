@@ -38,7 +38,6 @@ const appearance = {
     },
     headerTitle: "sr-only",
     headerSubtitle: "sr-only",
-    footerAction: { display: "none" },
     socialButtonsRoot: { display: "none" },
     socialButtonsBlockButton: { display: "none" },
     dividerRow: { display: "none" },

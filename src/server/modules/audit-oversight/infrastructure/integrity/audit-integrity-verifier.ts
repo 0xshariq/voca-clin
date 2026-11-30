@@ -31,8 +31,7 @@ export class Sha256AuditIntegrityVerifier implements AuditIntegrityVerifier {
       if (
         record.sequence !== expectedSequence ||
         record.previousHash !== previousHash ||
-        calculateHash(record, record.sequence, record.previousHash) !==
-          record.hash
+        !isValidRecordHash(record)
       ) {
         return {
           valid: false,
@@ -52,10 +51,50 @@ export class Sha256AuditIntegrityVerifier implements AuditIntegrityVerifier {
   }
 }
 
+function isValidRecordHash(record: AuditRecord): boolean {
+  return (
+    calculateHash(record, record.sequence, record.previousHash) ===
+      record.hash ||
+    calculateLegacyHash(record, record.sequence, record.previousHash) ===
+      record.hash
+  );
+}
+
 function calculateHash(
   input: AuditRecordDraft,
   sequence: number,
   previousHash: string,
+): string {
+  return calculateHashWithApprovalOrder(
+    input,
+    sequence,
+    previousHash,
+    compareCodeUnits,
+  );
+}
+
+function calculateLegacyHash(
+  input: AuditRecordDraft,
+  sequence: number,
+  previousHash: string,
+): string {
+  return calculateHashWithApprovalOrder(
+    input,
+    sequence,
+    previousHash,
+    (left, right) => left.localeCompare(right),
+  );
+}
+
+function compareCodeUnits(left: string, right: string) {
+  return left < right ? -1 : left > right ? 1 : 0;
+}
+
+function calculateHashWithApprovalOrder(
+  input: AuditRecordDraft,
+  sequence: number,
+  previousHash: string,
+  compareApprovalIds: (left: string, right: string) => number,
 ): string {
   const canonicalRecord = JSON.stringify({
     id: input.id,
@@ -73,7 +112,9 @@ function calculateHash(
         requesterUserId,
         approverUserId,
       }))
-      .sort((left, right) => left.approvalId.localeCompare(right.approvalId)),
+      .sort((left, right) =>
+        compareApprovalIds(left.approvalId, right.approvalId),
+      ),
     sequence,
     previousHash,
   });

@@ -1,7 +1,7 @@
 import type {
   AccessDecision,
   AccessPolicyProvider,
-} from "@/server/modules/identity-access/ports/access-policy-provider";
+} from "@/server/modules/identity-access";
 import {
   getEffectivePermissions,
   hasEffectivePermission,

@@ -12,7 +12,7 @@ import type { AuditRecordRepository } from "../../../ports/audit-record-reposito
 export const auditRecordsCollection = "vc_audit_records";
 export const auditChainHeadsCollection = "vc_audit_chain_heads";
 
-type AuditDocument = Document & AuditRecord;
+type AuditDocument = Omit<Document, "_id"> & AuditRecord & { _id: string };
 type AuditChainHead = { _id: string; sequence: number; hash: string };
 
 export class AuditRecordMongoRepository implements AuditRecordRepository {
@@ -39,7 +39,7 @@ export class AuditRecordMongoRepository implements AuditRecordRepository {
           record = this.verifier.seal(draft, head.sequence + 1, head.hash);
           await this.database
             .collection<AuditDocument>(auditRecordsCollection)
-            .insertOne(record, { session });
+            .insertOne({ ...record, _id: record.id }, { session });
           const updated = await heads.updateOne(
             { _id: "global", sequence: head.sequence, hash: head.hash },
             { $set: { sequence: record.sequence, hash: record.hash } },

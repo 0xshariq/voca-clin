@@ -9,6 +9,7 @@ export {
 export {
   IdentityInvariantError,
   IdentityMappingConflictError,
+  IdentitySubjectDeletedError,
 } from "./domain/errors/identity-error";
 export { createInternalUser, type InternalUser } from "./domain/user/user";
 export {
@@ -25,6 +26,7 @@ export type {
   AuthenticationProvider,
   VerifiedProviderIdentity,
 } from "./ports/authentication-provider";
+export type { IdentitySubjectStateRepository } from "./ports/identity-subject-state-repository";
 export type {
   IdentityRepositories,
   IdentityUnitOfWork,

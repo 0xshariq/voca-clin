@@ -4,6 +4,7 @@ import { createAuthIdentity } from "../../domain/auth-identity/auth-identity";
 import {
   IdentityInvariantError,
   IdentityMappingConflictError,
+  IdentitySubjectDeletedError,
 } from "../../domain/errors/identity-error";
 import { createInternalUser } from "../../domain/user/user";
 import type { IdentityUnitOfWork } from "../../ports/identity-unit-of-work";
@@ -22,6 +23,12 @@ export async function ensureInternalUser(
     throw new IdentityInvariantError(
       "A verified provider subject is required.",
     );
+  }
+
+  if (
+    await dependencies.unitOfWork.isIdentityDeleted(input.provider, subjectId)
+  ) {
+    throw new IdentitySubjectDeletedError();
   }
 
   const existingUserId = await dependencies.unitOfWork.findIdentity(
@@ -50,7 +57,11 @@ export async function ensureInternalUser(
 
   try {
     return await dependencies.unitOfWork.transact(
-      async ({ users, identities }) => {
+      async ({ users, identities, subjectStates }) => {
+        if (!(await subjectStates.ensureActive(input.provider, subjectId))) {
+          throw new IdentitySubjectDeletedError();
+        }
+
         const transactionWinner = await identities.findByProviderSubject(
           input.provider,
           subjectId,

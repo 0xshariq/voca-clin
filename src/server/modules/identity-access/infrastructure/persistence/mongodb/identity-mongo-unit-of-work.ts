@@ -7,6 +7,7 @@ import type {
   IdentityUnitOfWork,
 } from "../../../ports/identity-unit-of-work";
 import { AuthIdentityMongoRepository } from "./auth-identity-mongo-repository";
+import { IdentitySubjectStateMongoRepository } from "./identity-subject-state-mongo-repository";
 import { UserMongoRepository } from "./user-mongo-repository";
 
 export class IdentityMongoUnitOfWork implements IdentityUnitOfWork {
@@ -26,12 +27,23 @@ export class IdentityMongoUnitOfWork implements IdentityUnitOfWork {
     return new UserMongoRepository(this.database).findById(userId);
   }
 
+  isIdentityDeleted(
+    provider: AuthenticationProviderId,
+    subjectId: string,
+  ): Promise<boolean> {
+    return new IdentitySubjectStateMongoRepository(this.database).isDeleted(
+      provider,
+      subjectId,
+    );
+  }
+
   async deactivateByIdentity(
     provider: AuthenticationProviderId,
     subjectId: string,
     at: Date,
   ): Promise<void> {
-    await this.transact(async ({ identities, users }) => {
+    await this.transact(async ({ identities, users, subjectStates }) => {
+      await subjectStates.markDeleted(provider, subjectId, at);
       const identity = await identities.findByProviderSubject(
         provider,
         subjectId,
@@ -66,6 +78,10 @@ export class IdentityMongoUnitOfWork implements IdentityUnitOfWork {
           result = await work({
             users: new UserMongoRepository(this.database, session),
             identities: new AuthIdentityMongoRepository(this.database, session),
+            subjectStates: new IdentitySubjectStateMongoRepository(
+              this.database,
+              session,
+            ),
           });
         },
         {
