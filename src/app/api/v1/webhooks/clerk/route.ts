@@ -13,26 +13,6 @@ import {
 } from "@/server/infrastructure/integrations/clerk/clerk-webhook-verifier";
 
 export async function POST(request: NextRequest) {
-  let rateLimit: Awaited<ReturnType<typeof checkClerkWebhookRateLimit>>;
-  try {
-    rateLimit = await checkClerkWebhookRateLimit(request);
-  } catch {
-    return Response.json(
-      { error: "Webhook protection is unavailable." },
-      { status: 503 },
-    );
-  }
-
-  if (!rateLimit.success) {
-    return Response.json(
-      { error: "Too many webhook requests." },
-      {
-        status: 429,
-        headers: { "Retry-After": String(rateLimit.retryAfterSeconds) },
-      },
-    );
-  }
-
   let body: Uint8Array;
   try {
     body = await readClerkWebhookBody(request);
@@ -72,6 +52,26 @@ export async function POST(request: NextRequest) {
     return Response.json(
       { error: "Invalid webhook signature." },
       { status: 400 },
+    );
+  }
+
+  let rateLimit: Awaited<ReturnType<typeof checkClerkWebhookRateLimit>>;
+  try {
+    rateLimit = await checkClerkWebhookRateLimit();
+  } catch {
+    return Response.json(
+      { error: "Webhook protection is unavailable." },
+      { status: 503 },
+    );
+  }
+
+  if (!rateLimit.success) {
+    return Response.json(
+      { error: "Too many webhook requests." },
+      {
+        status: 429,
+        headers: { "Retry-After": String(rateLimit.retryAfterSeconds) },
+      },
     );
   }
 

@@ -1,7 +1,10 @@
 import type { Db } from "mongodb";
 import type { AuthenticationProviderId } from "../../../domain/auth-identity/auth-identity";
 import { IdentityInvariantError } from "../../../domain/errors/identity-error";
-import { canTransitionUserStatus } from "../../../domain/user/user-status";
+import {
+  canTransitionUserStatus,
+  getStatusUpdateTimestamp,
+} from "../../../domain/user/user-status";
 import type {
   IdentityRepositories,
   IdentityUnitOfWork,
@@ -62,7 +65,12 @@ export class IdentityMongoUnitOfWork implements IdentityUnitOfWork {
           "The internal user cannot be deactivated from its current status.",
         );
       }
-      await users.updateStatus(user.id, "deactivated", at);
+      const statusUpdatedAt = getStatusUpdateTimestamp(
+        at,
+        user.createdAt,
+        user.updatedAt,
+      );
+      await users.updateStatus(user.id, "deactivated", statusUpdatedAt);
     });
   }
 

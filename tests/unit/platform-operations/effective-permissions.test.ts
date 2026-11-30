@@ -4,6 +4,7 @@ import {
   getEffectivePermissions,
   hasEffectivePermission,
 } from "@/server/modules/platform-operations/domain/staff-governance/effective-permissions";
+import { createStaffMember } from "@/server/modules/platform-operations/domain/staff-governance/staff-member";
 
 describe("effective staff permissions", () => {
   const read: ScopedPermission = {
@@ -41,8 +42,39 @@ describe("effective staff permissions", () => {
       hasEffectivePermission(permissions, {
         code: "audit.read",
         scope: "platform",
+        capability: "read",
       }),
     ).toBe(false);
+  });
+
+  it("does not let a read grant authorize a mutating capability", () => {
+    expect(
+      hasEffectivePermission([read], {
+        code: read.code,
+        scope: read.scope,
+        capability: "write",
+      }),
+    ).toBe(false);
+    expect(
+      hasEffectivePermission([read], {
+        code: read.code,
+        scope: read.scope,
+        capability: "read",
+      }),
+    ).toBe(true);
+  });
+
+  it("rejects unknown roles before a staff member can be evaluated", () => {
+    expect(() =>
+      createStaffMember({
+        id: "staff_1",
+        userId: "user_1",
+        status: "active",
+        roles: ["unapproved_role"] as never,
+        createdAt: new Date("2026-11-29T10:00:00.000Z"),
+        updatedAt: new Date("2026-11-29T10:00:00.000Z"),
+      }),
+    ).toThrow("A staff member cannot have an unknown role.");
   });
 
   it("keeps Auditor read-only even when write grants exist", () => {

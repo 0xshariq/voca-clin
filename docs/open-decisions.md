@@ -39,10 +39,10 @@
 | SPEC-12 | Product name, trademark and domain | Public commercial launch as applicable |
 | SPEC-17 | P0-P3 response/resolution targets and escalation timings | Operational SLA configuration |
 | SPEC-18 | Staffing/coverage and sufficient eligible independent approvers | Operational readiness/dual approvals |
-| SPEC-19 | Staff session inactivity and maximum lifetime values | Final session security configuration |
+| SPEC-19 | Approved: learners 30-minute inactivity / 30-day maximum; staff 15-minute inactivity / 12-hour maximum | Provider configuration and runtime enforcement |
 | SPEC-20 | Notification providers/channels | Production notification delivery |
-| SPEC-21 | MFA mechanism and recovery design | Production staff authentication configuration |
-| SPEC-26 | Detailed permission templates and learner visibility of significant staff access | Related permission/UI details |
+| SPEC-21 | Approved: MFA required for all seven staff roles; passkeys preferred, TOTP minimum, audited recovery | Provider configuration and operational recovery workflows |
+| SPEC-26 | Detailed seven-role permission matrix remains open; governance principles approved | Role-specific grants, scopes and approval rules |
 | LEG-01 | Creator licensing wording and permissions | Content rights activation |
 | LEG-02 | Retention periods by category | Retention/deletion schedules and production policy |
 | LEG-03 | Age eligibility/minor protections | Registration eligibility/public launch |
@@ -58,13 +58,15 @@ SPEC-05, SPEC-13 and SPEC-14 remain in `scope.md` as later-release or conditiona
 - **Selected for Phase 2:** Zod 4 for runtime validation and inferred contract types. This engineering selection does not resolve any product-owner, Ricoz/company, legal/security, academic or operational gate.
 - TypeScript compile-time checking is not a substitute for validating untrusted input.
 
-## Phase 4 decision record
+## Phase 4 decision record (2026-11-30)
 
-- **APP-04 — Clerk:** approved by the product owner on 2026-11-29. The provider adapter and auth UI may proceed; runtime webhook signing configuration is still required.
-- **Audit integrity approach:** selected by the product owner on 2026-11-29 as a hash chain plus an external anchor. The external anchor provider and resource/location remain unselected, so anchored integrity and separated storage access are not yet operational.
-- **SPEC-19 / SPEC-21:** the product owner will provide staff inactivity/maximum session lifetime, MFA method and recovery values. No defaults are inferred.
-- **SPEC-26 / Appendix D:** the product owner will provide the approved role-permission matrix. No default role permissions are inferred.
+- **APP-04 — Clerk:** approved on 2026-11-29. The provider adapter and auth UI may proceed; the webhook signing secret must remain server-only.
+- **SPEC-19 — Session limits:** approved. Learner sessions use a 30-minute inactivity timeout and 30-day absolute lifetime; staff sessions use 15 minutes and 12 hours respectively. Inactivity resets only on meaningful user activity, absolute lifetime never extends, expiry requires reauthentication, sign-out revokes the current session, and account/security changes revoke affected sessions (all staff sessions for staff security changes). An expiry warning is required; its lead time is not specified.
+- **SPEC-21 — MFA:** approved for all seven staff roles, including read-only roles. Passkeys/WebAuthn are preferred; TOTP is the minimum supported factor. Email/SMS OTP cannot be the sole standard factor. Recovery codes are required, one-use and hashed. Recovery must verify identity; staff-assisted resets are audited; privileged resets need independent approval; resets revoke sessions and require fresh authentication. No permanent convenience exemption is allowed. Emergency access, if introduced, must be explicit, restricted, temporary and audited. Current application authorization requires Clerk to report second-factor verification (`fva[1] >= 0`) for staff access; Clerk Dashboard factor/recovery settings still need alignment with this decision.
+- **SPEC-26 — Permission governance:** principles approved, but the seven-role matrix remains open. Use role-based permissions with server-enforced resource scope, separate actions, least privilege and separation of duties. Do not infer role grants, permission scopes or approvers.
+- **Audit integrity:** Vercel Blob is approved for private, application-enforced append-only, tamper-evident R1 anchors. Do not claim WORM or compliance-grade immutability. Unique IDs, hash-chain linkage, signed periodic checkpoints, restricted access, verification and retention documentation are required. Signing-key management, checkpoint cadence, retention duration and verification/failure operations remain to be specified. The existing external-anchor port keeps the provider replaceable; no provider-specific runtime has yet been connected to the audit flow.
+- **Migration authorization:** target environment recorded as development, but execution is not authorized. Review the migration plan, target, backup/recovery, duplicate-data preflight, rerun/partial-failure behavior and post-migration verification before requesting separate approval. Code review found only index creation and an idempotent audit-chain-head upsert; no delete/drop operations. Unique-index creation can still fail on duplicate existing rows, and the runner has no rollback/backup automation. A failed migration is only recorded after its full `up` completes; retrying unchanged index/upsert operations is repeatable, but indexes created before a later step fails remain. The CLI accepts a production label, so confirm environment/database identity manually before any separately authorized execution. No migration was run against the configured development target.
 
 ## Status
 
-All entries in the tables above remain open unless the decision owner records explicit approval in this register or a linked decision record and updates `scope.md`. Documentation creation, a passing check, or inclusion in a design file is not approval. Non-blocking work may continue only when it does not depend on the unresolved item.
+Only explicitly approved decisions above are resolved. SPEC-26's role matrix, audit-anchor operational details, Clerk Dashboard factor/session configuration, idle/absolute session enforcement, warning behavior and migration execution authorization remain open. Documentation or passing tests do not constitute migration authorization. The current Phase 4 implementation must not be represented as complete until its exit criteria and these gates are reviewed.

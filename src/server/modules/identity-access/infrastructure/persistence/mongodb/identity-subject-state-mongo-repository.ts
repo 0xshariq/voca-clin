@@ -40,7 +40,11 @@ export class IdentitySubjectStateMongoRepository
       return true;
     } catch (error) {
       if (isDuplicateKeyError(error)) {
-        return false;
+        const currentState = await this.collection().findOne(
+          { provider, subjectId },
+          { projection: { deletedAt: 1 }, session: this.session },
+        );
+        return !(currentState?.deletedAt instanceof Date);
       }
       throw error;
     }

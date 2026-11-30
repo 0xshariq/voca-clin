@@ -1,12 +1,20 @@
 import { ApplicationError } from "@/server/application/errors/application-error";
 import { applicationErrorCodes } from "@/server/application/errors/error-code";
-import type { AccessPolicyProvider } from "../../ports/access-policy-provider";
+import type {
+  AccessCapability,
+  AccessPolicyProvider,
+} from "../../ports/access-policy-provider";
 import type { AuthenticationProvider } from "../../ports/authentication-provider";
 import type { IdentityUnitOfWork } from "../../ports/identity-unit-of-work";
 import { resolveAuthenticatedActor } from "../identity/resolve-authenticated-actor";
 
 export async function authorizeActor(
-  input: Readonly<{ permission: string; scope: string }>,
+  input: Readonly<{
+    permission: string;
+    scope: string;
+    capability: AccessCapability;
+  }>,
+
   dependencies: Readonly<{
     authenticationProvider: AuthenticationProvider;
     unitOfWork: IdentityUnitOfWork;
@@ -25,6 +33,8 @@ export async function authorizeActor(
     userId: actor.userId,
     permission: input.permission,
     scope: input.scope,
+    capability: input.capability,
+    secondFactorVerified: actor.secondFactorVerified,
   });
   if (!decision.allowed) {
     throw new ApplicationError(

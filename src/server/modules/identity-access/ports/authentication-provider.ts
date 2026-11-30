@@ -3,6 +3,7 @@ import type { AuthenticationProviderId } from "../domain/auth-identity/auth-iden
 export type VerifiedProviderIdentity = Readonly<{
   provider: AuthenticationProviderId;
   subjectId: string;
+  secondFactorVerified?: boolean;
 }>;
 
 export interface AuthenticationProvider {

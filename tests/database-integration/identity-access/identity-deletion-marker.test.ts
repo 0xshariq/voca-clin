@@ -5,6 +5,7 @@ import { ensureInternalUser } from "@/server/modules/identity-access/application
 import { IdentitySubjectDeletedError } from "@/server/modules/identity-access/domain/errors/identity-error";
 import { authIdentitiesCollection } from "@/server/modules/identity-access/infrastructure/persistence/mongodb/auth-identity-mongo-repository";
 import { IdentityMongoUnitOfWork } from "@/server/modules/identity-access/infrastructure/persistence/mongodb/identity-mongo-unit-of-work";
+import { identitySubjectStatesCollection } from "@/server/modules/identity-access/infrastructure/persistence/mongodb/identity-subject-state-mongo-repository";
 import { identityAccessMigrations } from "@/server/modules/identity-access/infrastructure/persistence/mongodb/migrations";
 import { identityUsersCollection } from "@/server/modules/identity-access/infrastructure/persistence/mongodb/user-mongo-repository";
 import { createMongoTestDatabase } from "../../helpers/mongodb-test-database";
@@ -42,15 +43,17 @@ describe("MongoDB provider subject deletion state", () => {
     ).toBe(0);
   });
 
-  it("deactivates an existing identity and retains its deletion marker", async () => {
+  it("clamps status time to user timestamps while preserving the marker time", async () => {
     const unitOfWork = new IdentityMongoUnitOfWork(database);
     const subjectId = "clerk_created_before_deleted";
+    const createdAt = new Date("2026-11-30T12:00:00.000Z");
+    const markerAt = new Date("2026-11-29T12:00:00.000Z");
     const created = await ensureInternalUser(
       { provider: "clerk", subjectId },
-      { unitOfWork },
+      { unitOfWork, now: () => createdAt },
     );
 
-    await unitOfWork.deactivateByIdentity("clerk", subjectId, new Date());
+    await unitOfWork.deactivateByIdentity("clerk", subjectId, markerAt);
 
     expect(await unitOfWork.isIdentityDeleted("clerk", subjectId)).toBe(true);
     await expect(
@@ -58,6 +61,30 @@ describe("MongoDB provider subject deletion state", () => {
     ).rejects.toBeInstanceOf(IdentitySubjectDeletedError);
     expect(await unitOfWork.findUser(created.userId)).toMatchObject({
       status: "deactivated",
+      updatedAt: createdAt,
+    });
+    expect(
+      await database
+        .collection(identitySubjectStatesCollection)
+        .findOne({ provider: "clerk", subjectId }),
+    ).toMatchObject({ deletedAt: markerAt });
+  });
+
+  it("uses a deletion time later than the stored user timestamps", async () => {
+    const unitOfWork = new IdentityMongoUnitOfWork(database);
+    const subjectId = "clerk_later_deactivation";
+    const createdAt = new Date("2026-11-29T12:00:00.000Z");
+    const deletedAt = new Date("2026-11-30T12:00:00.000Z");
+    const created = await ensureInternalUser(
+      { provider: "clerk", subjectId },
+      { unitOfWork, now: () => createdAt },
+    );
+
+    await unitOfWork.deactivateByIdentity("clerk", subjectId, deletedAt);
+
+    expect(await unitOfWork.findUser(created.userId)).toMatchObject({
+      status: "deactivated",
+      updatedAt: deletedAt,
     });
   });
 });

@@ -1,7 +1,9 @@
 import type {
+  AccessCapability,
   AccessDecision,
   AccessPolicyProvider,
 } from "@/server/modules/identity-access";
+import { authenticationSecurityPolicy } from "@/server/modules/identity-access";
 import {
   getEffectivePermissions,
   hasEffectivePermission,
@@ -17,9 +19,20 @@ export class StaffAccessPolicyProvider implements AccessPolicyProvider {
   ) {}
 
   async evaluate(
-    input: Readonly<{ userId: string; permission: string; scope: string }>,
+    input: Readonly<{
+      userId: string;
+      permission: string;
+      scope: string;
+      capability: AccessCapability;
+      secondFactorVerified: boolean;
+    }>,
   ): Promise<AccessDecision> {
-    if (!input.userId || !input.permission || !input.scope) {
+    if (
+      !input.userId ||
+      !input.permission ||
+      !input.scope ||
+      !input.capability
+    ) {
       return { allowed: false, reason: "missing-identity" };
     }
 
@@ -29,6 +42,12 @@ export class StaffAccessPolicyProvider implements AccessPolicyProvider {
     }
     if (staff.status !== "active") {
       return { allowed: false, reason: "inactive-user" };
+    }
+    if (
+      authenticationSecurityPolicy.staffMfaRequired &&
+      !input.secondFactorVerified
+    ) {
+      return { allowed: false, reason: "mfa-required" };
     }
 
     const rolePermissions = new Map(
@@ -50,6 +69,7 @@ export class StaffAccessPolicyProvider implements AccessPolicyProvider {
     const allowed = hasEffectivePermission(permissions, {
       code: input.permission,
       scope: input.scope,
+      capability: input.capability,
     });
     return { allowed, reason: allowed ? "granted" : "permission-denied" };
   }

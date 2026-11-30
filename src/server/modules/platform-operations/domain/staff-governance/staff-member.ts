@@ -1,4 +1,4 @@
-import type { StaffRole, StaffStatus } from "./staff-role";
+import { isStaffRole, type StaffRole, type StaffStatus } from "./staff-role";
 
 export type StaffMember = Readonly<{
   id: string;
@@ -12,6 +12,12 @@ export type StaffMember = Readonly<{
 export function createStaffMember(input: StaffMember): StaffMember {
   if (!input.id.trim() || !input.userId.trim()) {
     throw new Error("Staff and internal user IDs must be non-empty.");
+  }
+  if (
+    !Array.isArray(input.roles) ||
+    input.roles.some((role) => !isStaffRole(role))
+  ) {
+    throw new Error("A staff member cannot have an unknown role.");
   }
   if (new Set(input.roles).size !== input.roles.length) {
     throw new Error("A staff member cannot have duplicate roles.");

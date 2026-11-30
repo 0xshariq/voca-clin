@@ -6,6 +6,7 @@ export {
   type AuthIdentity,
   createAuthIdentity,
 } from "./domain/auth-identity/auth-identity";
+export { authenticationSecurityPolicy } from "./domain/authentication-security-policy";
 export {
   IdentityInvariantError,
   IdentityMappingConflictError,
@@ -14,10 +15,12 @@ export {
 export { createInternalUser, type InternalUser } from "./domain/user/user";
 export {
   canTransitionUserStatus,
+  getStatusUpdateTimestamp,
   type UserStatus,
   userStatuses,
 } from "./domain/user/user-status";
 export type {
+  AccessCapability,
   AccessDecision,
   AccessPolicyProvider,
 } from "./ports/access-policy-provider";

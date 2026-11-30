@@ -1,7 +1,6 @@
 import "server-only";
 
 import { createHmac } from "node:crypto";
-import { isIP } from "node:net";
 import { Ratelimit } from "@upstash/ratelimit";
 import { Redis } from "@upstash/redis";
 
@@ -68,8 +67,16 @@ let rateLimiter: Ratelimit | undefined;
 
 function getRateLimiter() {
   if (!rateLimiter) {
+    const url =
+      process.env.UPSTASH_REDIS_REST_URL || process.env.KV_REST_API_URL;
+    const token =
+      process.env.UPSTASH_REDIS_REST_TOKEN || process.env.KV_REST_API_TOKEN;
+    if (!url || !token) {
+      throw new Error("Upstash Redis REST credentials are not configured.");
+    }
+
     rateLimiter = new Ratelimit({
-      redis: Redis.fromEnv(),
+      redis: new Redis({ url, token }),
       limiter: Ratelimit.slidingWindow(60, "1 m"),
       prefix: "voca-clin:clerk-webhook",
       analytics: false,
@@ -78,25 +85,20 @@ function getRateLimiter() {
   return rateLimiter;
 }
 
-function getClientIp(request: Request) {
-  const forwardedIp =
-    request.headers.get("x-vercel-forwarded-for") ??
-    request.headers.get("x-real-ip") ??
-    request.headers.get("x-forwarded-for");
-  const ip = forwardedIp?.split(",", 1)[0]?.trim();
-  return ip && isIP(ip) ? ip : "unknown";
-}
-
-export async function checkClerkWebhookRateLimit(request: Request) {
+export async function checkClerkWebhookRateLimit() {
   const signingSecret = process.env.CLERK_WEBHOOK_SIGNING_SECRET;
   if (!signingSecret) {
     throw new Error("Clerk webhook signing secret is not configured.");
   }
 
-  const ipKey = createHmac("sha256", signingSecret)
-    .update(getClientIp(request))
+  const sharedKey = createHmac("sha256", signingSecret)
+    .update("verified-clerk-webhooks")
     .digest("hex");
-  const result = await getRateLimiter().limit(ipKey);
+  const result = await getRateLimiter().limit(sharedKey);
+  if (result.reason === "timeout") {
+    throw new Error("Clerk webhook rate-limit service timed out.");
+  }
+
   return {
     success: result.success,
     retryAfterSeconds: Math.max(

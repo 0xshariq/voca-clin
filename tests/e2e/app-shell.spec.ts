@@ -109,7 +109,7 @@ test("public access and enquiry screens render their designed entry states", asy
     page.getByRole("region", { name: "Create your account" }),
   ).toBeVisible();
   await expect(page.getByLabel("Email address")).toBeVisible();
-  await expect(page.getByRole("textbox", { name: "Password" })).toBeVisible();
+  await expect(page.getByLabel("Password")).toBeVisible();
   await expect(page.getByRole("button", { name: /Google/ })).toHaveCount(0);
 
   await page.goto("/institutions/enquiry");
@@ -128,4 +128,7 @@ test("private routes redirect members and keep staff pages closed", async ({
   await page.goto("/learn");
   await expect(page).toHaveURL(/\/sign-in\?redirect_url=/);
   await expect(page.getByLabel("Email address")).toBeVisible();
+
+  await page.goto("/learn/lesson.html");
+  await expect(page).toHaveURL(/\/sign-in\?redirect_url=/);
 });

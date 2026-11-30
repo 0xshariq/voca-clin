@@ -1,10 +1,7 @@
+import type { AccessCapability } from "../../../identity-access/ports/access-policy-provider";
 import type { StaffRole } from "./staff-role";
 
-export type PermissionCapability =
-  | "read"
-  | "write"
-  | "approve"
-  | "manage-access";
+export type PermissionCapability = AccessCapability;
 export type ScopedPermission = Readonly<{
   code: string;
   scope: string;
@@ -65,11 +62,17 @@ export function getEffectivePermissions(
 
 export function hasEffectivePermission(
   permissions: readonly ScopedPermission[],
-  required: Readonly<{ code: string; scope: string }>,
+  required: Readonly<{
+    code: string;
+    scope: string;
+    capability: PermissionCapability;
+  }>,
 ): boolean {
   return permissions.some(
     (permission) =>
-      permission.code === required.code && permission.scope === required.scope,
+      permission.code === required.code &&
+      permission.scope === required.scope &&
+      permission.capability === required.capability,
   );
 }
 
@@ -92,7 +95,7 @@ function isCurrent(expiresAt: Date | null, at: Date): boolean {
 }
 
 function permissionKey(
-  permission: Pick<ScopedPermission, "code" | "scope">,
+  permission: Pick<ScopedPermission, "code" | "scope" | "capability">,
 ): string {
-  return `${permission.code}\u0000${permission.scope}`;
+  return `${permission.code}\u0000${permission.scope}\u0000${permission.capability}`;
 }

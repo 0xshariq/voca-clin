@@ -579,7 +579,7 @@ Module-owned indexes, validators and migrations must be located under the respec
 
 Implement the internal identity foundation and the minimum staff governance/audit controls before protected personal, institutional and administrative workflows are built.
 
-This phase establishes the initial core of `identity-access`, `platform-operations` and `audit-oversight`. Their remaining user-facing and operational capabilities are completed later. The product owner approved Clerk (APP-04) and selected a hash chain with an external anchor on 2026-11-29; session/MFA values and the role-permission matrix remain owner-provided, and the external anchor destination is still to be selected.
+This phase establishes the initial core of `identity-access`, `platform-operations` and `audit-oversight`. Their remaining user-facing and operational capabilities are completed later. Clerk (APP-04) is approved. On 2026-11-30, the product owner approved learner session limits of 30 minutes inactivity / 30 days absolute, staff limits of 15 minutes / 12 hours, mandatory MFA for all seven staff roles, and private application-enforced append-only, tamper-evident Vercel Blob anchors for R1 (without a WORM claim). Permission-governance principles are approved, but the seven-role permission matrix remains open. Audit signing-key management, checkpoint cadence, retention and operational verification/failure handling remain to be specified.
 
 ## 10.2 Implementation order
 
@@ -593,8 +593,8 @@ This phase establishes the initial core of `identity-access`, `platform-operatio
 8. Establish authorization context and the staff-policy provider inversion boundary.
 9. Implement the first staff identity/role/permission model and current permission evaluation.
 10. Implement append-only audit recording before enabling consequential operations.
-11. Decide and implement the audit integrity and storage-access separation mechanism; do not claim a normal MongoDB collection is inherently tamper-proof.
-12. Establish staff MFA enforcement, session revocation and reauthentication rules through the selected Clerk capabilities. Exact timeout and MFA recovery implementation remain gated by open specifications.
+11. Implement private, application-enforced append-only Vercel Blob audit anchors behind the external-anchor port; use hash-chain linkage, signed periodic checkpoints and independent verification without claiming WORM. Signing-key management, cadence, retention, and operational failure handling remain open implementation gates.
+12. Establish the approved learner/staff session limits and mandatory staff MFA policy through the selected Clerk capabilities. Preserve the centralized policy boundary so values can change without rewriting authorization logic; implement expiry warning, meaningful-activity tracking, session revocation and audited recovery without assuming unspecified warning lead times or role-specific permissions.
 13. Add the sign-in/sign-up experience and protected-route checks.
 
 ## 10.3 `identity-access` files
@@ -698,6 +698,8 @@ Audit write authority, read-only Auditor authority and database/operator permiss
 - Audit records are append-only and integrity-verifiable with separated access.
 - Critical audited actions fail safely when durable audit recording fails.
 - No protected route relies only on hidden navigation controls.
+
+**Current Phase 4 audit status (2026-11-30):** The owner policy values are centralized in `authenticationSecurityPolicy`, and staff authorization requires Clerk second-factor assurance. Phase 4 is not complete: learner/staff inactivity and absolute session limits are not yet enforced, the expiry-warning lead time and meaningful-activity tracking are not operational, Clerk factor/recovery settings need verification, the Vercel Blob anchor port has no provider/runtime integration yet, the seven-role permission matrix remains open, and migration execution remains unauthorized. No configured development/staging/production migration was run.
 
 ---
 
@@ -2213,9 +2215,9 @@ These items are not to be guessed. They must be resolved before the implementati
 | SPEC-16 | Applicable accessibility standard and compliance target | Formal accessibility compliance claims |
 | SPEC-17 | P0-P3 response/resolution targets and escalation timings | Operational SLA configuration |
 | SPEC-18 | Staffing, coverage and enough eligible approvers | Operational readiness/dual-approval availability |
-| SPEC-19 | Staff session inactivity and maximum lifetime values | Final session security configuration |
+| SPEC-19 | Approved: learner 30-minute inactivity / 30-day absolute; staff 15-minute inactivity / 12-hour absolute | Provider configuration and runtime enforcement |
 | SPEC-20 | Notification providers and channels | Production notification delivery |
-| SPEC-21 | MFA mechanism and recovery design | Production staff authentication configuration |
+| SPEC-21 | Approved: all seven staff roles require MFA; passkeys preferred, TOTP supported, audited recovery | Provider configuration and operational recovery workflows |
 | SPEC-22 | R1 contributor submission intake mechanism and eligibility | Community R1 submission workflow |
 | SPEC-23 | Learning-achievement credential definition/criteria | Any learning-achievement issuance |
 | SPEC-24 | Release cadence, maintenance windows, deployment/CI tooling | Production release process |
@@ -2230,7 +2232,7 @@ These items are not to be guessed. They must be resolved before the implementati
 
 Company approval and legal review are separate from product-owner architecture approval. A technically implemented foundation is not permission to make unsupported legal, academic or regulatory claims.
 
-**Resolved owner decision:** APP-04 — Clerk approved for Release 1 on 2026-11-29. This approves the provider adapter and auth UI; it does not close the staff session/MFA, permission-matrix or audit-anchor-location gates.
+**Resolved owner decisions:** APP-04 — Clerk approved for Release 1 on 2026-11-29. On 2026-11-30, SPEC-19 session values, SPEC-21 mandatory staff MFA policy, SPEC-26 permission-governance principles, and private application-enforced Vercel Blob anchors for R1 were approved. SPEC-26's seven-role permission matrix remains open. Audit signing-key management, checkpoint cadence, retention and independent-verification operations remain open implementation gates. Migration target is recorded as development, but migration execution still requires separate explicit authorization.
 
 ---
 
