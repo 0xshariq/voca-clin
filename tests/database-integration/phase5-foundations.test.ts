@@ -1,9 +1,13 @@
+import { ObjectId } from "mongodb";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { runMigrations } from "@/server/infrastructure/persistence/mongodb/migration-runner";
 import { createReferenceItem } from "@/server/modules/curriculum/domain/reference-data/reference-item";
 import { curriculumMigrations } from "@/server/modules/curriculum/infrastructure/persistence/mongodb/migrations";
 import { ReferenceDataMongoRepository } from "@/server/modules/curriculum/infrastructure/persistence/mongodb/reference-data-mongo-repository";
-import { ConsentMongoRepository } from "@/server/modules/learner-profile-goals/infrastructure/persistence/mongodb/consent-mongo-repository";
+import {
+  ConsentMongoRepository,
+  consentRecordsCollectionName,
+} from "@/server/modules/learner-profile-goals/infrastructure/persistence/mongodb/consent-mongo-repository";
 import { learnerProfileGoalsMigrations } from "@/server/modules/learner-profile-goals/infrastructure/persistence/mongodb/migrations";
 import { ProfileMongoRepository } from "@/server/modules/learner-profile-goals/infrastructure/persistence/mongodb/profile-mongo-repository";
 import { createMongoTestDatabase } from "../helpers/mongodb-test-database";
@@ -113,6 +117,53 @@ describe("Phase 5 foundation repositories", () => {
     ]);
   });
 
+  it("backfills accepted decision order before replacing timestamp tie ordering", async () => {
+    const legacyDatabase = await createMongoTestDatabase();
+    try {
+      const recordedAt = new Date("2026-12-01T12:00:00.000Z");
+      await legacyDatabase.database
+        .collection(consentRecordsCollectionName)
+        .insertMany([
+          {
+            _id: new ObjectId("000000000000000000000002"),
+            userId: "legacy-user",
+            purposeId: "purpose-test",
+            dataCategoryId: "category-test",
+            decision: "granted",
+            noticeVersion: "test-v1",
+            recordedAt,
+          },
+          {
+            _id: new ObjectId("000000000000000000000001"),
+            userId: "legacy-user",
+            purposeId: "purpose-test",
+            dataCategoryId: "category-test",
+            decision: "withdrawn",
+            noticeVersion: "test-v1",
+            recordedAt,
+          },
+        ]);
+
+      await runMigrations(legacyDatabase.database, [
+        learnerProfileGoalsMigrations[0],
+      ]);
+      await runMigrations(
+        legacyDatabase.database,
+        learnerProfileGoalsMigrations,
+      );
+
+      await expect(
+        new ConsentMongoRepository(legacyDatabase.database).getLatestForPurpose(
+          "legacy-user",
+          "purpose-test",
+          "category-test",
+        ),
+      ).resolves.toMatchObject({ decision: "withdrawn" });
+    } finally {
+      await legacyDatabase.close();
+    }
+  });
+
   it("appends consent decisions and returns the latest purpose-specific decision", async () => {
     const consents = new ConsentMongoRepository(getTestDatabase());
     const grant = await consents.append({
@@ -129,7 +180,7 @@ describe("Phase 5 foundation repositories", () => {
       dataCategoryId: "category-test",
       decision: "withdrawn",
       noticeVersion: "test-v1",
-      recordedAt: new Date("2026-12-02T12:00:00.000Z"),
+      recordedAt: new Date("2026-12-01T11:00:00.000Z"),
     });
 
     await expect(

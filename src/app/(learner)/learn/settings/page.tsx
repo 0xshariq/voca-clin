@@ -12,29 +12,33 @@ export const metadata: Metadata = {
   description: "Manage your private VocaClin learner profile and preferences.",
 };
 
+export const instant = false;
+
 export default async function LearnerSettingsPage({
   searchParams,
 }: PageProps<"/learn/settings">) {
-  const [identityRuntime, learnerRuntime, user] = await Promise.all([
-    getIdentityAccessRuntime(),
-    getLearnerProfileGoalsRuntime(),
-    currentUser(),
-  ]);
+  const user = await currentUser();
+  if (!user) {
+    redirect("/sign-in?redirect_url=%2Flearn%2Fsettings");
+  }
+
+  const identityRuntime = await getIdentityAccessRuntime();
   const actor = await resolveAuthenticatedActor(identityRuntime);
   if (!actor) {
     redirect("/sign-in?redirect_url=%2Flearn%2Fsettings");
   }
 
-  const [profile, params] = await Promise.all([
-    getProfile(
-      {
-        userId: actor.userId,
-        initialDisplayName: user?.fullName ?? "",
-      },
-      { profiles: learnerRuntime.profiles },
-    ),
+  const [learnerRuntime, params] = await Promise.all([
+    getLearnerProfileGoalsRuntime(),
     searchParams,
   ]);
+  const profile = await getProfile(
+    {
+      userId: actor.userId,
+      initialDisplayName: user.fullName ?? "",
+    },
+    { profiles: learnerRuntime.profiles },
+  );
 
   return (
     <ProfileSettingsScreen

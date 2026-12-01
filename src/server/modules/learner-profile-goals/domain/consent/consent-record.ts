@@ -56,12 +56,6 @@ export function createWithdrawalRecord(
   if (!grant || grant.decision !== "granted") {
     throw new ConsentInvariantError("There is no active consent to withdraw.");
   }
-  if (input.recordedAt < grant.recordedAt) {
-    throw new ConsentInvariantError(
-      "A withdrawal cannot be recorded before the active grant.",
-    );
-  }
-
   return createConsentRecord({
     id: input.id,
     userId: grant.userId,
@@ -84,9 +78,13 @@ export function hasActiveConsent(
         record.purposeId === purposeId &&
         record.dataCategoryId === dataCategoryId,
     )
-    .sort(
-      (left, right) => right.recordedAt.getTime() - left.recordedAt.getTime(),
-    )[0];
+    .sort((left, right) => {
+      const timestampOrder =
+        right.recordedAt.getTime() - left.recordedAt.getTime();
+      if (timestampOrder !== 0) return timestampOrder;
+      if (left.decision === right.decision) return 0;
+      return left.decision === "withdrawn" ? -1 : 1;
+    })[0];
 
   return latest?.decision === "granted";
 }

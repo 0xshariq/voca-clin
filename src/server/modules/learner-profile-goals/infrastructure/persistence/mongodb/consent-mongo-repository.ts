@@ -6,15 +6,31 @@ import {
 import type { ConsentRepository } from "../../../ports/consent-repository";
 
 export const consentRecordsCollectionName = "learner_consent_records";
+export const consentSequenceCountersCollectionName =
+  "learner_consent_sequence_counters";
 
-type ConsentDocument = Document & Omit<ConsentRecord, "id"> & { _id: ObjectId };
+type ConsentDocument = Document &
+  Omit<ConsentRecord, "id"> & { _id: ObjectId; sequence: number };
+type ConsentSequenceCounter = { _id: string; sequence: number };
+
+export function consentSequenceCounterId(input: {
+  userId: string;
+  purposeId: string;
+  dataCategoryId: string;
+}): string {
+  return JSON.stringify([input.userId, input.purposeId, input.dataCategoryId]);
+}
 
 export class ConsentMongoRepository implements ConsentRepository {
   private readonly collection: Collection<ConsentDocument>;
+  private readonly sequenceCounters: Collection<ConsentSequenceCounter>;
 
   constructor(database: Db) {
     this.collection = database.collection<ConsentDocument>(
       consentRecordsCollectionName,
+    );
+    this.sequenceCounters = database.collection<ConsentSequenceCounter>(
+      consentSequenceCountersCollectionName,
     );
   }
 
@@ -23,6 +39,21 @@ export class ConsentMongoRepository implements ConsentRepository {
       ...record,
       id: new ObjectId().toHexString(),
     });
+    const counter = await this.sequenceCounters.findOneAndUpdate(
+      {
+        _id: consentSequenceCounterId({
+          userId: document.userId,
+          purposeId: document.purposeId,
+          dataCategoryId: document.dataCategoryId,
+        }),
+      },
+      { $inc: { sequence: 1 } },
+      { upsert: true, returnDocument: "after" },
+    );
+    if (!counter) {
+      throw new Error("The consent decision order could not be allocated.");
+    }
+
     await this.collection.insertOne({
       _id: new ObjectId(document.id),
       userId: document.userId,
@@ -31,6 +62,7 @@ export class ConsentMongoRepository implements ConsentRepository {
       decision: document.decision,
       noticeVersion: document.noticeVersion,
       recordedAt: document.recordedAt,
+      sequence: counter.sequence,
     });
     return document;
   }
@@ -38,7 +70,12 @@ export class ConsentMongoRepository implements ConsentRepository {
   async getHistoryForUser(userId: string): Promise<readonly ConsentRecord[]> {
     const documents = await this.collection
       .find({ userId })
-      .sort({ recordedAt: -1, _id: -1 })
+      .sort({
+        recordedAt: -1,
+        purposeId: 1,
+        dataCategoryId: 1,
+        sequence: -1,
+      })
       .toArray();
     return documents.map(toConsentRecord);
   }
@@ -50,7 +87,7 @@ export class ConsentMongoRepository implements ConsentRepository {
   ): Promise<ConsentRecord | null> {
     const document = await this.collection.findOne(
       { userId, purposeId, dataCategoryId },
-      { sort: { recordedAt: -1, _id: -1 } },
+      { sort: { sequence: -1 } },
     );
     return document ? toConsentRecord(document) : null;
   }

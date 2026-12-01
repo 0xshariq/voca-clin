@@ -45,6 +45,32 @@ describe("consent record history", () => {
     ).toBe(false);
   });
 
+  it("prefers withdrawal when decisions have equal timestamps", () => {
+    const withdrawal = createWithdrawalRecord({
+      id: "consent-2",
+      activeGrant: grant,
+      recordedAt: grant.recordedAt,
+    });
+
+    expect(
+      hasActiveConsent(
+        [grant, withdrawal],
+        grant.purposeId,
+        grant.dataCategoryId,
+      ),
+    ).toBe(false);
+  });
+
+  it("allows withdrawal ordering to differ from host timestamps", () => {
+    const withdrawal = createWithdrawalRecord({
+      id: "consent-2",
+      activeGrant: grant,
+      recordedAt: new Date("2026-11-30T10:00:00.000Z"),
+    });
+
+    expect(withdrawal.decision).toBe("withdrawn");
+  });
+
   it("defaults to no consent and rejects invalid withdrawals", () => {
     expect(hasActiveConsent([], grant.purposeId, grant.dataCategoryId)).toBe(
       false,
@@ -56,13 +82,6 @@ describe("consent record history", () => {
         recordedAt: new Date("2026-12-02T10:00:00.000Z"),
       }),
     ).toThrow("no active consent");
-    expect(() =>
-      createWithdrawalRecord({
-        id: "consent-2",
-        activeGrant: grant,
-        recordedAt: new Date("2026-11-30T10:00:00.000Z"),
-      }),
-    ).toThrow("before the active grant");
   });
 
   it("does not let another purpose or category grant processing", () => {
