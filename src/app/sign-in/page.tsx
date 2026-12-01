@@ -1,11 +1,11 @@
 import type { Metadata } from "next";
-import { AccessPage } from "@/components/public/access-page";
+import { ClerkAccessPage } from "@/components/public/clerk-access-page";
 
 export const metadata: Metadata = {
   title: "Sign in | VocaClin",
-  description: "A preview of the VocaClin sign-in experience.",
+  description: "Securely sign in to your VocaClin account.",
 };
 
 export default function SignInPage() {
-  return <AccessPage mode="sign-in" />;
+  return <ClerkAccessPage mode="sign-in" />;
 }

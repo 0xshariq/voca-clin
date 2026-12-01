@@ -20,11 +20,15 @@ Use the repository's declared package manager and scripts. This phase configures
 5. Install Playwright Chromium once if needed with `pnpm exec playwright install chromium`, then run `pnpm test:e2e`.
 6. Run `pnpm build` for a production build. Do not use it to start the development preview.
 
-Phase 1 required no application environment variables. Phase 3 uses `MONGODB_URI` from the connected MongoDB Atlas integration; for local development, set it to a local MongoDB URI. `MONGODB_DATABASE` optionally selects the app database and defaults to `voca_clin`. Do not commit `.env` files, secrets, user data or copied credentials.
+For `pnpm dev` and `pnpm test:e2e`, copy `.env.example` to `.env.local` and configure the Clerk development instance values: `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY`, `CLERK_SECRET_KEY`, and `CLERK_WEBHOOK_SIGNING_SECRET`. The publishable key is client-visible; the secret key and webhook signing secret are server secrets. Use Clerk-provided test/development values and never commit real credentials. The app also uses `MONGODB_URI` from the connected MongoDB Atlas integration; for local development, set it to a local MongoDB URI. `MONGODB_DATABASE` optionally selects the app database and defaults to `voca_clin`.
+
+The Clerk webhook rate limiter requires an Upstash Redis REST endpoint. For local development, create a development Redis database in Upstash or use the connected Upstash for Redis integration, then set `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN` in `.env.local` from that database's REST credentials. The connected Vercel integration may instead provide `KV_REST_API_URL` and `KV_REST_API_TOKEN`; the server-side limiter accepts either pair. Use the write-capable REST token, keep it server-only (never prefix it with `NEXT_PUBLIC_`), and never commit it. If neither credential pair is configured or Upstash is unavailable, the webhook returns 503 rather than processing without rate limiting. Only signature-verified webhook requests use the shared rate-limit bucket; caller-supplied forwarding headers are not trusted for rate-limit identity.
+
+Do not commit `.env` files, secrets, user data or copied credentials.
 
 ## MongoDB integration tests
 
-Run `pnpm test:database` with `MONGODB_URI` pointed at a development Atlas deployment or dedicated test deployment. Each test creates a random `vc_test_<id>` database and drops only its test-owned collections during cleanup. The suite must never use production connection strings or production credentials. Set `MONGODB_DATABASE` only when the application database should differ from `voca_clin`.
+Run `pnpm test:database` with `MONGODB_URI` pointed at a development Atlas deployment or dedicated test deployment. Each test creates a random `vc_test_<id>` database and drops only its test-owned collections during cleanup. The suite must never use production connection strings or production credentials. Set `MONGODB_DATABASE` only when the application database should differ from `voca_clin`. The Phase 4 migration command requires an explicit `PHASE4_MIGRATION_ENVIRONMENT` value (`development`, `test`, or `production`); it loads that environment’s `.env.<environment>.local` file first, then `.env.local` and `.env` for missing settings. Confirm the selected target and database name before running it. Never use a production URI for tests.
 
 ## Still open
 

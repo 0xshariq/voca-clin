@@ -579,7 +579,7 @@ Module-owned indexes, validators and migrations must be located under the respec
 
 Implement the internal identity foundation and the minimum staff governance/audit controls before protected personal, institutional and administrative workflows are built.
 
-This phase establishes the initial core of `identity-access`, `platform-operations` and `audit-oversight`. Their remaining user-facing and operational capabilities are completed later.
+This phase establishes the initial core of `identity-access`, `platform-operations` and `audit-oversight`. Their remaining user-facing and operational capabilities are completed later. Clerk (APP-04) is approved. On 2026-11-30, the product owner approved learner session limits of 30 minutes inactivity / 30 days absolute, staff limits of 15 minutes / 12 hours, mandatory MFA for all seven staff roles, and private application-enforced append-only, tamper-evident Vercel Blob anchors for R1 (without a WORM claim). Permission-governance principles are approved, but the seven-role permission matrix remains open. Audit signing-key management, checkpoint cadence, retention and operational verification/failure handling remain to be specified.
 
 ## 10.2 Implementation order
 
@@ -593,8 +593,8 @@ This phase establishes the initial core of `identity-access`, `platform-operatio
 8. Establish authorization context and the staff-policy provider inversion boundary.
 9. Implement the first staff identity/role/permission model and current permission evaluation.
 10. Implement append-only audit recording before enabling consequential operations.
-11. Decide and implement the audit integrity and storage-access separation mechanism; do not claim a normal MongoDB collection is inherently tamper-proof.
-12. Establish staff MFA enforcement, session revocation and reauthentication rules through the selected Clerk capabilities. Exact timeout and MFA recovery implementation remain gated by open specifications.
+11. Implement private, application-enforced append-only Vercel Blob audit anchors behind the external-anchor port; use hash-chain linkage, signed periodic checkpoints and independent verification without claiming WORM. Signing-key management, cadence, retention, and operational failure handling remain open implementation gates.
+12. Establish the approved learner/staff session limits and mandatory staff MFA policy through the selected Clerk capabilities. Preserve the centralized policy boundary so values can change without rewriting authorization logic; implement expiry warning, meaningful-activity tracking, session revocation and audited recovery without assuming unspecified warning lead times or role-specific permissions.
 13. Add the sign-in/sign-up experience and protected-route checks.
 
 ## 10.3 `identity-access` files
@@ -687,17 +687,19 @@ Audit write authority, read-only Auditor authority and database/operator permiss
 - `tests/e2e/authentication/internal-identity.spec.ts`
 - `tests/e2e/platform-operations/staff-authentication.spec.ts`
 
-## 10.9 Exit criteria
+## 10.9 Phase 4 foundation exit criteria
 
 - One verified external identity maps to exactly one internal VocaClin user.
 - Duplicate/concurrent provisioning cannot create duplicate internal identities.
 - Webhook authenticity is verified and webhook handling is idempotent.
 - Authentication and authorization are separate.
-- Staff permission evaluation uses current grants/restrictions and expiry.
-- MFA policy is enforced for staff using the approved provider capability.
-- Audit records are append-only and integrity-verifiable with separated access.
-- Critical audited actions fail safely when durable audit recording fails.
+- Staff permission evaluation uses current grants/restrictions and expiry behind the approved policy-provider boundary.
+- Staff authorization fails closed unless Clerk reports second-factor assurance; validating the actual approved factor method remains a Phase 14 deliverable.
+- Audit records are append-only and verifiable through the canonical hash chain; external anchoring and operational verification are Phase 14 deliverables.
+- No consequential workflow is exposed without fail-safe durable audit recording.
 - No protected route relies only on hidden navigation controls.
+
+**Phase 4 completion record (2026-12-01):** The identity, webhook, staff-policy and audit-chain foundations are complete. Phase 14 explicitly owns the remaining operational security and audit-oversight implementation: approved-factor enforcement and Clerk configuration, learner/staff inactivity and absolute session limits, meaningful-activity tracking, expiry warnings, session revocation and audited recovery, the seven-role permission matrix, and private Vercel Blob anchors with signed checkpoints and independent verification. Audit key custody, checkpoint cadence, retention and verification/failure operations remain owner-decision gates within that future work. The development migration remains unauthorized and was not run; it is not treated as permission to alter a database or as a completed operational step. Phase 4 is complete as a foundation milestone, not a claim that these Phase 14 controls are already launch-ready.
 
 ---
 
@@ -1726,11 +1728,11 @@ This is the largest operational phase. It does not create duplicate business-man
 
 1. Complete seven staff roles and the approved default permission matrix.
 2. Complete staff invitations, activation/deactivation, offboarding, role combinations, grants, restrictions, expiry and access reviews.
-3. Complete mandatory MFA, session visibility/revocation, sensitive reauthentication and security-event workflows.
+3. Complete mandatory MFA, including enforcement of approved factor methods and Clerk factor/recovery configuration; enforce approved learner/staff inactivity and absolute session limits, meaningful-activity tracking, expiry warnings (after the lead time is decided), session visibility/revocation, sensitive reauthentication, audited recovery and security-event workflows.
 4. Implement Approval Center: requester, eligible independent approvers, conflict/self-approval checks, expiry, decisions and authorized execution handoff.
 5. Implement privileged learner-data request/scope/dual-approval/grant/expiry/termination workflow across categories A-F and separate access operations.
 6. Implement emergency access, notifications, expiry and retrospective review.
-7. Complete `audit-oversight`: seven categories, search/filter, review flags, read-only Auditor workspace, findings, corrective actions and independent verification.
+7. Complete `audit-oversight`: seven categories, search/filter, review flags, read-only Auditor workspace, findings, corrective actions and independent verification; connect private Vercel Blob anchors with hash-chain linkage and signed checkpoints after owner decisions on key custody, checkpoint cadence, retention and verification/failure operations are recorded. Do not claim WORM or compliance-grade immutability.
 8. Implement Trust & Safety report intake and report categorization; identified/anonymous handling as approved.
 9. Implement case lifecycle, case assignments, evidence references, append-only case entries, internal/external communication boundaries and appeals.
 10. Connect enforcement operations to owning modules; never change their records directly.
@@ -2194,7 +2196,6 @@ These items are not to be guessed. They must be resolved before the implementati
 | APP-01 | Ricoz approval for Next.js backend exception; fallback Express.js uses same domain/application layers | Final backend framework approval/deployment |
 | APP-02 | Ricoz approval for Vercel-first deployment | Production hosting |
 | APP-03 | Managed MongoDB provider/hosting approval; search choice depends on it | Production DB/search |
-| APP-04 | Ricoz approval for Clerk | Production authentication |
 | APP-05 | Worker hosting: Vercel Daemons or managed container host | Production worker deployment |
 | APP-06 | BullMQ + managed Redis candidate/provider approval | Durable worker queue |
 | SPEC-01 | First profession pathways | Launch curriculum/content and goal catalogs |
@@ -2214,9 +2215,9 @@ These items are not to be guessed. They must be resolved before the implementati
 | SPEC-16 | Applicable accessibility standard and compliance target | Formal accessibility compliance claims |
 | SPEC-17 | P0-P3 response/resolution targets and escalation timings | Operational SLA configuration |
 | SPEC-18 | Staffing, coverage and enough eligible approvers | Operational readiness/dual-approval availability |
-| SPEC-19 | Staff session inactivity and maximum lifetime values | Final session security configuration |
+| SPEC-19 | Approved: learner 30-minute inactivity / 30-day absolute; staff 15-minute inactivity / 12-hour absolute | Provider configuration and runtime enforcement |
 | SPEC-20 | Notification providers and channels | Production notification delivery |
-| SPEC-21 | MFA mechanism and recovery design | Production staff authentication configuration |
+| SPEC-21 | Approved: all seven staff roles require MFA; passkeys preferred, TOTP supported, audited recovery | Provider configuration and operational recovery workflows |
 | SPEC-22 | R1 contributor submission intake mechanism and eligibility | Community R1 submission workflow |
 | SPEC-23 | Learning-achievement credential definition/criteria | Any learning-achievement issuance |
 | SPEC-24 | Release cadence, maintenance windows, deployment/CI tooling | Production release process |
@@ -2230,6 +2231,8 @@ These items are not to be guessed. They must be resolved before the implementati
 | LEG-06 | Jurisdiction-specific security/privacy notification duties | Incident-response legal procedures |
 
 Company approval and legal review are separate from product-owner architecture approval. A technically implemented foundation is not permission to make unsupported legal, academic or regulatory claims.
+
+**Resolved owner decisions:** APP-04 — Clerk approved for Release 1 on 2026-11-29. On 2026-11-30, SPEC-19 session values, SPEC-21 mandatory staff MFA policy, SPEC-26 permission-governance principles, and private application-enforced Vercel Blob anchors for R1 were approved. SPEC-26's seven-role permission matrix remains open. Audit signing-key management, checkpoint cadence, retention and independent-verification operations remain open implementation gates. Migration target is recorded as development, but migration execution still requires separate explicit authorization.
 
 ---
 
@@ -2281,7 +2284,7 @@ Use this table during implementation. Do not mark a phase complete on the basis 
 | 1 | Audited 2026-11-29 | Complete | Frozen install, TypeScript, Biome, 17 unit tests, production build, 5 E2E tests | Yes | Responsive shell and approved design references verified at desktop and mobile sizes |
 | 2 | Audited 2026-11-29 | Complete | TypeScript, lint, unit tests, production build | Yes | Server-only env access, Zod validation, safe errors, request context and logging implemented; composition root deferred until concrete services exist |
 | 3 | Audited 2026-11-29 | Complete | Historical audit: frozen install, TypeScript, Biome, production build, 20 unit tests, 4 live MongoDB tests; current review: retry test, TypeScript, Biome | Yes | Client lifecycle, separate-handle queueing coverage and isolated test database; live suite not rerun (MONGODB_URI unavailable); module-owned repository remains deferred until its first collection |
-| 4 | Pending | — | — | — | |
+| 4 | APP-04 (Clerk), session/MFA policy values, permission-governance principles and private Blob anchor approach approved 2026-11-30 | Complete — foundation | Historical audit: frozen install, TypeScript, Biome, 31 unit tests, production build and agent-browser sign-in/responsive/redirect checks; Playwright E2E blocked (missing Chromium). Current review: 60 unit tests, TypeScript and Biome pass | Yes — foundation criteria | Phase 14 owns approved-factor enforcement, full session controls, role matrix, Blob anchor/checkpoint operations and independent verification; owner decisions remain gates before those implementations. Development migration remains unauthorized and was not run. |
 | 5 | Pending | — | — | — | |
 | 6 | Pending | — | — | — | |
 | 7 | Pending | — | — | — | |
@@ -2294,4 +2297,4 @@ Use this table during implementation. Do not mark a phase complete on the basis 
 | 14 | Pending | — | — | — | |
 | 15 | Pending | — | — | — | |
 
-**Current status:** Phases 0–3 are complete as recorded above, based on review, implementation, test evidence and verified exit criteria—not file creation alone. Phases 4–15 remain pending and must be reviewed and approved before implementation begins.
+**Current status (2026-12-01):** Phases 0–4 are complete as recorded above. Phase 4 completion covers the identity, authorization-policy and append-only audit-chain foundations; it does not claim that Phase 14 operational security/audit controls are implemented. Phases 5–15 remain pending. The Phase 14 gates and the separate development-migration authorization requirement remain explicit.

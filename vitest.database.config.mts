@@ -2,7 +2,7 @@ import { existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { defineConfig } from "vitest/config";
 
-for (const envFile of [".env.local", ".env"]) {
+for (const envFile of [".env.development.local", ".env.local", ".env"]) {
   const envFilePath = fileURLToPath(new URL(envFile, import.meta.url));
   if (existsSync(envFilePath)) {
     process.loadEnvFile(envFilePath);

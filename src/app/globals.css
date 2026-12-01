@@ -1025,6 +1025,38 @@ svg.feature-icon {
   position: relative;
   width: min(440px, 100%);
 }
+.clerk-access-card {
+  gap: 0;
+  border: 1px solid var(--border);
+  background: var(--white);
+  box-shadow: none;
+}
+.clerk-access-card > [data-slot="card-header"] {
+  gap: 5px;
+  padding: 24px 24px 16px;
+}
+.clerk-access-card > [data-slot="card-content"] {
+  padding-inline: 24px;
+}
+.clerk-access-card > [data-slot="card-footer"] {
+  padding: 16px 24px 22px;
+}
+.clerk-access-card [data-clerk-component] {
+  width: 100%;
+}
+.clerk-access-footer {
+  justify-content: center;
+  background: transparent;
+  color: var(--brand-teal);
+  font-size: 13px;
+  font-weight: 600;
+}
+.staff-access-note {
+  margin-top: 12px;
+  color: var(--muted-foreground);
+  font-size: 12px;
+  line-height: 1.5;
+}
 .access-form-panel > h2 {
   font-size: 30px;
   line-height: 1.2;
