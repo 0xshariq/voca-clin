@@ -1,4 +1,3 @@
-import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import type { AuditRecordDraft } from "@/server/modules/audit-oversight/domain/audit-record/audit-record";
 import {
@@ -24,34 +23,6 @@ const draft: AuditRecordDraft = {
     },
   ],
 };
-
-function createLegacyHash(
-  input: AuditRecordDraft,
-  sequence: number,
-  previousHash: string,
-) {
-  const canonicalRecord = JSON.stringify({
-    id: input.id,
-    actorId: input.actorId,
-    actorKind: input.actorKind,
-    action: input.action,
-    resourceType: input.resourceType,
-    resourceId: input.resourceId,
-    occurredAt: input.occurredAt.toISOString(),
-    outcome: input.outcome,
-    reason: input.reason,
-    approvals: [...input.approvals]
-      .map(({ approvalId, requesterUserId, approverUserId }) => ({
-        approvalId,
-        requesterUserId,
-        approverUserId,
-      }))
-      .sort((left, right) => left.approvalId.localeCompare(right.approvalId)),
-    sequence,
-    previousHash,
-  });
-  return createHash("sha256").update(canonicalRecord).digest("hex");
-}
 
 describe("audit hash chain", () => {
   it("seals sequential records and reports the chain as unanchored", () => {
@@ -103,32 +74,6 @@ describe("audit hash chain", () => {
     );
 
     expect(first.hash).toBe(second.hash);
-  });
-
-  it("continues to verify records using the previous locale-based ordering", () => {
-    const verifier = new Sha256AuditIntegrityVerifier();
-    const approvals = [
-      {
-        approvalId: "approval_A",
-        requesterUserId: "user_1",
-        approverUserId: "user_2",
-      },
-      {
-        approvalId: "Approval_a",
-        requesterUserId: "user_3",
-        approverUserId: "user_4",
-      },
-    ];
-    const legacyInput = { ...draft, approvals };
-    const legacyHash = createLegacyHash(legacyInput, 1, initialAuditHash);
-    const legacyRecord = {
-      ...legacyInput,
-      sequence: 1,
-      previousHash: initialAuditHash,
-      hash: legacyHash,
-    };
-
-    expect(verifier.verifyChain([legacyRecord]).valid).toBe(true);
   });
 
   it("detects modified records and gaps", () => {

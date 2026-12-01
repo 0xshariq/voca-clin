@@ -53,10 +53,7 @@ export class Sha256AuditIntegrityVerifier implements AuditIntegrityVerifier {
 
 function isValidRecordHash(record: AuditRecord): boolean {
   return (
-    calculateHash(record, record.sequence, record.previousHash) ===
-      record.hash ||
-    calculateLegacyHash(record, record.sequence, record.previousHash) ===
-      record.hash
+    calculateHash(record, record.sequence, record.previousHash) === record.hash
   );
 }
 
@@ -70,19 +67,6 @@ function calculateHash(
     sequence,
     previousHash,
     compareCodeUnits,
-  );
-}
-
-function calculateLegacyHash(
-  input: AuditRecordDraft,
-  sequence: number,
-  previousHash: string,
-): string {
-  return calculateHashWithApprovalOrder(
-    input,
-    sequence,
-    previousHash,
-    (left, right) => left.localeCompare(right),
   );
 }
 

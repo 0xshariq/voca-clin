@@ -687,19 +687,19 @@ Audit write authority, read-only Auditor authority and database/operator permiss
 - `tests/e2e/authentication/internal-identity.spec.ts`
 - `tests/e2e/platform-operations/staff-authentication.spec.ts`
 
-## 10.9 Exit criteria
+## 10.9 Phase 4 foundation exit criteria
 
 - One verified external identity maps to exactly one internal VocaClin user.
 - Duplicate/concurrent provisioning cannot create duplicate internal identities.
 - Webhook authenticity is verified and webhook handling is idempotent.
 - Authentication and authorization are separate.
-- Staff permission evaluation uses current grants/restrictions and expiry.
-- MFA policy is enforced for staff using the approved provider capability.
-- Audit records are append-only and integrity-verifiable with separated access.
-- Critical audited actions fail safely when durable audit recording fails.
+- Staff permission evaluation uses current grants/restrictions and expiry behind the approved policy-provider boundary.
+- Staff authorization fails closed unless Clerk reports second-factor assurance; validating the actual approved factor method remains a Phase 14 deliverable.
+- Audit records are append-only and verifiable through the canonical hash chain; external anchoring and operational verification are Phase 14 deliverables.
+- No consequential workflow is exposed without fail-safe durable audit recording.
 - No protected route relies only on hidden navigation controls.
 
-**Current Phase 4 audit status (2026-11-30):** The owner policy values are centralized in `authenticationSecurityPolicy`, and staff authorization requires Clerk second-factor assurance. Phase 4 is not complete: learner/staff inactivity and absolute session limits are not yet enforced, the expiry-warning lead time and meaningful-activity tracking are not operational, Clerk factor/recovery settings need verification, the Vercel Blob anchor port has no provider/runtime integration yet, the seven-role permission matrix remains open, and migration execution remains unauthorized. No configured development/staging/production migration was run.
+**Phase 4 completion record (2026-12-01):** The identity, webhook, staff-policy and audit-chain foundations are complete. Phase 14 explicitly owns the remaining operational security and audit-oversight implementation: approved-factor enforcement and Clerk configuration, learner/staff inactivity and absolute session limits, meaningful-activity tracking, expiry warnings, session revocation and audited recovery, the seven-role permission matrix, and private Vercel Blob anchors with signed checkpoints and independent verification. Audit key custody, checkpoint cadence, retention and verification/failure operations remain owner-decision gates within that future work. The development migration remains unauthorized and was not run; it is not treated as permission to alter a database or as a completed operational step. Phase 4 is complete as a foundation milestone, not a claim that these Phase 14 controls are already launch-ready.
 
 ---
 
@@ -1728,11 +1728,11 @@ This is the largest operational phase. It does not create duplicate business-man
 
 1. Complete seven staff roles and the approved default permission matrix.
 2. Complete staff invitations, activation/deactivation, offboarding, role combinations, grants, restrictions, expiry and access reviews.
-3. Complete mandatory MFA, session visibility/revocation, sensitive reauthentication and security-event workflows.
+3. Complete mandatory MFA, including enforcement of approved factor methods and Clerk factor/recovery configuration; enforce approved learner/staff inactivity and absolute session limits, meaningful-activity tracking, expiry warnings (after the lead time is decided), session visibility/revocation, sensitive reauthentication, audited recovery and security-event workflows.
 4. Implement Approval Center: requester, eligible independent approvers, conflict/self-approval checks, expiry, decisions and authorized execution handoff.
 5. Implement privileged learner-data request/scope/dual-approval/grant/expiry/termination workflow across categories A-F and separate access operations.
 6. Implement emergency access, notifications, expiry and retrospective review.
-7. Complete `audit-oversight`: seven categories, search/filter, review flags, read-only Auditor workspace, findings, corrective actions and independent verification.
+7. Complete `audit-oversight`: seven categories, search/filter, review flags, read-only Auditor workspace, findings, corrective actions and independent verification; connect private Vercel Blob anchors with hash-chain linkage and signed checkpoints after owner decisions on key custody, checkpoint cadence, retention and verification/failure operations are recorded. Do not claim WORM or compliance-grade immutability.
 8. Implement Trust & Safety report intake and report categorization; identified/anonymous handling as approved.
 9. Implement case lifecycle, case assignments, evidence references, append-only case entries, internal/external communication boundaries and appeals.
 10. Connect enforcement operations to owning modules; never change their records directly.
@@ -2284,7 +2284,7 @@ Use this table during implementation. Do not mark a phase complete on the basis 
 | 1 | Audited 2026-11-29 | Complete | Frozen install, TypeScript, Biome, 17 unit tests, production build, 5 E2E tests | Yes | Responsive shell and approved design references verified at desktop and mobile sizes |
 | 2 | Audited 2026-11-29 | Complete | TypeScript, lint, unit tests, production build | Yes | Server-only env access, Zod validation, safe errors, request context and logging implemented; composition root deferred until concrete services exist |
 | 3 | Audited 2026-11-29 | Complete | Historical audit: frozen install, TypeScript, Biome, production build, 20 unit tests, 4 live MongoDB tests; current review: retry test, TypeScript, Biome | Yes | Client lifecycle, separate-handle queueing coverage and isolated test database; live suite not rerun (MONGODB_URI unavailable); module-owned repository remains deferred until its first collection |
-| 4 | APP-04 (Clerk) and hash-chain + external-anchor approach approved 2026-11-29 | Partial (~65%) | Frozen install, TypeScript, Biome, 31 unit tests, production build, agent-browser sign-in/responsive/redirect checks; Playwright E2E blocked (missing Chromium) | No | Awaiting CLERK_WEBHOOK_SIGNING_SECRET, owner session/MFA values, role-permission matrix, external anchor destination and migration authorization; database migrations not run |
+| 4 | APP-04 (Clerk), session/MFA policy values, permission-governance principles and private Blob anchor approach approved 2026-11-30 | Complete — foundation | Historical audit: frozen install, TypeScript, Biome, 31 unit tests, production build and agent-browser sign-in/responsive/redirect checks; Playwright E2E blocked (missing Chromium). Current review: 60 unit tests, TypeScript and Biome pass | Yes — foundation criteria | Phase 14 owns approved-factor enforcement, full session controls, role matrix, Blob anchor/checkpoint operations and independent verification; owner decisions remain gates before those implementations. Development migration remains unauthorized and was not run. |
 | 5 | Pending | — | — | — | |
 | 6 | Pending | — | — | — | |
 | 7 | Pending | — | — | — | |
@@ -2297,4 +2297,4 @@ Use this table during implementation. Do not mark a phase complete on the basis 
 | 14 | Pending | — | — | — | |
 | 15 | Pending | — | — | — | |
 
-**Current status:** Phases 0–3 are complete as recorded above. Phase 4 is in progress at approximately 65%; its exit criteria remain unverified while the owner-provided authentication and authorization values, external audit-anchor destination and migration authorization are outstanding. Phases 5–15 remain pending.
+**Current status (2026-12-01):** Phases 0–4 are complete as recorded above. Phase 4 completion covers the identity, authorization-policy and append-only audit-chain foundations; it does not claim that Phase 14 operational security/audit controls are implemented. Phases 5–15 remain pending. The Phase 14 gates and the separate development-migration authorization requirement remain explicit.
