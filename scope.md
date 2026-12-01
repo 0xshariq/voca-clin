@@ -705,6 +705,8 @@ Audit write authority, read-only Auditor authority and database/operator permiss
 
 # 11. Phase 5: Profiles, consent, reference data and learning goals
 
+**Status (2026-12-01): Foundation-only implementation in progress.** SPEC-01 through SPEC-04 remain open. The reference-data model/repository is implemented without seeded launch values; data-dependent goal flows remain unavailable. Optional consent controls remain absent because no optional processing purpose is currently authorized. Phase 5 is not complete.
+
 ## 11.1 Purpose
 
 Complete the first personal workflow on top of authenticated internal identity: profile and preferences, privacy/consent, canonical reference data and independent learning goals.
@@ -790,9 +792,7 @@ Use Server Actions for the UI where appropriate. Add REST handlers only where th
 
 Frontend:
 
-- `src/features/profile/components/profile-form.tsx`
-- `src/features/profile/components/preferences-form.tsx`
-- `src/features/profile/components/consent-settings.tsx`
+- `src/features/profile/components/profile-settings-screen.tsx` (profile fields, current interface-language status and privacy/gating explanations only; no optional consent toggles)
 - `src/features/learning-goals/components/learning-goal-form.tsx`
 - `src/features/learning-goals/components/learning-goal-card.tsx`
 - `src/features/learning-goals/components/learning-goal-list.tsx`
@@ -801,7 +801,7 @@ Frontend:
 - `src/app/(learner)/learn/goals/page.tsx`
 - `src/app/(learner)/learn/goals/new/page.tsx`
 - `src/app/(learner)/learn/goals/[goalId]/page.tsx`
-- `src/app/(learner)/learn/profile/page.tsx`
+- `src/app/(learner)/learn/settings/page.tsx`
 
 Route details and page titles must match the Phase 0 UX design inventory. Existing route groups are retained.
 
