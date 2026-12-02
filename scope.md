@@ -3,7 +3,7 @@
 **Document type:** Internal engineering implementation roadmap  
 **Project:** VocaClin  
 **Scope:** Release 1  
-**Status:** Phases 0–3 reviewed and complete for the scoped work delivered; future phases and external approval gates remain open
+**Status:** Phases 0–5 are complete for their reviewed scopes; Phase 5 is explicitly foundation-only. Later workflows and external approval gates remain open
 **Stack direction:** One Next.js App Router application, TypeScript, Node.js, MongoDB and a separately executable Node.js worker
 
 ---
@@ -302,7 +302,7 @@ The roadmap has Phase 0 through Phase 15. The order is dependency-driven. A modu
 | 2 | Server conventions, contracts and composition | Validated environment, common errors, runtime validation conventions and application composition |
 | 3 | MongoDB and persistence foundation | Database lifecycle, migrations, repository conventions, indexes and test database support |
 | 4 | Identity, authorization and audit core | Internal identity, Clerk, actor resolution, staff permission foundation and durable audit recording |
-| 5 | Profiles, consent, reference data and goals | First complete personal identity/profile/goal workflow |
+| 5 | Profile, consent and reference-data foundation | Profile/preferences, consent-history and canonical empty-catalog foundations; learner goals deferred until launch catalogs are approved |
 | 6 | Organizations and commercial foundation | Multi-tenant organization, membership, cohort and entitlement foundation |
 | 7 | Governance, curriculum and media | Controlled content lifecycle, curriculum structures, published versions and secure media processing |
 | 8 | Learning delivery and activities | Learner enrolment, published lesson delivery, activity attempts, saving and resumption |
@@ -703,26 +703,24 @@ Audit write authority, read-only Auditor authority and database/operator permiss
 
 ---
 
-# 11. Phase 5: Profiles, consent, reference data and learning goals
+# 11. Phase 5: Profile, consent and reference-data foundation
 
-**Status (2026-12-01): Foundation-only implementation in progress.** SPEC-01 through SPEC-04 remain open. The reference-data model/repository is implemented without seeded launch values; data-dependent goal flows remain unavailable. Optional consent controls remain absent because no optional processing purpose is currently authorized. Phase 5 is not complete.
+**Status (2026-12-02): Complete — foundation-only scope.** The product owner confirmed that Phase 5 delivers profile/preferences, consent-history and canonical reference-data foundations only. SPEC-01 through SPEC-04 remain open; no production catalog values are seeded, and goal creation/management is explicitly deferred to a later reviewed phase after those catalogs are approved. Optional consent grants/toggles remain unavailable until a specific purpose, data category, notice and service are approved. The product owner conditionally authorized the Phase 5 migration against development after target verification, duplicate-data preflight and documented backup/recovery. The backup/recovery and target evidence are not established, so the migration remains unrun as a separate operational gate.
 
 ## 11.1 Purpose
 
-Complete the first personal workflow on top of authenticated internal identity: profile and preferences, privacy/consent, canonical reference data and independent learning goals.
+Deliver reusable foundations for the learner profile, preferences, consent history and canonical reference data. This is deliberately not the complete personal goal workflow. The product owner confirmed this foundation-only boundary on 2026-12-02 so later reviewed phases can add approved catalogs and goal functionality without inventing launch requirements now.
 
 ## 11.2 Implementation order
 
-1. Implement controlled reference data needed to create a learning goal: languages, countries/destinations, professions, specialties, CEFR levels, language skills and external examination frameworks. Competencies remain owned by `progress-competencies` and are introduced in Phase 9.
-2. Implement profile and preferences.
-3. Implement consent record and withdrawal behaviour for data categories actually collected.
-4. Implement learning-goal domain invariants and ownership.
-5. Implement repositories and indexes.
-6. Implement application operations for create/list/retrieve/update/archive.
-7. Implement shared request/response contracts and runtime validation for the operations that cross boundaries.
-8. Implement Server Actions for interactive UI mutations and Route Handlers only where a client/external API is required.
-9. Implement goal selection and management UI.
-10. Verify goal independence and record preservation.
+1. Define a stable, category-based canonical reference-data model and read/write repository contract.
+2. Implement profile and preferences domain types, application operations and owner-scoped persistence.
+3. Implement purpose/category-specific append-only consent history and safe latest-decision ordering; keep optional grants unavailable without an approved purpose.
+4. Add indexes/migrations and isolated database tests for the foundation.
+5. Provide the limited profile/settings experience and explain unsupported or gated capabilities.
+6. Verify profile ownership, reference-data lifecycle, consent history and migration behavior.
+
+Deferred: seed no production launch catalog values; do not implement learning-goal entities, repositories, operations, endpoints, forms or routes in Phase 5. Assign those workflows to a later phase review after SPEC-01 through SPEC-04 are resolved. That review must preserve goal independence, ownership, evidence history and controlled-reference validation.
 
 ## 11.3 `curriculum` reference data files
 
@@ -736,96 +734,61 @@ Complete the first personal workflow on top of authenticated internal identity: 
 | `src/server/modules/curriculum/infrastructure/persistence/mongodb/seed-reference-data.ts` | Seed only approved launch reference values; no invented profession/destination list |
 | `src/server/modules/curriculum/index.ts` | Export the narrow reference-data reader operations |
 
-## 11.4 `learner-profile-goals` files
+## 11.4 `learner-profile-goals` foundation files
 
 | Path | Responsibility |
 |---|---|
 | `src/server/modules/learner-profile-goals/domain/profile/profile.ts` | Editable VocaClin personal profile |
-| `src/server/modules/learner-profile-goals/domain/preferences/user-preferences.ts` | Interface language and notification preferences |
-| `src/server/modules/learner-profile-goals/domain/consent/consent-record.ts` | Purpose/data-category consent decision and history |
-| `src/server/modules/learner-profile-goals/domain/learning-goal/learning-goal.ts` | Independent goal dimensions, state and invariants |
-| `src/server/modules/learner-profile-goals/application/profile/get-profile.ts` | Retrieve current profile |
+| `src/server/modules/learner-profile-goals/domain/preferences/user-preferences.ts` | Supported interface and notification preference foundation |
+| `src/server/modules/learner-profile-goals/domain/consent/consent-record.ts` | Purpose/data-category decision and append-only history |
+| `src/server/modules/learner-profile-goals/application/profile/get-profile.ts` | Retrieve the current owner-scoped profile |
 | `src/server/modules/learner-profile-goals/application/profile/update-profile.ts` | Update editable profile fields |
 | `src/server/modules/learner-profile-goals/application/preferences/get-preferences.ts` | Retrieve preferences |
 | `src/server/modules/learner-profile-goals/application/preferences/update-preferences.ts` | Update preferences |
-| `src/server/modules/learner-profile-goals/application/consent/record-consent.ts` | Record a consent decision for an actual processing purpose |
-| `src/server/modules/learner-profile-goals/application/consent/withdraw-consent.ts` | Record withdrawal and enforce it for subsequent optional processing |
-| `src/server/modules/learner-profile-goals/application/consent/get-consent-history.ts` | Retrieve consent history |
-| `src/server/modules/learner-profile-goals/application/learning-goals/create-learning-goal.ts` | Create a goal after reference validation |
-| `src/server/modules/learner-profile-goals/application/learning-goals/list-learning-goals.ts` | List goals owned by the authenticated user |
-| `src/server/modules/learner-profile-goals/application/learning-goals/get-learning-goal.ts` | Retrieve one owned goal |
-| `src/server/modules/learner-profile-goals/application/learning-goals/update-learning-goal.ts` | Update a goal without reassigning old evidence |
-| `src/server/modules/learner-profile-goals/application/learning-goals/archive-learning-goal.ts` | Archive without deleting evidence |
+| `src/server/modules/learner-profile-goals/application/consent/record-consent.ts` | Record a decision only for an injected, active purpose/category |
+| `src/server/modules/learner-profile-goals/application/consent/has-active-consent.ts` | Check the latest decision for a specific purpose/category |
+| `src/server/modules/learner-profile-goals/application/consent/get-consent-history.ts` | Retrieve owner-scoped consent history |
 | `src/server/modules/learner-profile-goals/ports/profile-repository.ts` | Profile persistence port |
 | `src/server/modules/learner-profile-goals/ports/preferences-repository.ts` | Preferences persistence port |
 | `src/server/modules/learner-profile-goals/ports/consent-repository.ts` | Consent persistence port |
-| `src/server/modules/learner-profile-goals/ports/learning-goal-repository.ts` | Goal persistence port |
-| `src/server/modules/learner-profile-goals/ports/reference-data-reader.ts` | Read canonical curriculum reference data without accessing its collections |
+| `src/server/modules/learner-profile-goals/ports/consent-purpose-reader.ts` | Require an active purpose/category before recording a grant |
+| `src/server/modules/learner-profile-goals/ports/reference-data-reader.ts` | Read canonical curriculum references without collection access |
 | `src/server/modules/learner-profile-goals/infrastructure/persistence/mongodb/profile-mongo-repository.ts` | Profile repository implementation |
-| `src/server/modules/learner-profile-goals/infrastructure/persistence/mongodb/preferences-mongo-repository.ts` | Preferences repository implementation; may be embedded with profile if access/lifecycle justify it |
-| `src/server/modules/learner-profile-goals/infrastructure/persistence/mongodb/consent-mongo-repository.ts` | Append/history-aware consent persistence |
-| `src/server/modules/learner-profile-goals/infrastructure/persistence/mongodb/learning-goal-mongo-repository.ts` | Goal persistence with owner-scoped queries |
-| `src/server/modules/learner-profile-goals/index.ts` | Export profile, preferences, consent and goal operations/types |
+| `src/server/modules/learner-profile-goals/infrastructure/persistence/mongodb/preferences-mongo-repository.ts` | Preferences persistence implementation |
+| `src/server/modules/learner-profile-goals/infrastructure/persistence/mongodb/consent-mongo-repository.ts` | Append-only, sequence-aware consent persistence |
+| `src/server/modules/learner-profile-goals/index.ts` | Export only public foundation operations and types |
 
-The preferences collection is not mandatory. The final model may embed small preferences in the one-user profile document if the access/update lifecycle supports it. Do not create a separate collection without justification.
+The preferences collection is not mandatory; embedding may be selected when justified by access and lifecycle. Goal entities, repositories, operations and routes are deferred, not missing prerequisites for this narrowed Phase 5 milestone.
 
 ## 11.5 Contracts, server actions, routes and frontend files
 
-Contracts (create only the operations exposed to a real client boundary):
-
-- `src/shared/contracts/learner-profile-goals/create-learning-goal.ts`
-- `src/shared/contracts/learner-profile-goals/update-learning-goal.ts`
-- `src/shared/contracts/learner-profile-goals/learning-goal-response.ts`
-- `src/shared/contracts/learner-profile-goals/profile-response.ts`
-- `src/shared/contracts/learner-profile-goals/consent-update.ts`
-- Matching runtime schemas under `src/shared/schemas/learner-profile-goals/` using the approved schema library.
-
-Server Actions:
-
-- `src/server/actions/learner-profile-goals/create-learning-goal.ts`
-- `src/server/actions/learner-profile-goals/update-learning-goal.ts`
-- `src/server/actions/learner-profile-goals/archive-learning-goal.ts`
-- `src/server/actions/learner-profile-goals/update-profile.ts`
-- `src/server/actions/learner-profile-goals/update-consent.ts`
-
-Use Server Actions for the UI where appropriate. Add REST handlers only where there is a real API consumer; do not create duplicate routes solely to mirror each action.
-
-Frontend:
-
-- `src/features/profile/components/profile-settings-screen.tsx` (profile fields, current interface-language status and privacy/gating explanations only; no optional consent toggles)
-- `src/features/learning-goals/components/learning-goal-form.tsx`
-- `src/features/learning-goals/components/learning-goal-card.tsx`
-- `src/features/learning-goals/components/learning-goal-list.tsx`
-- `src/features/learning-goals/components/learning-goal-selector.tsx`
-- `src/features/learning-goals/types/learning-goal-view-model.ts` (only if a frontend-specific shape is genuinely needed)
-- `src/app/(learner)/learn/goals/page.tsx`
-- `src/app/(learner)/learn/goals/new/page.tsx`
-- `src/app/(learner)/learn/goals/[goalId]/page.tsx`
-- `src/app/(learner)/learn/settings/page.tsx`
-
-Route details and page titles must match the Phase 0 UX design inventory. Existing route groups are retained.
+- `src/shared/contracts/learner-profile-goals/profile-update.ts` and its matching runtime schema validate the actual profile-update boundary.
+- `src/server/actions/learner-profile-goals/update-profile.ts` handles the profile UI mutation.
+- `src/features/profile/components/profile-settings-screen.tsx` and `src/app/(learner)/learn/settings/page.tsx` provide the limited profile/settings experience, supported English-interface status and privacy/gating explanations.
+- Do not expose optional-consent controls, goal forms, goal routes or a duplicate REST API in this foundation phase.
 
 ## 11.6 Tests
 
-- `tests/unit/learner-profile-goals/learning-goal.test.ts`
+- `tests/unit/learner-profile-goals/profile.test.ts`
+- `tests/unit/learner-profile-goals/preferences.test.ts`
 - `tests/unit/learner-profile-goals/consent-record.test.ts`
-- `tests/module-integration/learner-profile-goals/create-learning-goal.test.ts`
-- `tests/module-integration/learner-profile-goals/goal-independence.test.ts`
-- `tests/database-integration/learner-profile-goals/profile-and-goal-repositories.test.ts`
-- `tests/database-integration/curriculum/reference-data-repository.test.ts`
-- `tests/api-contract/learner-profile-goals/learning-goal-contract.test.ts` (if REST/client contract is used)
-- `tests/e2e/learner/learning-goal-management.spec.ts`
-- `tests/e2e/learner/profile-and-consent.spec.ts`
+- `tests/unit/learner-profile-goals/profile-update-schema.test.ts`
+- `tests/unit/curriculum/reference-item.test.ts`
+- `tests/module-integration/curriculum/reference-data-operations.test.ts`
+- `tests/database-integration/phase5-foundations.test.ts`
+
+These tests use only isolated database fixtures. They do not imply that production launch catalogs or optional processing purposes have been approved.
 
 ## 11.7 Exit criteria
 
-- An authenticated person has one internal user identity and one personal profile.
-- Controlled references are used instead of free-text classification for supported catalog values.
-- A learner can create multiple goals with independent IDs and contexts.
-- Updating/archiving one goal does not alter another goal or erase evidence.
-- Consent is recorded and optional consent can be withdrawn.
-- Ownership is enforced on every profile/goal operation.
-- Responsive goal/profile screens work against persisted records.
+- An authenticated internal user has one owner-scoped profile; supported profile fields can be updated without crossing owners.
+- Preferences have a stable domain and persistence boundary; only currently supported choices are exposed.
+- Canonical reference-data categories and repository operations exist; production catalogs remain empty until explicit approval.
+- Consent decisions are append-only and ordered per user/purpose/category, with withdrawal represented as a new decision.
+- No purpose is configured for optional processing, so no optional grant UI or production grant path is enabled.
+- Phase-specific unit, module-integration and isolated database-integration tests pass.
+- Goal creation/management and its remaining catalog decisions are explicitly deferred to a later reviewed phase; they are not represented as completed Phase 5 functionality.
+- Applying the migration to a shared development database is separately gated by target verification and an adequate backup/recovery and duplicate-data preflight.
 
 # 12. Phase 6: Organizations and commercial foundation
 
@@ -2198,10 +2161,10 @@ These items are not to be guessed. They must be resolved before the implementati
 | APP-03 | Managed MongoDB provider/hosting approval; search choice depends on it | Production DB/search |
 | APP-05 | Worker hosting: Vercel Daemons or managed container host | Production worker deployment |
 | APP-06 | BullMQ + managed Redis candidate/provider approval | Durable worker queue |
-| SPEC-01 | First profession pathways | Launch curriculum/content and goal catalogs |
-| SPEC-02 | English proficiency coverage at launch | Placement design, content and learning paths |
-| SPEC-03 | Destination priorities | Goal/reference data and curriculum scope |
-| SPEC-04 | External examination programmes | Exam-preparation curriculum and mapping |
+| SPEC-01 | First profession pathways and specialty taxonomy | Production catalog seeding and later goal/curriculum workflows; not the Phase 5 foundation milestone |
+| SPEC-02 | English proficiency coverage at launch | CEFR-backed goal, placement and learning-path features; not the Phase 5 foundation milestone |
+| SPEC-03 | Destination priorities | Later destination goal/reference-data and curriculum workflows; not the Phase 5 foundation milestone |
+| SPEC-04 | External examination programmes | Exam-preparation catalog and mapping workflows; not the Phase 5 foundation milestone |
 | SPEC-05 | Contributor/organization verification evidence | R2 contributor ecosystem; R1 intake eligibility if affected |
 | SPEC-06 | Evaluator qualifications and permissions | Manual evaluation assignments and policy |
 | SPEC-07 | Placement methodology, validation and score interpretation | Assessed placement outputs/level claims |

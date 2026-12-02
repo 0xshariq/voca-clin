@@ -18,10 +18,10 @@
 
 | Scope ID | Decision needed | Blocks |
 |---|---|---|
-| SPEC-01 | Initial profession pathways | Launch curriculum and goal catalogs |
-| SPEC-02 | English proficiency coverage | Placement, content and learning paths |
-| SPEC-03 | Destination priorities | Goal/reference data and curriculum scope |
-| SPEC-04 | External examination programmes | Exam-preparation curriculum and mapping |
+| SPEC-01 | Initial profession pathways and specialty taxonomy | Production catalog seeding and later goal/curriculum workflows; not the Phase 5 foundation milestone |
+| SPEC-02 | English proficiency coverage | CEFR-backed goal, placement and learning-path features; not the Phase 5 foundation milestone |
+| SPEC-03 | Destination priorities | Later destination goal/reference-data and curriculum workflows; not the Phase 5 foundation milestone |
+| SPEC-04 | External examination programmes | Exam-preparation catalog and mapping workflows; not the Phase 5 foundation milestone |
 | SPEC-06 | Evaluator qualifications and permissions | Manual evaluation policy/assignments |
 | SPEC-07 | Placement methodology, validation and score interpretation | Placement outputs or level claims |
 | SPEC-08 | Content review staffing and service levels | Editorial readiness |
@@ -71,6 +71,6 @@ SPEC-05, SPEC-13 and SPEC-14 remain in `scope.md` as later-release or conditiona
 
 Only explicitly approved decisions above are resolved. Phase 4 is recorded complete as the identity, authorization-policy and append-only audit-chain foundation; this does not mean the operational controls below are implemented or launch-ready. Phase 14 explicitly owns the seven-role matrix, approved-factor enforcement and Clerk configuration, session-limit/activity/warning/revocation controls, Vercel Blob anchors, signed checkpoints and independent audit verification. Audit key custody, checkpoint cadence, retention, verification/failure operations, and the expiry-warning lead time remain owner-decision gates before the dependent Phase 14 work. The development migration remains unauthorized and was not run; documentation or passing tests do not constitute migration authorization.
 
-## Phase 5 foundation-only implementation decision (2026-12-01)
+## Phase 5 foundation-only scope decision (2026-12-02)
 
-The product owner selected the foundation-only option for the SPEC-01 through SPEC-04 launch catalogs: implement the reference-data model and repository with no approved catalog values, and keep data-dependent goal flows unavailable. Phase 5 remains incomplete until the catalog choices and goal workflow are approved and implemented. No optional consent toggles are enabled because AI feedback, institution sharing and email reminders are not currently authorized or available. The implementation boundary and resulting route choice are recorded in [`decisions/phase-5-foundation-only.md`](decisions/phase-5-foundation-only.md). The Phase 5 migration is defined but has not been run; separate migration authorization remains required.
+The product owner confirmed Phase 5 is complete for a narrowed foundation-only scope: profile/preferences, consent-history and canonical reference-data infrastructure, with no approved catalog values and no goal creation/management. SPEC-01 through SPEC-04 remain open for a later reviewed phase; they no longer block this Phase 5 milestone. No optional consent grants/toggles are enabled because no specific purpose, data category, notice and available service have been approved. The implementation boundary and route choice are recorded in [`decisions/phase-5-foundation-only.md`](decisions/phase-5-foundation-only.md). The product owner conditionally authorized the Phase 5 migration against development after target verification, duplicate-data preflight and documented backup/recovery. Those prerequisites have not been established, so the migration remains unrun and separately gated.
