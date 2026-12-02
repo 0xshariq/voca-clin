@@ -571,7 +571,7 @@ Module-owned indexes, validators and migrations must be located under the respec
 
 **Completion audit (2026-11-29; rechecked during review):** The Atlas-backed client lifecycle, configured database handle, versioned migration runner and isolated test database support are in place. The original phase audit passed frozen install, TypeScript, Biome, production build, 20 unit tests and 4 live MongoDB integration tests. Test coverage includes client reuse, controlled failed-connection cleanup/retry, migration ordering/repeatability/failure recovery, queueing across separate handles for the same client/database, unique indexes and collection validation. In this review, the controlled retry test, TypeScript and Biome passed; the live MongoDB suite could not be rerun because `MONGODB_URI` is not available in this execution environment. No domain module owns a collection yet; accordingly, its typed repository and repository integration test are added alongside the first real collection, not as a placeholder now. No current operation requires a multi-document transaction. Test cleanup removes only collections inside generated test databases.
 
-**Release 1 progress:** Phases 1–3 of the 15 implementation phases are complete: **20% by phase count**. Phase 0 is planning and is excluded; this is a coarse milestone estimate, not a weighted feature-completion metric.
+**Release 1 progress (2026-12-02):** Phases 1–5 of the 15 implementation phases are complete for their reviewed scopes: **33% by phase count**. Phase 0 is planning and is excluded; this is a coarse milestone estimate, not a weighted feature-completion metric.
 
 # 10. Phase 4: Identity, authorization and audit core
 
@@ -705,7 +705,7 @@ Audit write authority, read-only Auditor authority and database/operator permiss
 
 # 11. Phase 5: Profile, consent and reference-data foundation
 
-**Status (2026-12-02): Complete — foundation-only scope.** The product owner confirmed that Phase 5 delivers profile/preferences, consent-history and canonical reference-data foundations only. SPEC-01 through SPEC-04 remain open; no production catalog values are seeded, and goal creation/management is explicitly deferred to a later reviewed phase after those catalogs are approved. Optional consent grants/toggles remain unavailable until a specific purpose, data category, notice and service are approved. The product owner conditionally authorized the Phase 5 migration against development after target verification, duplicate-data preflight and documented backup/recovery. The backup/recovery and target evidence are not established, so the migration remains unrun as a separate operational gate.
+**Status (2026-12-02): Complete — foundation-only scope.** The product owner confirmed that Phase 5 delivers profile/preferences, consent-history and canonical reference-data foundations only. SPEC-01 through SPEC-04 remain open; no production catalog values are seeded, and goal creation/management is explicitly deferred to a later reviewed phase after those catalogs are approved. Optional consent grants/toggles remain unavailable until a specific purpose, data category, notice and service are approved. The product owner conditionally authorized the Phase 5 migration against development after target verification, duplicate-data preflight and documented backup/recovery. The migration now uses a database-level consent-write gate that drains in-flight appends and blocks new writes through the backfill and index creation; a failed migration leaves the gate closed for recovery. The backup/recovery and target evidence are not established, so the migration remains unrun as a separate operational gate.
 
 ## 11.1 Purpose
 
@@ -716,7 +716,7 @@ Deliver reusable foundations for the learner profile, preferences, consent histo
 1. Define a stable, category-based canonical reference-data model and read/write repository contract.
 2. Implement profile and preferences domain types, application operations and owner-scoped persistence.
 3. Implement purpose/category-specific append-only consent history and safe latest-decision ordering; keep optional grants unavailable without an approved purpose.
-4. Add indexes/migrations and isolated database tests for the foundation.
+4. Add indexes/migrations and isolated database tests for the foundation. The consent sequence backfill must take a database-level write gate, drain active consent appends, and hold the gate through backfill and index creation; a failed migration stays fail-closed pending recovery.
 5. Provide the limited profile/settings experience and explain unsupported or gated capabilities.
 6. Verify profile ownership, reference-data lifecycle, consent history and migration behavior.
 
@@ -756,6 +756,7 @@ Deferred: seed no production launch catalog values; do not implement learning-go
 | `src/server/modules/learner-profile-goals/infrastructure/persistence/mongodb/profile-mongo-repository.ts` | Profile repository implementation |
 | `src/server/modules/learner-profile-goals/infrastructure/persistence/mongodb/preferences-mongo-repository.ts` | Preferences persistence implementation |
 | `src/server/modules/learner-profile-goals/infrastructure/persistence/mongodb/consent-mongo-repository.ts` | Append-only, sequence-aware consent persistence |
+| `src/server/modules/learner-profile-goals/infrastructure/persistence/mongodb/consent-write-gate.ts` | Coordinate active consent appends with exclusive sequence migrations |
 | `src/server/modules/learner-profile-goals/index.ts` | Export only public foundation operations and types |
 
 The preferences collection is not mandatory; embedding may be selected when justified by access and lifecycle. Goal entities, repositories, operations and routes are deferred, not missing prerequisites for this narrowed Phase 5 milestone.
@@ -788,7 +789,7 @@ These tests use only isolated database fixtures. They do not imply that producti
 - No purpose is configured for optional processing, so no optional grant UI or production grant path is enabled.
 - Phase-specific unit, module-integration and isolated database-integration tests pass.
 - Goal creation/management and its remaining catalog decisions are explicitly deferred to a later reviewed phase; they are not represented as completed Phase 5 functionality.
-- Applying the migration to a shared development database is separately gated by target verification and an adequate backup/recovery and duplicate-data preflight.
+- Applying the migration to a shared development database is separately gated by target verification and an adequate backup/recovery and duplicate-data preflight. The migration gate must be active through backfill and unique-index creation; on failure, consent writes remain paused until the incomplete migration is reviewed and safely rerun.
 
 # 12. Phase 6: Organizations and commercial foundation
 

@@ -8,6 +8,13 @@ import {
   ConsentMongoRepository,
   consentRecordsCollectionName,
 } from "@/server/modules/learner-profile-goals/infrastructure/persistence/mongodb/consent-mongo-repository";
+import {
+  ConsentWritesPausedError,
+  consentWriteGateCollectionName,
+  consentWriteGateId,
+  withConsentWritePermit,
+  withConsentWritesPaused,
+} from "@/server/modules/learner-profile-goals/infrastructure/persistence/mongodb/consent-write-gate";
 import { learnerProfileGoalsMigrations } from "@/server/modules/learner-profile-goals/infrastructure/persistence/mongodb/migrations";
 import { ProfileMongoRepository } from "@/server/modules/learner-profile-goals/infrastructure/persistence/mongodb/profile-mongo-repository";
 import { createMongoTestDatabase } from "../helpers/mongodb-test-database";
@@ -198,4 +205,106 @@ describe("Phase 5 foundation repositories", () => {
     ).resolves.toEqual([]);
     expect(grant.id).not.toBe(withdrawal.id);
   });
+
+  it("blocks new consent writes while a backfill holds the database gate", async () => {
+    const database = getTestDatabase();
+    const consents = new ConsentMongoRepository(database);
+    let releaseMigration!: () => void;
+    let migrationStarted!: () => void;
+    const migrationStartedPromise = new Promise<void>((resolve) => {
+      migrationStarted = resolve;
+    });
+    const migrationHold = new Promise<void>((resolve) => {
+      releaseMigration = resolve;
+    });
+
+    const migration = withConsentWritesPaused(
+      database,
+      "test-consent-backfill",
+      async () => {
+        migrationStarted();
+        await migrationHold;
+      },
+    );
+    await migrationStartedPromise;
+
+    await expect(
+      consents.append({
+        userId: "internal-user-a",
+        purposeId: "purpose-test",
+        dataCategoryId: "category-test",
+        decision: "granted",
+        noticeVersion: "test-v1",
+        recordedAt: new Date("2026-12-01T12:00:00.000Z"),
+      }),
+    ).rejects.toBeInstanceOf(ConsentWritesPausedError);
+
+    releaseMigration();
+    await migration;
+    await expect(
+      consents.append({
+        userId: "internal-user-a",
+        purposeId: "purpose-test",
+        dataCategoryId: "category-test",
+        decision: "granted",
+        noticeVersion: "test-v1",
+        recordedAt: new Date("2026-12-01T12:00:00.000Z"),
+      }),
+    ).resolves.toBeDefined();
+  });
+
+  it("waits for an active consent writer before beginning the backfill", async () => {
+    const database = getTestDatabase();
+    let releaseWriter!: () => void;
+    let writerStarted!: () => void;
+    const writerStartedPromise = new Promise<void>((resolve) => {
+      writerStarted = resolve;
+    });
+    const writerHold = new Promise<void>((resolve) => {
+      releaseWriter = resolve;
+    });
+
+    const activeWriter = withConsentWritePermit(database, async () => {
+      writerStarted();
+      await writerHold;
+    });
+    await writerStartedPromise;
+
+    let backfillStarted = false;
+    const migration = withConsentWritesPaused(
+      database,
+      "test-consent-backfill",
+      async () => {
+        backfillStarted = true;
+      },
+    );
+
+    await waitForConsentGateToPause(database);
+    expect(backfillStarted).toBe(false);
+    await expect(
+      withConsentWritePermit(database, async () => undefined),
+    ).rejects.toBeInstanceOf(ConsentWritesPausedError);
+
+    releaseWriter();
+    await Promise.all([activeWriter, migration]);
+    expect(backfillStarted).toBe(true);
+  });
 });
+
+async function waitForConsentGateToPause(
+  database: ReturnType<typeof getTestDatabase>,
+) {
+  const deadline = Date.now() + 2_000;
+  while (Date.now() < deadline) {
+    const gate = await database
+      .collection<{ _id: string; paused: boolean }>(
+        consentWriteGateCollectionName,
+      )
+      .findOne({ _id: consentWriteGateId });
+    if (gate?.paused === true) {
+      return;
+    }
+    await new Promise((resolve) => setTimeout(resolve, 5));
+  }
+  throw new Error("The consent migration did not pause writes in time.");
+}

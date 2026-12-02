@@ -4,6 +4,7 @@ import {
   createConsentRecord,
 } from "../../../domain/consent/consent-record";
 import type { ConsentRepository } from "../../../ports/consent-repository";
+import { withConsentWritePermit } from "./consent-write-gate";
 
 export const consentRecordsCollectionName = "learner_consent_records";
 export const consentSequenceCountersCollectionName =
@@ -22,10 +23,12 @@ export function consentSequenceCounterId(input: {
 }
 
 export class ConsentMongoRepository implements ConsentRepository {
+  private readonly database: Db;
   private readonly collection: Collection<ConsentDocument>;
   private readonly sequenceCounters: Collection<ConsentSequenceCounter>;
 
   constructor(database: Db) {
+    this.database = database;
     this.collection = database.collection<ConsentDocument>(
       consentRecordsCollectionName,
     );
@@ -39,32 +42,35 @@ export class ConsentMongoRepository implements ConsentRepository {
       ...record,
       id: new ObjectId().toHexString(),
     });
-    const counter = await this.sequenceCounters.findOneAndUpdate(
-      {
-        _id: consentSequenceCounterId({
-          userId: document.userId,
-          purposeId: document.purposeId,
-          dataCategoryId: document.dataCategoryId,
-        }),
-      },
-      { $inc: { sequence: 1 } },
-      { upsert: true, returnDocument: "after" },
-    );
-    if (!counter) {
-      throw new Error("The consent decision order could not be allocated.");
-    }
 
-    await this.collection.insertOne({
-      _id: new ObjectId(document.id),
-      userId: document.userId,
-      purposeId: document.purposeId,
-      dataCategoryId: document.dataCategoryId,
-      decision: document.decision,
-      noticeVersion: document.noticeVersion,
-      recordedAt: document.recordedAt,
-      sequence: counter.sequence,
+    return withConsentWritePermit(this.database, async () => {
+      const counter = await this.sequenceCounters.findOneAndUpdate(
+        {
+          _id: consentSequenceCounterId({
+            userId: document.userId,
+            purposeId: document.purposeId,
+            dataCategoryId: document.dataCategoryId,
+          }),
+        },
+        { $inc: { sequence: 1 } },
+        { upsert: true, returnDocument: "after" },
+      );
+      if (!counter) {
+        throw new Error("The consent decision order could not be allocated.");
+      }
+
+      await this.collection.insertOne({
+        _id: new ObjectId(document.id),
+        userId: document.userId,
+        purposeId: document.purposeId,
+        dataCategoryId: document.dataCategoryId,
+        decision: document.decision,
+        noticeVersion: document.noticeVersion,
+        recordedAt: document.recordedAt,
+        sequence: counter.sequence,
+      });
+      return document;
     });
-    return document;
   }
 
   async getHistoryForUser(userId: string): Promise<readonly ConsentRecord[]> {
