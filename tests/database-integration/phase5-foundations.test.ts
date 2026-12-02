@@ -16,7 +16,10 @@ import {
   withConsentWritesPaused,
 } from "@/server/modules/learner-profile-goals/infrastructure/persistence/mongodb/consent-write-gate";
 import { learnerProfileGoalsMigrations } from "@/server/modules/learner-profile-goals/infrastructure/persistence/mongodb/migrations";
-import { ProfileMongoRepository } from "@/server/modules/learner-profile-goals/infrastructure/persistence/mongodb/profile-mongo-repository";
+import {
+  learnerProfilesCollectionName,
+  ProfileMongoRepository,
+} from "@/server/modules/learner-profile-goals/infrastructure/persistence/mongodb/profile-mongo-repository";
 import { createMongoTestDatabase } from "../helpers/mongodb-test-database";
 
 let testDatabase:
@@ -80,6 +83,35 @@ describe("Phase 5 foundation repositories", () => {
       ).displayName,
     ).toBe("Morgan");
     expect(second.userId).not.toBe(updated.userId);
+  });
+
+  it("requires the unique ownership index before creating profiles", async () => {
+    const isolatedDatabase = await createMongoTestDatabase();
+    try {
+      const profiles = new ProfileMongoRepository(isolatedDatabase.database);
+      const input = {
+        userId: "internal-user-index-gate",
+        initialDisplayName: "Avery",
+        at: new Date("2026-12-01T12:00:00.000Z"),
+      };
+
+      await expect(profiles.getOrCreate(input)).rejects.toThrow(
+        "requires the unique_profile_user index",
+      );
+      await isolatedDatabase.database
+        .collection(learnerProfilesCollectionName)
+        .createIndex(
+          { userId: 1 },
+          { unique: true, name: "unique_profile_user" },
+        );
+
+      await expect(profiles.getOrCreate(input)).resolves.toMatchObject({
+        userId: input.userId,
+        displayName: input.initialDisplayName,
+      });
+    } finally {
+      await isolatedDatabase.close();
+    }
   });
 
   it("recovers when concurrent requests create the same owner profile", async () => {
@@ -288,6 +320,68 @@ describe("Phase 5 foundation repositories", () => {
     releaseWriter();
     await Promise.all([activeWriter, migration]);
     expect(backfillStarted).toBe(true);
+  });
+
+  it("re-enters a failed migration only for the same version and clears after drain", async () => {
+    const database = getTestDatabase();
+    const consents = new ConsentMongoRepository(database);
+    const migrationVersion = "test-consent-backfill-retry";
+    const gateCollection = database.collection<{
+      _id: string;
+      activeWriters: number;
+      migrationStatus?: string;
+      migrationVersion?: string;
+      paused: boolean;
+    }>(consentWriteGateCollectionName);
+
+    await expect(
+      withConsentWritesPaused(database, migrationVersion, async () => {
+        throw new Error("injected backfill failure");
+      }),
+    ).rejects.toThrow("injected backfill failure");
+
+    await expect(
+      gateCollection.findOne({ _id: consentWriteGateId }),
+    ).resolves.toMatchObject({
+      paused: true,
+      migrationStatus: "failed",
+      migrationVersion,
+      activeWriters: 0,
+    });
+    await expect(
+      withConsentWritesPaused(
+        database,
+        "conflicting-consent-migration",
+        async () => undefined,
+      ),
+    ).rejects.toThrow("active or conflicting migration");
+
+    await withConsentWritesPaused(database, migrationVersion, async () => {
+      await expect(
+        consents.append({
+          userId: "internal-user-retry",
+          purposeId: "purpose-test",
+          dataCategoryId: "category-test",
+          decision: "granted",
+          noticeVersion: "test-v1",
+          recordedAt: new Date("2026-12-01T12:00:00.000Z"),
+        }),
+      ).rejects.toBeInstanceOf(ConsentWritesPausedError);
+    });
+
+    await expect(
+      gateCollection.findOne({ _id: consentWriteGateId }),
+    ).resolves.toMatchObject({ paused: false, activeWriters: 0 });
+    await expect(
+      consents.append({
+        userId: "internal-user-retry",
+        purposeId: "purpose-test",
+        dataCategoryId: "category-test",
+        decision: "granted",
+        noticeVersion: "test-v1",
+        recordedAt: new Date("2026-12-01T12:00:00.000Z"),
+      }),
+    ).resolves.toBeDefined();
   });
 });
 

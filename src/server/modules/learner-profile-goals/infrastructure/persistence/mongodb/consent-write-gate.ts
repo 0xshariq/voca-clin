@@ -5,6 +5,7 @@ type ConsentWriteGate = {
   _id: string;
   activeWriters: number;
   generation: number;
+  migrationStatus?: "failed" | "running";
   migrationVersion?: string;
   paused: boolean;
   token?: string;
@@ -75,33 +76,57 @@ export async function withConsentWritesPaused<T>(
 
   const token = randomUUID();
   const pause = await gate.findOneAndUpdate(
-    { _id: consentWriteGateId, paused: { $ne: true } },
     {
-      $set: { paused: true, migrationVersion, token },
+      _id: consentWriteGateId,
+      $or: [
+        { paused: { $ne: true } },
+        { paused: true, migrationVersion, migrationStatus: "failed" },
+      ],
+    },
+    {
+      $set: {
+        paused: true,
+        migrationVersion,
+        migrationStatus: "running",
+        token,
+      },
       $inc: { generation: 1 },
     },
     { returnDocument: "after" },
   );
 
   if (!pause) {
-    throw new Error("Consent history writes are already paused for migration.");
-  }
-
-  // Keep the gate closed on failure; partially backfilled sequences are unsafe to extend.
-  await waitForActiveWritersToDrain(gate);
-  const result = await migration();
-  const release = await gate.updateOne(
-    { _id: consentWriteGateId, paused: true, token },
-    { $set: { paused: false }, $unset: { migrationVersion: "", token: "" } },
-  );
-
-  if (release.matchedCount !== 1) {
     throw new Error(
-      "The consent history migration pause could not be released.",
+      "Consent history writes are paused by an active or conflicting migration.",
     );
   }
 
-  return result;
+  try {
+    await waitForActiveWritersToDrain(gate);
+    const result = await migration();
+    await waitForActiveWritersToDrain(gate);
+    const release = await gate.updateOne(
+      { _id: consentWriteGateId, paused: true, migrationVersion, token },
+      {
+        $set: { paused: false },
+        $unset: { migrationStatus: "", migrationVersion: "", token: "" },
+      },
+    );
+
+    if (release.matchedCount !== 1) {
+      throw new Error(
+        "The consent history migration pause could not be released.",
+      );
+    }
+
+    return result;
+  } catch (error) {
+    await gate.updateOne(
+      { _id: consentWriteGateId, paused: true, migrationVersion, token },
+      { $set: { migrationStatus: "failed" }, $unset: { token: "" } },
+    );
+    throw error;
+  }
 }
 
 async function waitForActiveWritersToDrain(
@@ -111,7 +136,12 @@ async function waitForActiveWritersToDrain(
 
   while (Date.now() < deadline) {
     const state = await gate.findOne({ _id: consentWriteGateId });
-    if (!state || state.activeWriters === 0) {
+    if (!state) {
+      throw new Error(
+        "Consent history write gate is missing during migration.",
+      );
+    }
+    if (state.activeWriters === 0) {
       return;
     }
     await new Promise((resolve) =>

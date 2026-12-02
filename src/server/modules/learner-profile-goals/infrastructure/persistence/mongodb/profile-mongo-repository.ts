@@ -34,6 +34,8 @@ export class ProfileMongoRepository implements ProfileRepository {
     initialDisplayName: string;
     at: Date;
   }): Promise<LearnerProfile> {
+    await requireUniqueProfileOwnershipIndex(this.collection);
+
     let document: ProfileDocument | null = null;
     try {
       document = await this.collection.findOneAndUpdate(
@@ -94,6 +96,40 @@ export class ProfileMongoRepository implements ProfileRepository {
 
     return toLearnerProfile(document);
   }
+}
+
+async function requireUniqueProfileOwnershipIndex(
+  collection: Collection<ProfileDocument>,
+): Promise<void> {
+  try {
+    const indexes = await collection.listIndexes().toArray();
+    const ownershipIndexExists = indexes.some(
+      (index) =>
+        index.name === "unique_profile_user" &&
+        index.unique === true &&
+        index.key.userId === 1,
+    );
+    if (ownershipIndexExists) {
+      return;
+    }
+  } catch (error) {
+    if (!isNamespaceNotFoundError(error)) {
+      throw error;
+    }
+  }
+
+  throw new Error(
+    "Profile access requires the unique_profile_user index; apply the Phase 5 migration first.",
+  );
+}
+
+function isNamespaceNotFoundError(error: unknown): boolean {
+  return (
+    typeof error === "object" &&
+    error !== null &&
+    "code" in error &&
+    error.code === 26
+  );
 }
 
 function isDuplicateKeyError(error: unknown): boolean {

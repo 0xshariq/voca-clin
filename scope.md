@@ -789,7 +789,7 @@ These tests use only isolated database fixtures. They do not imply that producti
 - No purpose is configured for optional processing, so no optional grant UI or production grant path is enabled.
 - Phase-specific unit, module-integration and isolated database-integration tests pass.
 - Goal creation/management and its remaining catalog decisions are explicitly deferred to a later reviewed phase; they are not represented as completed Phase 5 functionality.
-- Applying the migration to a shared development database is separately gated by target verification and an adequate backup/recovery and duplicate-data preflight. The migration gate must be active through backfill and unique-index creation; on failure, consent writes remain paused until the incomplete migration is reviewed and safely rerun.
+- `ProfileMongoRepository.getOrCreate` must refuse profile access or creation until the exact unique `unique_profile_user` index exists. Before creating that index in a shared environment, resolve duplicate profile rows by `userId` and complete target verification and backup/recovery preflight. The migration gate must be active through backfill and unique-index creation; on failure, consent writes remain paused until the incomplete migration is reviewed and safely rerun.
 
 # 12. Phase 6: Organizations and commercial foundation
 
