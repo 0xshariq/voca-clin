@@ -1,3 +1,7 @@
+export { acceptOrganizationMemberInvitation } from "./application/memberships/accept-invitation";
+export { inviteOrganizationMember } from "./application/memberships/invite-member";
+export { resendOrganizationMemberInvitation } from "./application/memberships/resend-invitation";
+export { registerOrganization } from "./application/organizations/register-organization";
 export {
   type AssignmentResource,
   createOrganizationAssignment,
@@ -14,6 +18,7 @@ export {
 export {
   acceptOrganizationInvitation,
   createOrganizationInvitation,
+  InvitationEmailMismatchError,
   isInvitationPending,
   ORGANIZATION_INVITATION_TTL_MS,
   type OrganizationInvitation,

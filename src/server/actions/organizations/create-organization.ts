@@ -6,7 +6,7 @@ import { redirect } from "next/navigation";
 import { getIdentityAccessRuntime } from "@/server/application/composition/identity-access";
 import { getOrganizationsRuntime } from "@/server/application/composition/organizations";
 import { resolveAuthenticatedActor } from "@/server/modules/identity-access";
-import { registerOrganization } from "@/server/modules/organizations/application/organizations/register-organization";
+import { registerOrganization } from "@/server/modules/organizations";
 import { createOrganizationSchema } from "@/shared/contracts/organizations/create-organization";
 
 export async function createOrganizationAction(

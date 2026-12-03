@@ -5,8 +5,10 @@ import { redirect } from "next/navigation";
 import { getIdentityAccessRuntime } from "@/server/application/composition/identity-access";
 import { getOrganizationsRuntime } from "@/server/application/composition/organizations";
 import { resolveAuthenticatedActor } from "@/server/modules/identity-access";
-import { InvitationEmailMismatchError } from "@/server/modules/organizations/domain/invitation/organization-invitation";
-import { digestInvitationToken } from "@/server/modules/organizations/infrastructure/security/invitation-token";
+import {
+  acceptOrganizationMemberInvitation,
+  InvitationEmailMismatchError,
+} from "@/server/modules/organizations";
 
 export async function acceptInvitationAction(
   formData: FormData,
@@ -33,12 +35,13 @@ export async function acceptInvitationAction(
 
   const runtime = await getOrganizationsRuntime();
   try {
-    await runtime.invitationAcceptance.accept({
-      tokenDigest: digestInvitationToken(token),
-      verifiedEmails,
-      userId: actor.userId,
-      at: new Date(),
-    });
+    await acceptOrganizationMemberInvitation(
+      { token, verifiedEmails, userId: actor.userId, at: new Date() },
+      {
+        digestToken: runtime.digestInvitationToken,
+        acceptance: runtime.invitationAcceptance,
+      },
+    );
   } catch (error) {
     redirect(
       error instanceof InvitationEmailMismatchError

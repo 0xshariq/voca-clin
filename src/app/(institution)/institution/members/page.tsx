@@ -7,7 +7,7 @@ import { MemberInvitationForm } from "@/features/organizations/components/member
 import { getIdentityAccessRuntime } from "@/server/application/composition/identity-access";
 import { getOrganizationsRuntime } from "@/server/application/composition/organizations";
 import { resolveAuthenticatedActor } from "@/server/modules/identity-access";
-import { membershipHasPermission } from "@/server/modules/organizations/domain/membership/membership";
+import { membershipHasPermission } from "@/server/modules/organizations";
 
 export const metadata: Metadata = {
   title: "Members | VocaClin Institution",
@@ -146,6 +146,7 @@ export default async function OrganizationMembersPage({
                 email={invitation.email}
                 expiresAt={invitation.expiresAt}
                 expired={invitation.expiresAt <= new Date()}
+                status={invitation.status === "revoked" ? "revoked" : "pending"}
               />
             ))}
           </ul>

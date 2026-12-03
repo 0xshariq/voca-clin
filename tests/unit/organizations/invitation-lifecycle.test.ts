@@ -44,6 +44,9 @@ describe("organization invitation lifecycle", () => {
       at: new Date("2026-12-03T01:00:00Z"),
     });
     expect(accepted.status).toBe("accepted");
+    expect(accepted.acceptedByUserId).toBe("user-1");
+    expect(accepted.organizationId).toBe("org-1");
+    expect(accepted.roles).toEqual(["learner"]);
     expect(() =>
       acceptOrganizationInvitation({
         invitation: accepted,

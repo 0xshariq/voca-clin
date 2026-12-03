@@ -5,9 +5,10 @@ import { revalidatePath } from "next/cache";
 import { getIdentityAccessRuntime } from "@/server/application/composition/identity-access";
 import { getOrganizationsRuntime } from "@/server/application/composition/organizations";
 import { resolveAuthenticatedActor } from "@/server/modules/identity-access";
-import { resendOrganizationInvitation } from "@/server/modules/organizations/domain/invitation/organization-invitation";
-import { membershipHasPermission } from "@/server/modules/organizations/domain/membership/membership";
-import { createInvitationToken } from "@/server/modules/organizations/infrastructure/security/invitation-token";
+import {
+  membershipHasPermission,
+  resendOrganizationMemberInvitation,
+} from "@/server/modules/organizations";
 
 export type InvitationActionState = Readonly<{
   inviteUrl: string | null;
@@ -45,34 +46,21 @@ export async function resendInvitationAction(
       message: "You do not have permission to manage invitations.",
     };
   }
-  const existing = await runtime.invitations.findForOrganization({
-    organizationId,
-    invitationId,
-  });
-  if (!existing)
-    return { inviteUrl: null, message: "The invitation could not be found." };
-  const token = createInvitationToken();
-  const invitation = resendOrganizationInvitation({
-    invitation: existing,
-    newTokenDigest: token.digest,
-    at: new Date(),
-  });
-  try {
-    const updated = await runtime.invitations.updateResent({ invitation });
-    if (!updated)
-      return {
-        inviteUrl: null,
-        message: "The invitation is no longer available to resend.",
-      };
-  } catch {
-    return {
-      inviteUrl: null,
-      message: "The invitation could not be resent. Try again.",
-    };
+  const result = await resendOrganizationMemberInvitation(
+    { organizationId, invitationId, actorUserId: actor.userId, at: new Date() },
+    {
+      membershipReader: runtime.memberships,
+      invitationReader: runtime.invitations,
+      invitationWriter: runtime.invitations,
+      createToken: runtime.createInvitationToken,
+    },
+  );
+  if (!result.token) {
+    return { inviteUrl: null, message: result.message };
   }
   revalidatePath("/institution/members");
   return {
-    inviteUrl: `/institution/invitations/accept#token=${encodeURIComponent(token.token)}`,
+    inviteUrl: `/institution/invitations/accept#token=${encodeURIComponent(result.token)}`,
     message: null,
   };
 }

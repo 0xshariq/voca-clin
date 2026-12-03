@@ -6,6 +6,7 @@ import { Suspense } from "react";
 import { getIdentityAccessRuntime } from "@/server/application/composition/identity-access";
 import { getOrganizationsRuntime } from "@/server/application/composition/organizations";
 import { resolveAuthenticatedActor } from "@/server/modules/identity-access";
+import { membershipHasPermission } from "@/server/modules/organizations";
 
 export const metadata: Metadata = {
   title: "Organizations | VocaClin",
@@ -115,12 +116,18 @@ async function InstitutionWorkspaceList({
                         Registration only · verification not performed
                       </p>
                     </div>
-                    <Link
-                      className="button button-secondary"
-                      href={`/institution/members?organizationId=${organization.id}`}
-                    >
-                      Manage members
-                    </Link>
+                    {membershipHasPermission(
+                      membership,
+                      organization.id,
+                      "members:read",
+                    ) ? (
+                      <Link
+                        className="button button-secondary"
+                        href={`/institution/members?organizationId=${organization.id}`}
+                      >
+                        Manage members
+                      </Link>
+                    ) : null}
                   </div>
                 </li>
               ) : null,

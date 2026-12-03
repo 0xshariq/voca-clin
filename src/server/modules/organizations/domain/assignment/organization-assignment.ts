@@ -42,7 +42,7 @@ export function createOrganizationAssignment(
   }
   if (
     input.resource.owner === "organization" &&
-    input.resource.ownerId !== input.organizationId
+    input.resource.ownerId?.trim() !== input.organizationId.trim()
   ) {
     throw new Error(
       "An organization assignment cannot reference another tenant's resource.",
@@ -58,7 +58,12 @@ export function createOrganizationAssignment(
   return Object.freeze({
     id: input.id.trim(),
     organizationId: input.organizationId.trim(),
-    resource: Object.freeze({ ...input.resource }),
+    resource: Object.freeze({
+      ...input.resource,
+      ...(input.resource.owner === "organization"
+        ? { ownerId: input.resource.ownerId?.trim() ?? null }
+        : {}),
+    }),
     cohortIds: Object.freeze([...new Set(input.cohortIds ?? [])]),
     learnerUserIds: Object.freeze([...new Set(input.learnerUserIds ?? [])]),
     createdByUserId: input.createdByUserId.trim(),

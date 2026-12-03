@@ -20,7 +20,7 @@ export function MemberInvitationForm({
     inviteMemberAction,
     initialState,
   );
-  const [copied, setCopied] = useState(false);
+  const [copiedUrl, setCopiedUrl] = useState<string | null>(null);
   return (
     <section
       className="rounded-2xl border border-border bg-card p-5 md:p-6"
@@ -85,10 +85,15 @@ export function MemberInvitationForm({
                 await navigator.clipboard.writeText(
                   new URL(state.inviteUrl, window.location.origin).toString(),
                 );
-                setCopied(true);
+                setCopiedUrl(
+                  new URL(state.inviteUrl, window.location.origin).toString(),
+                );
               }}
             >
-              {copied ? "Copied" : "Copy link"}
+              {copiedUrl ===
+              new URL(state.inviteUrl, window.location.origin).toString()
+                ? "Copied"
+                : "Copy link"}
             </Button>
           </div>
         </output>

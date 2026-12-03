@@ -5,9 +5,7 @@ import { revalidatePath } from "next/cache";
 import { getIdentityAccessRuntime } from "@/server/application/composition/identity-access";
 import { getOrganizationsRuntime } from "@/server/application/composition/organizations";
 import { resolveAuthenticatedActor } from "@/server/modules/identity-access";
-import { createOrganizationInvitation } from "@/server/modules/organizations/domain/invitation/organization-invitation";
-import { membershipHasPermission } from "@/server/modules/organizations/domain/membership/membership";
-import { createInvitationToken } from "@/server/modules/organizations/infrastructure/security/invitation-token";
+import { inviteOrganizationMember } from "@/server/modules/organizations";
 import { inviteOrganizationMemberSchema } from "@/shared/contracts/organizations/invite-member";
 
 export type InviteMemberState = Readonly<{
@@ -36,41 +34,32 @@ export async function inviteMemberAction(
     return { inviteUrl: null, error: "Your account is not available." };
 
   const runtime = await getOrganizationsRuntime();
-  const membership = await runtime.memberships.findActiveInOrganization({
-    organizationId: parsed.data.organizationId,
-    userId: actor.userId,
-  });
-  if (
-    !membership ||
-    !membershipHasPermission(
-      membership,
-      parsed.data.organizationId,
-      "members:invite",
-    )
-  ) {
-    return {
-      inviteUrl: null,
-      error: "You do not have permission to invite members.",
-    };
-  }
-
-  const token = createInvitationToken();
-  const at = new Date();
-  const invitation = createOrganizationInvitation({
-    id: runtime.newId(),
-    organizationId: parsed.data.organizationId,
-    email: parsed.data.email,
-    roles: ["learner"],
-    tokenDigest: token.digest,
-    createdByUserId: actor.userId,
-    createdAt: at,
-  });
+  let result: Awaited<ReturnType<typeof inviteOrganizationMember>>;
   try {
-    await runtime.invitations.create(invitation);
+    result = await inviteOrganizationMember(
+      {
+        id: runtime.newId(),
+        organizationId: parsed.data.organizationId,
+        email: parsed.data.email,
+        actorUserId: actor.userId,
+        at: new Date(),
+      },
+      {
+        membershipReader: runtime.memberships,
+        invitationWriter: runtime.invitations,
+        createToken: runtime.createInvitationToken,
+      },
+    );
   } catch {
     return {
       inviteUrl: null,
       error: "The invitation could not be created. Try again.",
+    };
+  }
+  if (!result) {
+    return {
+      inviteUrl: null,
+      error: "You do not have permission to invite members.",
     };
   }
 
@@ -78,7 +67,7 @@ export async function inviteMemberAction(
     `/institution/members?organizationId=${parsed.data.organizationId}`,
   );
   return {
-    inviteUrl: `/institution/invitations/accept#token=${encodeURIComponent(token.token)}`,
+    inviteUrl: `/institution/invitations/accept#token=${encodeURIComponent(result.token)}`,
     error: null,
   };
 }

@@ -20,10 +20,18 @@ async function main(environment: MigrationEnvironment) {
     console.info(
       `Phase 6 migrations for ${environment} database ${database.databaseName}: applied ${result.applied.length}; already current ${result.skipped.length}.`,
     );
-  } catch {
-    console.error(
-      "Phase 6 database migration failed. Details were withheld from logs.",
-    );
+  } catch (error) {
+    const code =
+      typeof error === "object" &&
+      error !== null &&
+      "code" in error &&
+      typeof error.code === "number"
+        ? error.code
+        : undefined;
+    console.error("Phase 6 database migration failed.", {
+      operation: "run-migrations",
+      ...(code === undefined ? {} : { code }),
+    });
     process.exitCode = 1;
   } finally {
     await database?.client.close().catch(() => undefined);

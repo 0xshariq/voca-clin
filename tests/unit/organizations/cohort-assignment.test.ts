@@ -35,6 +35,20 @@ describe("organization-owned cohort and assignment foundations", () => {
       at: new Date("2026-12-03T00:00:00Z"),
     });
     expect(assignment.learnerUserIds).toEqual(["user-1"]);
+    const organizationOwned = createOrganizationAssignment({
+      id: "assignment-organization-owned",
+      organizationId: " org-1 ",
+      resource: {
+        module: "examinations",
+        resourceId: "exam-2",
+        owner: "organization",
+        ownerId: "org-1",
+        versionId: "version-2",
+      },
+      createdByUserId: "user-1",
+      at: new Date("2026-12-03T00:00:00Z"),
+    });
+    expect(organizationOwned.resource.ownerId).toBe("org-1");
     expect(() =>
       createOrganizationAssignment({
         id: "assignment-2",

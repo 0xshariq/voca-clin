@@ -9,6 +9,10 @@ import {
   OrganizationMongoRepository,
   OrganizationRegistrationMongoRepository,
 } from "@/server/modules/organizations/infrastructure/persistence/mongodb";
+import {
+  createInvitationToken,
+  digestInvitationToken,
+} from "@/server/modules/organizations/infrastructure/security/invitation-token";
 
 export async function getOrganizationsRuntime() {
   const database = await getDatabase();
@@ -19,6 +23,8 @@ export async function getOrganizationsRuntime() {
     invitations: new InvitationMongoRepository(database),
     invitationAcceptance: new InvitationAcceptanceMongoRepository(database),
     registration: new OrganizationRegistrationMongoRepository(database),
+    createInvitationToken,
+    digestInvitationToken,
     newId: () => new ObjectId().toHexString(),
   } as const;
 }
