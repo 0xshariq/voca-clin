@@ -797,6 +797,14 @@ These tests use only isolated database fixtures. They do not imply that producti
 
 Implement the organization side of the shared platform foundation: organizations, memberships, invitations, roles, cohorts, cohort enrolments, assignments and entitlement resolution. Do not build the complete institutional course-authoring platform or payment checkout.
 
+### Phase 6 approved decisions (2026-12-03)
+
+- Organization roles are **Owner, Admin, Coordinator, Teacher, Evaluator, and Learner**. They are tenant-scoped, distinct from Platform Operations staff roles, and follow least privilege. Evaluator qualification and permissions remain bounded by unresolved SPEC-06; no evaluator may perform qualification-gated evaluation work until that policy is approved.
+- Organization invitations expire after **7 days** and are single-use. Store only a digest of a cryptographically random token, bind acceptance to the invitee's verified email, and support revocation and resend. Resending invalidates the prior token and starts a new expiry window. Invitation links may be copied/shared out of band; email delivery is deferred while SPEC-20 is open.
+- Capacity counts **accepted memberships only**; pending invitations do not reserve seats. Enforce a cap only when an approved policy explicitly defines one. The cap remains unset until SPEC-09 is resolved; do not invent a default capacity.
+- Entitlement resolution is an independent grant union: access is allowed if either a current personal grant or a current organization grant independently permits the requested capability. Keep source/grant context for attribution and usage; never merge grant ownership or usage. Do not add a default free tier, prices, paid plans, or usage limits before SPEC-09 is resolved.
+- Organization onboarding does not require verification in this phase. Do not represent organizations as verified or claim verification; SPEC-05 remains open. Paid workflows remain excluded regardless of these decisions.
+
 ## 12.2 Implementation order
 
 1. Implement organization identity, profile and lifecycle.

@@ -1,0 +1,144 @@
+import "server-only";
+
+import { type Db, ObjectId } from "mongodb";
+import {
+  acceptOrganizationInvitation,
+  InvitationEmailMismatchError,
+} from "../../../domain/invitation/organization-invitation";
+import { createOrganizationMembership } from "../../../domain/membership/membership";
+import type { OrganizationRole } from "../../../domain/membership/organization-role";
+import { organizationInvitationsCollectionName } from "./invitation-mongo-repository";
+import { organizationMembershipsCollectionName } from "./membership-mongo-repository";
+
+type StoredInvitation = {
+  _id: ObjectId;
+  organizationId: string;
+  email: string;
+  roles: OrganizationRole[];
+  tokenDigest: string;
+  status: "pending" | "accepted" | "revoked";
+  expiresAt: Date;
+  acceptedByUserId: string | null;
+  acceptedAt: Date | null;
+  createdByUserId: string;
+  createdAt: Date;
+  updatedAt: Date;
+};
+
+export class InvitationAcceptanceMongoRepository {
+  constructor(private readonly database: Db) {}
+
+  async accept(
+    input: Readonly<{
+      tokenDigest: string;
+      verifiedEmails: readonly string[];
+      userId: string;
+      at: Date;
+    }>,
+  ): Promise<void> {
+    const session = this.database.client.startSession();
+    try {
+      await session.withTransaction(async () => {
+        const invitations = this.database.collection<StoredInvitation>(
+          organizationInvitationsCollectionName,
+        );
+        const invitation = await invitations.findOne(
+          { tokenDigest: input.tokenDigest },
+          { session },
+        );
+        if (!invitation)
+          throw new Error("Invitation is invalid, expired, or already used.");
+
+        if (
+          invitation.status === "accepted" &&
+          invitation.acceptedByUserId === input.userId
+        ) {
+          const existingMembership = await this.database
+            .collection(organizationMembershipsCollectionName)
+            .findOne(
+              {
+                organizationId: invitation.organizationId,
+                userId: input.userId,
+                status: "active",
+              },
+              { session },
+            );
+          if (existingMembership) return;
+        }
+
+        if (
+          !input.verifiedEmails.some(
+            (email) => email.trim().toLowerCase() === invitation.email,
+          )
+        ) {
+          throw new InvitationEmailMismatchError();
+        }
+        const accepted = acceptOrganizationInvitation({
+          invitation: {
+            id: invitation._id.toHexString(),
+            organizationId: invitation.organizationId,
+            email: invitation.email,
+            roles: invitation.roles,
+            tokenDigest: invitation.tokenDigest,
+            status: invitation.status,
+            expiresAt: invitation.expiresAt,
+            acceptedByUserId: invitation.acceptedByUserId,
+            acceptedAt: invitation.acceptedAt,
+            createdByUserId: invitation.createdByUserId,
+            createdAt: invitation.createdAt,
+            updatedAt: invitation.updatedAt,
+          },
+          verifiedEmail: invitation.email,
+          userId: input.userId,
+          tokenDigest: input.tokenDigest,
+          at: input.at,
+        });
+        const membership = createOrganizationMembership({
+          id: new ObjectId().toHexString(),
+          organizationId: accepted.organizationId,
+          userId: input.userId,
+          roles: accepted.roles,
+          joinedAt: input.at,
+        });
+        const update = await invitations.updateOne(
+          {
+            _id: invitation._id,
+            organizationId: invitation.organizationId,
+            tokenDigest: input.tokenDigest,
+            status: "pending",
+            expiresAt: { $gt: input.at },
+          },
+          {
+            $set: {
+              status: "accepted",
+              acceptedByUserId: input.userId,
+              acceptedAt: input.at,
+              updatedAt: input.at,
+            },
+          },
+          { session },
+        );
+        if (update.modifiedCount !== 1)
+          throw new Error("Invitation is invalid, expired, or already used.");
+        await this.database
+          .collection(organizationMembershipsCollectionName)
+          .insertOne(
+            {
+              _id: new ObjectId(membership.id),
+              organizationId: membership.organizationId,
+              userId: membership.userId,
+              roles: [...membership.roles],
+              status: membership.status,
+              joinedAt: membership.joinedAt,
+              removedAt: membership.removedAt,
+              createdAt: membership.createdAt,
+              updatedAt: membership.updatedAt,
+            },
+            { session },
+          );
+      });
+    } finally {
+      await session.endSession();
+    }
+  }
+}

@@ -46,7 +46,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     >
       <html
         lang="en"
-        className={`${inter.variable} ${plusJakartaSans.variable}`}
+        className={`${inter.variable} ${plusJakartaSans.variable} bg-background`}
       >
         <body>{children}</body>
       </html>

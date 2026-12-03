@@ -23,6 +23,10 @@ Do not mark a technical choice accepted merely because it appears in a proposal.
 4. Leave unresolved items explicitly Open and name the implementation phase they block.
 5. Keep secrets and personal data out of decision records.
 
+## Phase 6
+
+- [`phase-6-organization-boundaries.md`](phase-6-organization-boundaries.md) records the approved organization roles, invitation policy, accepted-seat capacity semantics, independent entitlement resolution, and verification/notification boundaries. SPEC-05, SPEC-06, SPEC-09, and SPEC-20 remain open as described there.
+
 ## Current Phase 0 register
 
 The working register and gates are in [`open-decisions.md`](../open-decisions.md). This directory contains no accepted implementation ADRs yet. Phase 0 documentation is a review package, not evidence that every proposed architecture choice or release phase has been approved.

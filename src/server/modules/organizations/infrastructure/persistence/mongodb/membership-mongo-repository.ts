@@ -1,0 +1,102 @@
+import { type Collection, type Db, type Document, ObjectId } from "mongodb";
+import {
+  createOrganizationMembership,
+  type OrganizationMembership,
+} from "../../../domain/membership/membership";
+import type { OrganizationRole } from "../../../domain/membership/organization-role";
+
+export const organizationMembershipsCollectionName = "organization_memberships";
+
+type MembershipDocument = Document & {
+  _id: ObjectId;
+  organizationId: string;
+  userId: string;
+  roles: OrganizationRole[];
+  status: OrganizationMembership["status"];
+  joinedAt: Date;
+  removedAt: Date | null;
+  createdAt: Date;
+  updatedAt: Date;
+};
+
+export class MembershipMongoRepository {
+  private readonly collection: Collection<MembershipDocument>;
+
+  constructor(database: Db) {
+    this.collection = database.collection<MembershipDocument>(
+      organizationMembershipsCollectionName,
+    );
+  }
+
+  async create(input: OrganizationMembership): Promise<OrganizationMembership> {
+    const document: MembershipDocument = {
+      _id: new ObjectId(input.id),
+      organizationId: input.organizationId,
+      userId: input.userId,
+      roles: [...input.roles],
+      status: input.status,
+      joinedAt: input.joinedAt,
+      removedAt: input.removedAt,
+      createdAt: input.createdAt,
+      updatedAt: input.updatedAt,
+    };
+    await this.collection.insertOne(document);
+    return toMembership(document);
+  }
+
+  async findActiveInOrganization(
+    input: Readonly<{ organizationId: string; userId: string }>,
+  ): Promise<OrganizationMembership | null> {
+    const document = await this.collection.findOne({
+      organizationId: input.organizationId,
+      userId: input.userId,
+      status: "active",
+    });
+    return document ? toMembership(document) : null;
+  }
+
+  async listForUser(
+    input: Readonly<{ userId: string }>,
+  ): Promise<readonly OrganizationMembership[]> {
+    const documents = await this.collection
+      .find({ userId: input.userId, status: "active" })
+      .sort({ joinedAt: 1, _id: 1 })
+      .toArray();
+    return documents.map(toMembership);
+  }
+
+  async listForOrganization(
+    input: Readonly<{ organizationId: string }>,
+  ): Promise<readonly OrganizationMembership[]> {
+    const documents = await this.collection
+      .find({ organizationId: input.organizationId, status: "active" })
+      .sort({ joinedAt: 1, _id: 1 })
+      .toArray();
+    return documents.map(toMembership);
+  }
+
+  async countAcceptedInOrganization(
+    input: Readonly<{ organizationId: string }>,
+  ): Promise<number> {
+    return this.collection.countDocuments({
+      organizationId: input.organizationId,
+      status: "active",
+    });
+  }
+}
+
+function toMembership(document: MembershipDocument): OrganizationMembership {
+  const membership = createOrganizationMembership({
+    id: document._id.toHexString(),
+    organizationId: document.organizationId,
+    userId: document.userId,
+    roles: document.roles,
+    joinedAt: document.joinedAt,
+  });
+  return Object.freeze({
+    ...membership,
+    status: document.status,
+    removedAt: document.removedAt,
+    updatedAt: document.updatedAt,
+  });
+}
