@@ -134,7 +134,7 @@ export function ClerkAccessPage({ mode }: ClerkAccessPageProps) {
             </Card>
           ) : null}
         </div>
-        <p className="access-copyright">© VocaClin · Ricoc Innovation</p>
+        <p className="access-copyright">© VocaClin</p>
       </aside>
 
       <section
