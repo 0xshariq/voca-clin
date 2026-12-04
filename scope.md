@@ -2258,8 +2258,8 @@ Use this table during implementation. Do not mark a phase complete on the basis 
 | 2 | Audited 2026-11-29 | Complete | TypeScript, lint, unit tests, production build | Yes | Server-only env access, Zod validation, safe errors, request context and logging implemented; composition root deferred until concrete services exist |
 | 3 | Audited 2026-11-29 | Complete | Historical audit: frozen install, TypeScript, Biome, production build, 20 unit tests, 4 live MongoDB tests; current review: retry test, TypeScript, Biome | Yes | Client lifecycle, separate-handle queueing coverage and isolated test database; live suite not rerun (MONGODB_URI unavailable); module-owned repository remains deferred until its first collection |
 | 4 | APP-04 (Clerk), session/MFA policy values, permission-governance principles and private Blob anchor approach approved 2026-11-30 | Complete — foundation | Historical audit: frozen install, TypeScript, Biome, 31 unit tests, production build and agent-browser sign-in/responsive/redirect checks; Playwright E2E blocked (missing Chromium). Current review: 60 unit tests, TypeScript and Biome pass | Yes — foundation criteria | Phase 14 owns approved-factor enforcement, full session controls, role matrix, Blob anchor/checkpoint operations and independent verification; owner decisions remain gates before those implementations. Development migration remains unauthorized and was not run. |
-| 5 | Pending | — | — | — | |
-| 6 | Pending | — | — | — | |
+| 5 | Reviewed for foundation scope | Complete — foundation only | Current suite: unit, module-integration, MongoDB database-integration, TypeScript, Biome, production build | Yes — foundation criteria | Learner goals and launch catalogs remain deferred; no optional consent grant path enabled |
+| 6 | Approved decisions recorded 2026-12-03 | Complete for reviewed foundation scope | `pnpm test`, `pnpm test:database`, `pnpm typecheck`, `pnpm exec biome check .`, `pnpm test:e2e` (7 passed), `pnpm build` | Yes — reviewed foundation criteria | Role-edit UI remains gated; SPEC-05/06/09/20 and later institution/reporting workflows remain open |
 | 7 | Pending | — | — | — | |
 | 8 | Pending | — | — | — | |
 | 9 | Pending | — | — | — | |
@@ -2270,4 +2270,4 @@ Use this table during implementation. Do not mark a phase complete on the basis 
 | 14 | Pending | — | — | — | |
 | 15 | Pending | — | — | — | |
 
-**Current status (2026-12-01):** Phases 0–4 are complete as recorded above. Phase 4 completion covers the identity, authorization-policy and append-only audit-chain foundations; it does not claim that Phase 14 operational security/audit controls are implemented. Phases 5–15 remain pending. The Phase 14 gates and the separate development-migration authorization requirement remain explicit.
+**Current status (2026-12-04):** Phases 0–6 are complete for their reviewed scopes as recorded above; Phase 5 is foundation-only, and Phase 6 is the organization/commercial foundation rather than the complete institutional experience. Phases 7–15 remain pending. Completion by equal phase count is 7 of 16 phases (43.75%), including Phase 0; this is a roadmap phase-count measure, not a measure of all Release 1 functionality. Independent company, legal, academic, operational, and later-phase approval gates remain open.
