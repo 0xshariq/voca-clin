@@ -1,0 +1,146 @@
+import { type Collection, type Db, type Document, ObjectId } from "mongodb";
+import {
+  createOrganizationInvitation,
+  type OrganizationInvitation,
+} from "../../../domain/invitation/organization-invitation";
+import type { OrganizationRole } from "../../../domain/membership/organization-role";
+
+export const organizationInvitationsCollectionName = "organization_invitations";
+
+type InvitationDocument = Document & {
+  _id: ObjectId;
+  organizationId: string;
+  email: string;
+  roles: OrganizationRole[];
+  tokenDigest: string;
+  status: OrganizationInvitation["status"];
+  expiresAt: Date;
+  acceptedByUserId: string | null;
+  acceptedAt: Date | null;
+  createdByUserId: string;
+  createdAt: Date;
+  updatedAt: Date;
+};
+
+export class InvitationMongoRepository {
+  private readonly collection: Collection<InvitationDocument>;
+
+  constructor(database: Db) {
+    this.collection = database.collection<InvitationDocument>(
+      organizationInvitationsCollectionName,
+    );
+  }
+
+  async create(input: OrganizationInvitation): Promise<OrganizationInvitation> {
+    const document: InvitationDocument = {
+      _id: new ObjectId(input.id),
+      organizationId: input.organizationId,
+      email: input.email,
+      roles: [...input.roles],
+      tokenDigest: input.tokenDigest,
+      status: input.status,
+      expiresAt: input.expiresAt,
+      acceptedByUserId: input.acceptedByUserId,
+      acceptedAt: input.acceptedAt,
+      createdByUserId: input.createdByUserId,
+      createdAt: input.createdAt,
+      updatedAt: input.updatedAt,
+    };
+    await this.collection.insertOne(document);
+    return toInvitation(document);
+  }
+
+  async findByDigest(
+    input: Readonly<{ tokenDigest: string }>,
+  ): Promise<OrganizationInvitation | null> {
+    const document = await this.collection.findOne({
+      tokenDigest: input.tokenDigest,
+    });
+    return document ? toInvitation(document) : null;
+  }
+
+  async findForOrganization(
+    input: Readonly<{ organizationId: string; invitationId: string }>,
+  ): Promise<OrganizationInvitation | null> {
+    if (!ObjectId.isValid(input.invitationId)) return null;
+    const document = await this.collection.findOne({
+      _id: new ObjectId(input.invitationId),
+      organizationId: input.organizationId,
+    });
+    return document ? toInvitation(document) : null;
+  }
+
+  async listOutstanding(
+    input: Readonly<{ organizationId: string }>,
+  ): Promise<readonly OrganizationInvitation[]> {
+    const documents = await this.collection
+      .find({
+        organizationId: input.organizationId,
+        status: { $in: ["pending", "revoked"] },
+      })
+      .sort({ createdAt: -1 })
+      .toArray();
+    return documents.map(toInvitation);
+  }
+
+  async updateResent(
+    input: Readonly<{
+      invitation: OrganizationInvitation;
+      expectedStatus: OrganizationInvitation["status"];
+    }>,
+  ): Promise<boolean> {
+    const invitation = input.invitation;
+    if (!ObjectId.isValid(invitation.id)) return false;
+    const result = await this.collection.updateOne(
+      {
+        _id: new ObjectId(invitation.id),
+        organizationId: invitation.organizationId,
+        status: input.expectedStatus,
+      },
+      {
+        $set: {
+          tokenDigest: invitation.tokenDigest,
+          status: "pending",
+          expiresAt: invitation.expiresAt,
+          updatedAt: invitation.updatedAt,
+        },
+      },
+    );
+    return result.modifiedCount === 1;
+  }
+
+  async revoke(
+    input: Readonly<{ organizationId: string; invitationId: string; at: Date }>,
+  ): Promise<boolean> {
+    if (!ObjectId.isValid(input.invitationId)) return false;
+    const result = await this.collection.updateOne(
+      {
+        _id: new ObjectId(input.invitationId),
+        organizationId: input.organizationId,
+        status: "pending",
+      },
+      { $set: { status: "revoked", updatedAt: input.at } },
+    );
+    return result.modifiedCount === 1;
+  }
+}
+
+function toInvitation(document: InvitationDocument): OrganizationInvitation {
+  const invitation = createOrganizationInvitation({
+    id: document._id.toHexString(),
+    organizationId: document.organizationId,
+    email: document.email,
+    roles: document.roles,
+    tokenDigest: document.tokenDigest,
+    createdByUserId: document.createdByUserId,
+    createdAt: document.createdAt,
+  });
+  return Object.freeze({
+    ...invitation,
+    status: document.status,
+    expiresAt: document.expiresAt,
+    acceptedByUserId: document.acceptedByUserId,
+    acceptedAt: document.acceptedAt,
+    updatedAt: document.updatedAt,
+  });
+}

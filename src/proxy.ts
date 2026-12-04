@@ -8,6 +8,8 @@ export default clerkMiddleware(
   async (auth, request) => {
     const { pathname } = request.nextUrl;
     const isStaffSignIn = pathname === "/admin/sign-in";
+    const isInvitationAcceptance =
+      pathname === "/institution/invitations/accept";
 
     if (isWithinRoute(pathname, "/admin") && !isStaffSignIn) {
       return new Response(null, { status: 404 });
@@ -15,7 +17,7 @@ export default clerkMiddleware(
 
     if (
       isWithinRoute(pathname, "/learn") ||
-      isWithinRoute(pathname, "/institution")
+      (isWithinRoute(pathname, "/institution") && !isInvitationAcceptance)
     ) {
       await auth.protect();
     }

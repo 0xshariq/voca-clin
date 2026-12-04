@@ -3,7 +3,7 @@
 **Document type:** Internal engineering implementation roadmap  
 **Project:** VocaClin  
 **Scope:** Release 1  
-**Status:** Phases 0–5 are complete for their reviewed scopes; Phase 5 is explicitly foundation-only. Later workflows and external approval gates remain open
+**Status:** Phases 0–6 are implemented for their reviewed scopes; Phase 5 is explicitly foundation-only. Phase 6 role editing remains deliberately gated, and external approval gates remain open
 **Stack direction:** One Next.js App Router application, TypeScript, Node.js, MongoDB and a separately executable Node.js worker
 
 ---
@@ -796,6 +796,15 @@ These tests use only isolated database fixtures. They do not imply that producti
 ## 12.1 Purpose
 
 Implement the organization side of the shared platform foundation: organizations, memberships, invitations, roles, cohorts, cohort enrolments, assignments and entitlement resolution. Do not build the complete institutional course-authoring platform or payment checkout.
+
+### Phase 6 approved decisions (2026-12-03)
+
+- Organization roles are **Owner, Admin, Coordinator, Teacher, Evaluator, and Learner**. They are tenant-scoped, distinct from Platform Operations staff roles, and follow least privilege. Evaluator qualification and permissions remain bounded by unresolved SPEC-06; no evaluator may perform qualification-gated evaluation work until that policy is approved.
+- Organization invitations expire after **7 days** and are single-use. Store only a digest of a cryptographically random token, bind acceptance to the invitee's verified email, and support revocation and resend. Resending invalidates the prior token and starts a new expiry window. Invitation links may be copied/shared out of band; email delivery is deferred while SPEC-20 is open.
+- Capacity counts **accepted memberships only**; pending invitations do not reserve seats. Enforce a cap only when an approved policy explicitly defines one. The cap remains unset until SPEC-09 is resolved; do not invent a default capacity.
+- Entitlement resolution is an independent grant union: access is allowed if either a current personal grant or a current organization grant independently permits the requested capability. Keep source/grant context for attribution and usage; never merge grant ownership or usage. Do not add a default free tier, prices, paid plans, or usage limits before SPEC-09 is resolved.
+- Organization onboarding does not require verification in this phase. Do not represent organizations as verified or claim verification; SPEC-05 remains open. Paid workflows remain excluded regardless of these decisions.
+- Member role changes remain gated in the institution UI until explicitly approved for implementation. Keep memberships read-only by role in that UI; do not add role-edit controls or grants from the UI.
 
 ## 12.2 Implementation order
 
@@ -2249,8 +2258,8 @@ Use this table during implementation. Do not mark a phase complete on the basis 
 | 2 | Audited 2026-11-29 | Complete | TypeScript, lint, unit tests, production build | Yes | Server-only env access, Zod validation, safe errors, request context and logging implemented; composition root deferred until concrete services exist |
 | 3 | Audited 2026-11-29 | Complete | Historical audit: frozen install, TypeScript, Biome, production build, 20 unit tests, 4 live MongoDB tests; current review: retry test, TypeScript, Biome | Yes | Client lifecycle, separate-handle queueing coverage and isolated test database; live suite not rerun (MONGODB_URI unavailable); module-owned repository remains deferred until its first collection |
 | 4 | APP-04 (Clerk), session/MFA policy values, permission-governance principles and private Blob anchor approach approved 2026-11-30 | Complete — foundation | Historical audit: frozen install, TypeScript, Biome, 31 unit tests, production build and agent-browser sign-in/responsive/redirect checks; Playwright E2E blocked (missing Chromium). Current review: 60 unit tests, TypeScript and Biome pass | Yes — foundation criteria | Phase 14 owns approved-factor enforcement, full session controls, role matrix, Blob anchor/checkpoint operations and independent verification; owner decisions remain gates before those implementations. Development migration remains unauthorized and was not run. |
-| 5 | Pending | — | — | — | |
-| 6 | Pending | — | — | — | |
+| 5 | Reviewed for foundation scope | Complete — foundation only | Current suite: unit, module-integration, MongoDB database-integration, TypeScript, Biome, production build | Yes — foundation criteria | Learner goals and launch catalogs remain deferred; no optional consent grant path enabled |
+| 6 | Approved decisions recorded 2026-12-03 | Complete for reviewed foundation scope | `pnpm test`, `pnpm test:database`, `pnpm typecheck`, `pnpm exec biome check .`, `pnpm test:e2e` (7 passed), `pnpm build` | Yes — reviewed foundation criteria | Role-edit UI remains gated; SPEC-05/06/09/20 and later institution/reporting workflows remain open |
 | 7 | Pending | — | — | — | |
 | 8 | Pending | — | — | — | |
 | 9 | Pending | — | — | — | |
@@ -2261,4 +2270,4 @@ Use this table during implementation. Do not mark a phase complete on the basis 
 | 14 | Pending | — | — | — | |
 | 15 | Pending | — | — | — | |
 
-**Current status (2026-12-01):** Phases 0–4 are complete as recorded above. Phase 4 completion covers the identity, authorization-policy and append-only audit-chain foundations; it does not claim that Phase 14 operational security/audit controls are implemented. Phases 5–15 remain pending. The Phase 14 gates and the separate development-migration authorization requirement remain explicit.
+**Current status (2026-12-04):** Phases 0–6 are complete for their reviewed scopes as recorded above; Phase 5 is foundation-only, and Phase 6 is the organization/commercial foundation rather than the complete institutional experience. Phases 7–15 remain pending. Completion by equal phase count is 7 of 16 phases (43.75%), including Phase 0; this is a roadmap phase-count measure, not a measure of all Release 1 functionality. Independent company, legal, academic, operational, and later-phase approval gates remain open.

@@ -1,0 +1,184 @@
+import { currentUser } from "@clerk/nextjs/server";
+import type { Metadata } from "next";
+import Link from "next/link";
+import { redirect } from "next/navigation";
+import { Suspense } from "react";
+import { getIdentityAccessRuntime } from "@/server/application/composition/identity-access";
+import { getOrganizationsRuntime } from "@/server/application/composition/organizations";
+import { resolveAuthenticatedActor } from "@/server/modules/identity-access";
+import { membershipHasPermission } from "@/server/modules/organizations";
+
+export const metadata: Metadata = {
+  title: "Organizations | VocaClin",
+  description: "Choose an organization workspace in VocaClin.",
+};
+
+export default function InstitutionHomePage({
+  searchParams,
+}: PageProps<"/institution">) {
+  return (
+    <main className="site-container flex min-h-screen flex-col gap-8 py-10 md:py-14">
+      <header className="flex flex-wrap items-end justify-between gap-5">
+        <div>
+          <p className="text-xs font-semibold uppercase tracking-[0.08em] text-primary">
+            Institution
+          </p>
+          <h1 className="mt-2 text-balance font-heading text-3xl leading-tight text-foreground md:text-4xl">
+            Your organizations
+          </h1>
+          <p className="mt-3 max-w-2xl text-base leading-relaxed text-muted-foreground">
+            Choose a workspace you belong to, or set up a new organization.
+          </p>
+        </div>
+        <Link
+          className="button button-primary"
+          href="/institution/organizations/new"
+        >
+          Create organization
+        </Link>
+      </header>
+      <Suspense
+        fallback={
+          <section
+            aria-busy="true"
+            aria-label="Loading organizations"
+            className="rounded-2xl border border-border bg-card p-6"
+          >
+            <output className="text-sm text-muted-foreground">
+              Loading your organizations…
+            </output>
+          </section>
+        }
+      >
+        <InstitutionWorkspaceList searchParams={searchParams} />
+      </Suspense>
+    </main>
+  );
+}
+
+async function InstitutionWorkspaceList({
+  searchParams,
+}: {
+  searchParams: PageProps<"/institution">["searchParams"];
+}) {
+  const user = await currentUser();
+  if (!user) redirect("/sign-in?redirect_url=%2Finstitution");
+  const actor = await resolveAuthenticatedActor(
+    await getIdentityAccessRuntime(),
+  );
+  if (!actor) redirect("/sign-in?redirect_url=%2Finstitution");
+
+  const runtime = await getOrganizationsRuntime();
+  const memberships = await runtime.memberships.listForUser({
+    userId: actor.userId,
+  });
+  const organizations = await Promise.all(
+    memberships.map(async (membership) => ({
+      membership,
+      organization: await runtime.organizations.findByIdForTenant({
+        organizationId: membership.organizationId,
+      }),
+    })),
+  );
+  const params = await searchParams;
+
+  return (
+    <>
+      {params.created === "1" ? (
+        <output className="rounded-lg border border-success/30 bg-soft-teal px-4 py-3 text-sm text-foreground">
+          Organization created. It is not verified or endorsed by VocaClin.
+        </output>
+      ) : null}
+      {params.joined === "1" ? (
+        <output className="rounded-lg border border-success/30 bg-soft-teal px-4 py-3 text-sm text-foreground">
+          You joined the organization.
+        </output>
+      ) : null}
+      {organizations.length ? (
+        <ul className="grid list-none gap-4 p-0 md:grid-cols-2">
+          {organizations
+            .filter(({ organization }) => organization)
+            .map(({ membership, organization }) =>
+              organization ? (
+                <li
+                  key={organization.id}
+                  className="rounded-2xl border border-border bg-card p-6"
+                >
+                  <div className="flex flex-wrap items-start justify-between gap-4">
+                    <div>
+                      <h2 className="font-heading text-xl text-foreground">
+                        {organization.name}
+                      </h2>
+                      <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
+                        Your role: {membership.roles.join(", ")}
+                      </p>
+                      <p className="mt-1 text-xs text-muted-foreground">
+                        Registration only · verification not performed
+                      </p>
+                    </div>
+                    <nav
+                      aria-label={`${organization.name} workspace`}
+                      className="flex flex-wrap gap-2"
+                    >
+                      {membershipHasPermission(
+                        membership,
+                        organization.id,
+                        "members:read",
+                      ) ? (
+                        <Link
+                          className="button button-secondary"
+                          href={`/institution/members?organizationId=${organization.id}`}
+                        >
+                          Members
+                        </Link>
+                      ) : null}
+                      {membershipHasPermission(
+                        membership,
+                        organization.id,
+                        "cohorts:read",
+                      ) ? (
+                        <Link
+                          className="button button-secondary"
+                          href={`/institution/cohorts?organizationId=${organization.id}`}
+                        >
+                          Cohorts
+                        </Link>
+                      ) : null}
+                      {membershipHasPermission(
+                        membership,
+                        organization.id,
+                        "assignments:read",
+                      ) ? (
+                        <Link
+                          className="button button-secondary"
+                          href={`/institution/assignments?organizationId=${organization.id}`}
+                        >
+                          Assignments
+                        </Link>
+                      ) : null}
+                    </nav>
+                  </div>
+                </li>
+              ) : null,
+            )}
+        </ul>
+      ) : (
+        <section className="max-w-2xl rounded-2xl border border-border bg-card p-6 md:p-8">
+          <h2 className="font-heading text-xl text-foreground">
+            No organization workspaces yet
+          </h2>
+          <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
+            Create one to begin managing organization membership. Verification,
+            payments, and email delivery are not part of this setup.
+          </p>
+          <Link
+            className="button button-primary mt-5"
+            href="/institution/organizations/new"
+          >
+            Create organization
+          </Link>
+        </section>
+      )}
+    </>
+  );
+}

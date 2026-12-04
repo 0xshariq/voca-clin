@@ -6,14 +6,15 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "next typegen && tsc --noEmit",
     "lint": "biome check .",
     "format": "biome format --write .",
     "test": "vitest run",
     "test:database": "vitest run --config vitest.database.config.mts",
     "test:e2e": "playwright test",
     "db:migrate:phase4": "node --conditions=react-server --import tsx scripts/migrate-phase4.ts",
-    "db:migrate:phase5": "node --conditions=react-server --import tsx scripts/migrate-phase5.ts"
+    "db:migrate:phase5": "node --conditions=react-server --import tsx scripts/migrate-phase5.ts",
+    "db:migrate:phase6": "node --conditions=react-server --import tsx scripts/migrate-phase6.ts"
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",
