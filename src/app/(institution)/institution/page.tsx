@@ -116,18 +116,47 @@ async function InstitutionWorkspaceList({
                         Registration only · verification not performed
                       </p>
                     </div>
-                    {membershipHasPermission(
-                      membership,
-                      organization.id,
-                      "members:read",
-                    ) ? (
-                      <Link
-                        className="button button-secondary"
-                        href={`/institution/members?organizationId=${organization.id}`}
-                      >
-                        Manage members
-                      </Link>
-                    ) : null}
+                    <nav
+                      aria-label={`${organization.name} workspace`}
+                      className="flex flex-wrap gap-2"
+                    >
+                      {membershipHasPermission(
+                        membership,
+                        organization.id,
+                        "members:read",
+                      ) ? (
+                        <Link
+                          className="button button-secondary"
+                          href={`/institution/members?organizationId=${organization.id}`}
+                        >
+                          Members
+                        </Link>
+                      ) : null}
+                      {membershipHasPermission(
+                        membership,
+                        organization.id,
+                        "cohorts:read",
+                      ) ? (
+                        <Link
+                          className="button button-secondary"
+                          href={`/institution/cohorts?organizationId=${organization.id}`}
+                        >
+                          Cohorts
+                        </Link>
+                      ) : null}
+                      {membershipHasPermission(
+                        membership,
+                        organization.id,
+                        "assignments:read",
+                      ) ? (
+                        <Link
+                          className="button button-secondary"
+                          href={`/institution/assignments?organizationId=${organization.id}`}
+                        >
+                          Assignments
+                        </Link>
+                      ) : null}
+                    </nav>
                   </div>
                 </li>
               ) : null,

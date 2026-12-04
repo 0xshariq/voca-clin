@@ -4,6 +4,8 @@ import {
   type OrganizationMembership,
 } from "../../../domain/membership/membership";
 import type { OrganizationRole } from "../../../domain/membership/organization-role";
+import { cohortMembershipsCollectionName } from "./collections";
+import { organizationsCollectionName } from "./organization-mongo-repository";
 
 export const organizationMembershipsCollectionName = "organization_memberships";
 
@@ -22,7 +24,7 @@ type MembershipDocument = Document & {
 export class MembershipMongoRepository {
   private readonly collection: Collection<MembershipDocument>;
 
-  constructor(database: Db) {
+  constructor(private readonly database: Db) {
     this.collection = database.collection<MembershipDocument>(
       organizationMembershipsCollectionName,
     );
@@ -82,6 +84,79 @@ export class MembershipMongoRepository {
       organizationId: input.organizationId,
       status: "active",
     });
+  }
+
+  async removeFromOrganization(
+    input: Readonly<{ organizationId: string; userId: string; at: Date }>,
+  ): Promise<boolean> {
+    const session = this.database.client.startSession();
+    try {
+      let removed = false;
+      await session.withTransaction(async () => {
+        const organizations = this.database.collection(
+          organizationsCollectionName,
+        );
+        const guard = await organizations.updateOne(
+          { _id: new ObjectId(input.organizationId), status: "active" },
+          { $inc: { membershipRevision: 1 } },
+          { session },
+        );
+        if (guard.matchedCount !== 1) return;
+        const target = await this.collection.findOne(
+          {
+            organizationId: input.organizationId,
+            userId: input.userId,
+            status: "active",
+          },
+          { session },
+        );
+        if (!target) return;
+        if (target.roles.includes("owner")) {
+          const owners = await this.collection.countDocuments(
+            {
+              organizationId: input.organizationId,
+              status: "active",
+              roles: "owner",
+            },
+            { session },
+          );
+          if (owners <= 1)
+            throw new Error("An organization must retain at least one owner.");
+        }
+        const result = await this.collection.updateOne(
+          {
+            _id: target._id,
+            organizationId: input.organizationId,
+            status: "active",
+          },
+          {
+            $set: {
+              status: "removed",
+              removedAt: input.at,
+              updatedAt: input.at,
+            },
+          },
+          { session },
+        );
+        removed = result.modifiedCount === 1;
+        if (removed) {
+          await this.database
+            .collection(cohortMembershipsCollectionName)
+            .updateMany(
+              {
+                organizationId: input.organizationId,
+                userId: input.userId,
+                removedAt: null,
+              },
+              { $set: { removedAt: input.at } },
+              { session },
+            );
+        }
+      });
+      return removed;
+    } finally {
+      await session.endSession();
+    }
   }
 }
 

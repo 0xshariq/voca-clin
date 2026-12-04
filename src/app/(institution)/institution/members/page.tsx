@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { InvitationManagement } from "@/features/organizations/components/invitation-management";
 import { MemberInvitationForm } from "@/features/organizations/components/member-invitation-form";
+import { removeOrganizationMemberAction } from "@/server/actions/organizations/remove-member";
 import { getIdentityAccessRuntime } from "@/server/application/composition/identity-access";
 import { getOrganizationsRuntime } from "@/server/application/composition/organizations";
 import { resolveAuthenticatedActor } from "@/server/modules/identity-access";
@@ -84,12 +85,26 @@ export default async function OrganizationMembersPage({
       {membershipHasPermission(membership, organizationId, "members:invite") ? (
         <MemberInvitationForm organizationId={organizationId} />
       ) : null}
+      {params.removed === "1" ? (
+        <output className="rounded-lg border border-success/30 bg-soft-teal px-4 py-3 text-sm text-foreground">
+          Membership removed.
+        </output>
+      ) : null}
+      {params.error ? (
+        <output className="rounded-lg border border-destructive/30 bg-card px-4 py-3 text-sm text-foreground">
+          {params.error === "owner-required"
+            ? "The organization must retain at least one owner."
+            : params.error === "self-removal"
+              ? "You cannot remove your own membership from this screen."
+              : "The membership could not be removed."}
+        </output>
+      ) : null}
       <Alert>
-        <AlertTitle>Roles are read-only for now</AlertTitle>
+        <AlertTitle>Role changes are disabled</AlertTitle>
         <AlertDescription>
-          Member roles are shown for reference. Role changes are unavailable
-          until the role-to-permission policy is approved; no additional access
-          can be granted from this screen.
+          Role assignments remain read-only in this member workspace. Removing a
+          membership revokes that user&apos;s access to this organization; it
+          does not delete their account or private learning data.
         </AlertDescription>
       </Alert>
       <section
@@ -113,6 +128,29 @@ export default async function OrganizationMembersPage({
               <span className="capitalize text-muted-foreground">
                 {member.roles.join(", ")}
               </span>
+              {membershipHasPermission(
+                membership,
+                organizationId,
+                "members:manage",
+              ) && member.userId !== actor.userId ? (
+                <form
+                  action={removeOrganizationMemberAction}
+                  className="col-span-2 md:col-span-3"
+                >
+                  <input
+                    type="hidden"
+                    name="organizationId"
+                    value={organizationId}
+                  />
+                  <input type="hidden" name="userId" value={member.userId} />
+                  <button
+                    className="text-sm font-medium text-destructive underline-offset-4 hover:underline"
+                    type="submit"
+                  >
+                    Remove from organization
+                  </button>
+                </form>
+              ) : null}
               <time
                 className="col-span-2 text-xs text-muted-foreground md:col-span-1"
                 dateTime={member.joinedAt.toISOString()}

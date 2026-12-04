@@ -1,0 +1,86 @@
+"use server";
+
+import { currentUser } from "@clerk/nextjs/server";
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import { getIdentityAccessRuntime } from "@/server/application/composition/identity-access";
+import { getOrganizationsRuntime } from "@/server/application/composition/organizations";
+import { resolveAuthenticatedActor } from "@/server/modules/identity-access";
+import {
+  createCohortMembership,
+  membershipHasPermission,
+} from "@/server/modules/organizations";
+
+export async function manageCohortMembershipAction(
+  formData: FormData,
+): Promise<never> {
+  const organizationId = formData.get("organizationId");
+  const cohortId = formData.get("cohortId");
+  const userId = formData.get("userId");
+  const operation = formData.get("operation");
+  if (
+    [organizationId, cohortId, userId].some(
+      (value) => typeof value !== "string" || !value.trim(),
+    ) ||
+    (operation !== "add" && operation !== "remove")
+  )
+    redirect("/institution/cohorts?error=invalid");
+  const orgId = organizationId as string;
+  const cohort = cohortId as string;
+  const user = userId as string;
+  const location = `/institution/cohorts?organizationId=${encodeURIComponent(orgId)}`;
+  const sessionUser = await currentUser();
+  if (!sessionUser)
+    redirect(`/sign-in?redirect_url=${encodeURIComponent(location)}`);
+  const actor = await resolveAuthenticatedActor(
+    await getIdentityAccessRuntime(),
+  );
+  if (!actor) redirect("/sign-in");
+  const runtime = await getOrganizationsRuntime();
+  const membership = await runtime.memberships.findActiveInOrganization({
+    organizationId: orgId,
+    userId: actor.userId,
+  });
+  if (
+    !membership ||
+    !membershipHasPermission(membership, orgId, "cohorts:manage")
+  )
+    redirect("/institution?error=forbidden");
+  const cohortExists = await runtime.cohorts.findByIdForTenant({
+    organizationId: orgId,
+    cohortId: cohort,
+  });
+  if (!cohortExists) redirect(`${location}&error=not-found`);
+  if (operation === "add") {
+    const learner = await runtime.memberships.findActiveInOrganization({
+      organizationId: orgId,
+      userId: user,
+    });
+    if (!learner || !learner.roles.includes("learner"))
+      redirect(`${location}&error=invalid-learner`);
+  }
+  try {
+    if (operation === "add") {
+      await runtime.cohortMemberships.add(
+        createCohortMembership({
+          id: runtime.newId(),
+          organizationId: orgId,
+          cohortId: cohort,
+          userId: user,
+          at: new Date(),
+        }),
+      );
+    } else {
+      await runtime.cohortMemberships.remove({
+        organizationId: orgId,
+        cohortId: cohort,
+        userId: user,
+        at: new Date(),
+      });
+    }
+  } catch {
+    redirect(`${location}&error=cohort-member`);
+  }
+  revalidatePath("/institution/cohorts");
+  redirect(`${location}&updated=1`);
+}

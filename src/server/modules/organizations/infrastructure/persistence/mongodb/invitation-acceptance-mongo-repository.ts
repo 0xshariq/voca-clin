@@ -9,6 +9,7 @@ import { createOrganizationMembership } from "../../../domain/membership/members
 import type { OrganizationRole } from "../../../domain/membership/organization-role";
 import { organizationInvitationsCollectionName } from "./invitation-mongo-repository";
 import { organizationMembershipsCollectionName } from "./membership-mongo-repository";
+import { organizationsCollectionName } from "./organization-mongo-repository";
 
 type StoredInvitation = {
   _id: ObjectId;
@@ -100,6 +101,50 @@ export class InvitationAcceptanceMongoRepository {
           roles: accepted.roles,
           joinedAt: input.at,
         });
+        const memberships = this.database.collection(
+          organizationMembershipsCollectionName,
+        );
+        const existingMembership = await memberships.findOne(
+          {
+            organizationId: membership.organizationId,
+            userId: membership.userId,
+          },
+          { session },
+        );
+        const organizations = this.database.collection<{
+          _id: ObjectId;
+          status: string;
+          maximumSeats?: number | null;
+        }>(organizationsCollectionName);
+        const organizationGuard = await organizations.updateOne(
+          { _id: new ObjectId(membership.organizationId), status: "active" },
+          { $inc: { membershipRevision: 1 } },
+          { session },
+        );
+        if (organizationGuard.matchedCount !== 1) {
+          throw new Error("Organization is not active.");
+        }
+        const organization = await organizations.findOne(
+          { _id: new ObjectId(membership.organizationId) },
+          { session },
+        );
+        if (!organization) throw new Error("Organization is unavailable.");
+        if (existingMembership?.status !== "active") {
+          const maximumSeats = organization.maximumSeats ?? null;
+          if (
+            maximumSeats !== null &&
+            (!Number.isInteger(maximumSeats) || maximumSeats < 1)
+          ) {
+            throw new Error("Organization capacity policy is invalid.");
+          }
+          const acceptedSeats = await memberships.countDocuments(
+            { organizationId: membership.organizationId, status: "active" },
+            { session },
+          );
+          if (maximumSeats !== null && acceptedSeats >= maximumSeats) {
+            throw new Error("Organization capacity has been reached.");
+          }
+        }
         const update = await invitations.updateOne(
           {
             _id: invitation._id,
@@ -120,9 +165,27 @@ export class InvitationAcceptanceMongoRepository {
         );
         if (update.modifiedCount !== 1)
           throw new Error("Invitation is invalid, expired, or already used.");
-        await this.database
-          .collection(organizationMembershipsCollectionName)
-          .insertOne(
+        if (existingMembership?.status === "removed") {
+          await memberships.updateOne(
+            {
+              _id: existingMembership._id,
+              organizationId: membership.organizationId,
+              userId: membership.userId,
+              status: "removed",
+            },
+            {
+              $set: {
+                roles: [...membership.roles],
+                status: "active",
+                joinedAt: membership.joinedAt,
+                removedAt: null,
+                updatedAt: membership.updatedAt,
+              },
+            },
+            { session },
+          );
+        } else if (!existingMembership) {
+          await memberships.insertOne(
             {
               _id: new ObjectId(membership.id),
               organizationId: membership.organizationId,
@@ -136,6 +199,7 @@ export class InvitationAcceptanceMongoRepository {
             },
             { session },
           );
+        }
       });
     } finally {
       await session.endSession();

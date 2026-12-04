@@ -1,4 +1,7 @@
 import type { MongoMigration } from "@/server/infrastructure/persistence/mongodb/migration";
+import { organizationAssignmentsCollectionName } from "./assignment-mongo-repository";
+import { cohortMembershipsCollectionName } from "./cohort-membership-mongo-repository";
+import { organizationCohortsCollectionName } from "./cohort-mongo-repository";
 import { organizationInvitationsCollectionName } from "./invitation-mongo-repository";
 import { organizationMembershipsCollectionName } from "./membership-mongo-repository";
 import { organizationsCollectionName } from "./organization-mongo-repository";
@@ -38,6 +41,37 @@ export const organizationMigrations: readonly MongoMigration[] = [
         .createIndex(
           { organizationId: 1, status: 1, expiresAt: 1 },
           { name: "invitations_by_organization_status_expiry" },
+        );
+    },
+  },
+  {
+    version: "2026-12-04-organizations-002",
+    description:
+      "Add tenant-scoped cohort, cohort membership, and assignment indexes",
+    async up(database) {
+      await database
+        .collection(organizationCohortsCollectionName)
+        .createIndex(
+          { organizationId: 1, name: 1 },
+          { unique: true, name: "unique_cohort_name_per_organization" },
+        );
+      await database
+        .collection(cohortMembershipsCollectionName)
+        .createIndex(
+          { organizationId: 1, cohortId: 1, userId: 1 },
+          { unique: true, name: "unique_cohort_membership" },
+        );
+      await database
+        .collection(cohortMembershipsCollectionName)
+        .createIndex(
+          { organizationId: 1, userId: 1, removedAt: 1 },
+          { name: "cohort_memberships_by_user" },
+        );
+      await database
+        .collection(organizationAssignmentsCollectionName)
+        .createIndex(
+          { organizationId: 1, status: 1, createdAt: -1 },
+          { name: "assignments_by_organization_status" },
         );
     },
   },

@@ -3,6 +3,9 @@ import "server-only";
 import { ObjectId } from "mongodb";
 import { getDatabase } from "@/server/infrastructure/persistence/mongodb";
 import {
+  AssignmentMongoRepository,
+  CohortMembershipMongoRepository,
+  CohortMongoRepository,
   InvitationAcceptanceMongoRepository,
   InvitationMongoRepository,
   MembershipMongoRepository,
@@ -19,6 +22,9 @@ export async function getOrganizationsRuntime() {
   return {
     database,
     organizations: new OrganizationMongoRepository(database),
+    cohorts: new CohortMongoRepository(database),
+    cohortMemberships: new CohortMembershipMongoRepository(database),
+    assignments: new AssignmentMongoRepository(database),
     memberships: new MembershipMongoRepository(database),
     invitations: new InvitationMongoRepository(database),
     invitationAcceptance: new InvitationAcceptanceMongoRepository(database),

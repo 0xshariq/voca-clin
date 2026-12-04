@@ -26,4 +26,5 @@ Phase 6 establishes organization membership and entitlement foundations. The sco
 - No email provider/channel is selected or invoked; SPEC-20 remains open.
 - No default capacity or commercial offer may be seeded; SPEC-09 remains open.
 - Evaluator permissions are not broadened by the role name; SPEC-06 remains open.
+- Member role editing remains disabled in the institution UI until the product owner explicitly lifts the gate; no role-assignment action or control is exposed.
 - Verification workflows and evidence are not implemented; SPEC-05 remains open.

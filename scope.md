@@ -3,7 +3,7 @@
 **Document type:** Internal engineering implementation roadmap  
 **Project:** VocaClin  
 **Scope:** Release 1  
-**Status:** Phases 0–5 are complete for their reviewed scopes; Phase 5 is explicitly foundation-only. Later workflows and external approval gates remain open
+**Status:** Phases 0–6 are implemented for their reviewed scopes; Phase 5 is explicitly foundation-only. Phase 6 role editing remains deliberately gated, and external approval gates remain open
 **Stack direction:** One Next.js App Router application, TypeScript, Node.js, MongoDB and a separately executable Node.js worker
 
 ---
@@ -804,6 +804,7 @@ Implement the organization side of the shared platform foundation: organizations
 - Capacity counts **accepted memberships only**; pending invitations do not reserve seats. Enforce a cap only when an approved policy explicitly defines one. The cap remains unset until SPEC-09 is resolved; do not invent a default capacity.
 - Entitlement resolution is an independent grant union: access is allowed if either a current personal grant or a current organization grant independently permits the requested capability. Keep source/grant context for attribution and usage; never merge grant ownership or usage. Do not add a default free tier, prices, paid plans, or usage limits before SPEC-09 is resolved.
 - Organization onboarding does not require verification in this phase. Do not represent organizations as verified or claim verification; SPEC-05 remains open. Paid workflows remain excluded regardless of these decisions.
+- Member role changes remain gated in the institution UI until explicitly approved for implementation. Keep memberships read-only by role in that UI; do not add role-edit controls or grants from the UI.
 
 ## 12.2 Implementation order
 
