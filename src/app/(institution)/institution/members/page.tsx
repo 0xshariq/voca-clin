@@ -2,6 +2,7 @@ import { currentUser } from "@clerk/nextjs/server";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { InvitationManagement } from "@/features/organizations/components/invitation-management";
 import { MemberInvitationForm } from "@/features/organizations/components/member-invitation-form";
 import { getIdentityAccessRuntime } from "@/server/application/composition/identity-access";
@@ -83,6 +84,14 @@ export default async function OrganizationMembersPage({
       {membershipHasPermission(membership, organizationId, "members:invite") ? (
         <MemberInvitationForm organizationId={organizationId} />
       ) : null}
+      <Alert>
+        <AlertTitle>Roles are read-only for now</AlertTitle>
+        <AlertDescription>
+          Member roles are shown for reference. Role changes are unavailable
+          until the role-to-permission policy is approved; no additional access
+          can be granted from this screen.
+        </AlertDescription>
+      </Alert>
       <section
         aria-label="Organization members"
         className="overflow-hidden rounded-2xl border border-border bg-card"
