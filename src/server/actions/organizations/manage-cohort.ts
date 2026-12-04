@@ -13,18 +13,33 @@ import {
 import { createCohortSchema } from "@/shared/contracts/organizations/create-cohort";
 
 export async function createCohortAction(formData: FormData): Promise<never> {
+  const rawOrganizationId = formData.get("organizationId");
+  const organizationId =
+    typeof rawOrganizationId === "string" &&
+    rawOrganizationId.trim().length > 0 &&
+    rawOrganizationId.trim().length <= 80
+      ? rawOrganizationId.trim()
+      : null;
   const parsed = createCohortSchema.safeParse({
-    organizationId: formData.get("organizationId"),
+    organizationId: rawOrganizationId,
     name: formData.get("name"),
     description: formData.get("description") ?? "",
   });
-  if (!parsed.success) redirect("/institution/cohorts?error=invalid");
+  if (!parsed.success)
+    redirect(
+      organizationId
+        ? `/institution/cohorts?organizationId=${encodeURIComponent(organizationId)}&error=invalid`
+        : "/institution/cohorts?error=invalid",
+    );
+  const location = organizationId
+    ? `/institution/cohorts?organizationId=${encodeURIComponent(organizationId)}`
+    : "/institution/cohorts";
   const user = await currentUser();
-  if (!user) redirect("/sign-in?redirect_url=%2Finstitution%2Fcohorts");
+  if (!user) redirect(`/sign-in?redirect_url=${encodeURIComponent(location)}`);
   const actor = await resolveAuthenticatedActor(
     await getIdentityAccessRuntime(),
   );
-  if (!actor) redirect("/sign-in?redirect_url=%2Finstitution%2Fcohorts");
+  if (!actor) redirect(`/sign-in?redirect_url=${encodeURIComponent(location)}`);
   const runtime = await getOrganizationsRuntime();
   const membership = await runtime.memberships.findActiveInOrganization({
     organizationId: parsed.data.organizationId,
@@ -50,13 +65,23 @@ export async function createCohortAction(formData: FormData): Promise<never> {
         at: new Date(),
       }),
     );
-  } catch {
+  } catch (error) {
+    const errorCode = isDuplicateKeyError(error) ? "duplicate-name" : "save";
     redirect(
-      `/institution/cohorts?organizationId=${encodeURIComponent(parsed.data.organizationId)}&error=save`,
+      `/institution/cohorts?organizationId=${encodeURIComponent(parsed.data.organizationId)}&error=${errorCode}`,
     );
   }
   revalidatePath("/institution/cohorts");
   redirect(
     `/institution/cohorts?organizationId=${encodeURIComponent(parsed.data.organizationId)}&created=1`,
+  );
+}
+
+function isDuplicateKeyError(error: unknown): boolean {
+  return (
+    typeof error === "object" &&
+    error !== null &&
+    "code" in error &&
+    error.code === 11000
   );
 }

@@ -9,6 +9,10 @@ import {
   acceptOrganizationMemberInvitation,
   InvitationEmailMismatchError,
 } from "@/server/modules/organizations";
+import {
+  InvitationInvariantError,
+  OrganizationCapacityError,
+} from "@/server/modules/organizations/domain/invitation/organization-invitation";
 
 export async function acceptInvitationAction(
   formData: FormData,
@@ -43,11 +47,15 @@ export async function acceptInvitationAction(
       },
     );
   } catch (error) {
-    redirect(
+    const errorCode =
       error instanceof InvitationEmailMismatchError
-        ? "/institution/invitations/accept?error=email-mismatch"
-        : "/institution/invitations/accept?error=invalid",
-    );
+        ? "email-mismatch"
+        : error instanceof OrganizationCapacityError
+          ? "capacity"
+          : error instanceof InvitationInvariantError
+            ? "invalid"
+            : "retry";
+    redirect(`/institution/invitations/accept?error=${errorCode}`);
   }
   redirect("/institution?joined=1");
 }

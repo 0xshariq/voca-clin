@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useActionState, useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import {
   type InvitationActionState,
@@ -36,6 +36,20 @@ export function InvitationManagement({
   const [latestOperation, setLatestOperation] = useState<"resend" | "revoke">(
     "resend",
   );
+  const [displayedInviteUrl, setDisplayedInviteUrl] = useState<string | null>(
+    null,
+  );
+  useEffect(() => {
+    if (latestOperation === "revoke" && revokeState.revoked) {
+      setDisplayedInviteUrl(null);
+    } else if (
+      latestOperation === "resend" &&
+      !resending &&
+      resendState.inviteUrl
+    ) {
+      setDisplayedInviteUrl(resendState.inviteUrl);
+    }
+  }, [latestOperation, resendState.inviteUrl, resending, revokeState.revoked]);
   const latestMessage =
     latestOperation === "resend"
       ? resending
@@ -89,10 +103,10 @@ export function InvitationManagement({
           </form>
         ) : null}
       </div>
-      {resendState.inviteUrl ? (
+      {displayedInviteUrl ? (
         <a
           className="text-sm font-semibold text-primary underline"
-          href={resendState.inviteUrl}
+          href={displayedInviteUrl}
         >
           Copy or open the new one-time link
         </a>

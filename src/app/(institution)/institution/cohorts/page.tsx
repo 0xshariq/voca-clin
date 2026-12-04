@@ -19,16 +19,21 @@ export const instant = false;
 export default async function CohortsPage({
   searchParams,
 }: PageProps<"/institution/cohorts">) {
-  const user = await currentUser();
-  if (!user) redirect("/sign-in?redirect_url=%2Finstitution%2Fcohorts");
-  const actor = await resolveAuthenticatedActor(
-    await getIdentityAccessRuntime(),
-  );
-  if (!actor) redirect("/sign-in?redirect_url=%2Finstitution%2Fcohorts");
   const params = await searchParams;
   const organizationId = Array.isArray(params.organizationId)
     ? params.organizationId[0]
     : params.organizationId;
+  const returnPath = organizationId
+    ? `/institution/cohorts?organizationId=${encodeURIComponent(organizationId)}`
+    : "/institution/cohorts";
+  const user = await currentUser();
+  if (!user)
+    redirect(`/sign-in?redirect_url=${encodeURIComponent(returnPath)}`);
+  const actor = await resolveAuthenticatedActor(
+    await getIdentityAccessRuntime(),
+  );
+  if (!actor)
+    redirect(`/sign-in?redirect_url=${encodeURIComponent(returnPath)}`);
   if (!organizationId) redirect("/institution");
   const runtime = await getOrganizationsRuntime();
   const [organization, membership] = await Promise.all([
@@ -51,20 +56,33 @@ export default async function CohortsPage({
   );
   const [cohorts, organizationMembers] = await Promise.all([
     runtime.cohorts.listForTenant({ organizationId }),
-    runtime.memberships.listForOrganization({ organizationId }),
+    canManage
+      ? runtime.memberships.listForOrganization({ organizationId })
+      : Promise.resolve([]),
   ]);
   const learners = organizationMembers.filter((member) =>
     member.roles.includes("learner"),
   );
-  const cohortCards = await Promise.all(
-    cohorts.map(async (cohort) => {
-      const learnerIds = await runtime.cohortMemberships.listUsers({
+  const learnerIdsByCohort = canManage
+    ? await runtime.cohortMemberships.listUsersByCohort({
         organizationId,
-        cohortId: cohort.id,
+        cohortIds: cohorts.map((cohort) => cohort.id),
+      })
+    : {};
+  const learnerCountsByCohort = canManage
+    ? null
+    : await runtime.cohortMemberships.countUsersByCohort({
+        organizationId,
+        cohortIds: cohorts.map((cohort) => cohort.id),
       });
-      return { cohort, learnerIds, learnerCount: learnerIds.length };
-    }),
-  );
+  const cohortCards = cohorts.map((cohort) => {
+    const learnerIds = learnerIdsByCohort[cohort.id] ?? [];
+    return {
+      cohort,
+      learnerIds,
+      learnerCount: learnerCountsByCohort?.[cohort.id] ?? learnerIds.length,
+    };
+  });
   return (
     <main className="site-container flex min-h-screen flex-col gap-8 py-8 md:py-10">
       <Link
@@ -96,10 +114,22 @@ export default async function CohortsPage({
           Cohort membership updated.
         </output>
       ) : null}
+      {params.cohortUpdated === "1" ? (
+        <output className="rounded-lg border border-success/30 bg-soft-teal px-4 py-3 text-sm text-foreground">
+          Cohort updated.
+        </output>
+      ) : null}
       {params.error ? (
         <output className="rounded-lg border border-destructive/30 bg-card px-4 py-3 text-sm text-foreground">
-          The cohort operation could not be completed. Check that the learner is
-          an active member of this organization.
+          {params.error === "no-longer-enrolled"
+            ? "The learner is no longer enrolled in this cohort."
+            : params.error === "update-failed"
+              ? "The cohort could not be updated. Try again."
+              : params.error === "duplicate-name"
+                ? "Choose a different cohort name; that name is already in use."
+                : params.error === "save"
+                  ? "The cohort could not be created. Choose a different name if it already exists."
+                  : "The cohort operation could not be completed. Check that the learner is an active member of this organization."}
         </output>
       ) : null}
       {canManage ? (
@@ -257,9 +287,9 @@ export default async function CohortsPage({
                           .filter(
                             (learner) => !learnerIds.includes(learner.userId),
                           )
-                          .map((learner, index) => (
+                          .map((learner) => (
                             <option key={learner.userId} value={learner.userId}>
-                              Learner {index + 1}
+                              Learner {learner.userId}
                             </option>
                           ))}
                       </select>
@@ -273,12 +303,12 @@ export default async function CohortsPage({
                   </form>
                   {learnerIds.length ? (
                     <ul className="flex list-none flex-wrap gap-2 p-0">
-                      {learnerIds.map((learnerId, index) => (
+                      {learnerIds.map((learnerId) => (
                         <li
                           key={learnerId}
                           className="flex items-center gap-2 rounded-md bg-muted px-2 py-1 text-xs text-foreground"
                         >
-                          Learner {index + 1}
+                          Learner {learnerId}
                           <form action={manageCohortMembershipAction}>
                             <input
                               type="hidden"

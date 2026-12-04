@@ -16,8 +16,19 @@ export async function updateCohortAction(formData: FormData): Promise<never> {
     description: formData.get("description") ?? "",
   });
   const cohortId = formData.get("cohortId");
+  const rawOrganizationId = formData.get("organizationId");
+  const validOrganizationId =
+    typeof rawOrganizationId === "string" &&
+    rawOrganizationId.trim().length > 0 &&
+    rawOrganizationId.trim().length <= 80
+      ? rawOrganizationId.trim()
+      : null;
   if (!parsed.success || typeof cohortId !== "string" || !cohortId.trim())
-    redirect("/institution/cohorts?error=invalid");
+    redirect(
+      validOrganizationId
+        ? `/institution/cohorts?organizationId=${encodeURIComponent(validOrganizationId)}&error=invalid`
+        : "/institution/cohorts?error=invalid",
+    );
   const user = await currentUser();
   if (!user)
     redirect(
@@ -26,7 +37,8 @@ export async function updateCohortAction(formData: FormData): Promise<never> {
   const actor = await resolveAuthenticatedActor(
     await getIdentityAccessRuntime(),
   );
-  if (!actor) redirect("/sign-in");
+  const location = `/institution/cohorts?organizationId=${encodeURIComponent(parsed.data.organizationId)}`;
+  if (!actor) redirect(`/sign-in?redirect_url=${encodeURIComponent(location)}`);
   const runtime = await getOrganizationsRuntime();
   const membership = await runtime.memberships.findActiveInOrganization({
     organizationId: parsed.data.organizationId,
@@ -41,19 +53,33 @@ export async function updateCohortAction(formData: FormData): Promise<never> {
     )
   )
     redirect("/institution?error=forbidden");
-  const updated = await runtime.cohorts.updateForTenant({
-    organizationId: parsed.data.organizationId,
-    cohortId,
-    name: parsed.data.name,
-    description: parsed.data.description || null,
-    at: new Date(),
-  });
+  let updated: boolean;
+  try {
+    updated = await runtime.cohorts.updateForTenant({
+      organizationId: parsed.data.organizationId,
+      cohortId,
+      name: parsed.data.name,
+      description: parsed.data.description || null,
+      at: new Date(),
+    });
+  } catch (error) {
+    redirect(
+      `${location}&error=${isDuplicateKeyError(error) ? "duplicate-name" : "update-failed"}`,
+    );
+  }
   if (!updated)
     redirect(
       `/institution/cohorts?organizationId=${encodeURIComponent(parsed.data.organizationId)}&error=not-found`,
     );
   revalidatePath("/institution/cohorts");
-  redirect(
-    `/institution/cohorts?organizationId=${encodeURIComponent(parsed.data.organizationId)}&updated=1`,
+  redirect(`${location}&cohortUpdated=1`);
+}
+
+function isDuplicateKeyError(error: unknown): boolean {
+  return (
+    typeof error === "object" &&
+    error !== null &&
+    "code" in error &&
+    error.code === 11000
   );
 }

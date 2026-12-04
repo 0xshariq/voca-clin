@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { Suspense } from "react";
 import { AppBrand } from "@/components/shell/app-brand";
 import { InvitationAcceptance } from "@/features/organizations/components/invitation-acceptance";
 
@@ -25,7 +26,13 @@ export default function AcceptOrganizationInvitationPage() {
             Join an organization
           </h1>
         </div>
-        <InvitationAcceptance />
+        <Suspense
+          fallback={
+            <p className="text-sm text-muted-foreground">Loading invitation…</p>
+          }
+        >
+          <InvitationAcceptance />
+        </Suspense>
       </main>
     </div>
   );

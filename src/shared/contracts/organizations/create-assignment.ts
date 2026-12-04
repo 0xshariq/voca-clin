@@ -16,6 +16,16 @@ export const createAssignmentSchema = z
   })
   .superRefine((input, context) => {
     if (
+      new Set(input.cohortIds).size === 0 &&
+      new Set(input.learnerUserIds).size === 0
+    ) {
+      context.addIssue({
+        code: "custom",
+        path: ["cohortIds"],
+        message: "Choose at least one cohort or individual learner.",
+      });
+    }
+    if (
       input.owner === "organization" &&
       input.ownerId !== input.organizationId
     ) {

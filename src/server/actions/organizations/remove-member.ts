@@ -7,6 +7,7 @@ import { getIdentityAccessRuntime } from "@/server/application/composition/ident
 import { getOrganizationsRuntime } from "@/server/application/composition/organizations";
 import { resolveAuthenticatedActor } from "@/server/modules/identity-access";
 import { membershipHasPermission } from "@/server/modules/organizations";
+import { LastOrganizationOwnerError } from "@/server/modules/organizations/domain/membership/membership";
 
 export async function removeOrganizationMemberAction(
   formData: FormData,
@@ -51,9 +52,9 @@ export async function removeOrganizationMemberAction(
       userId: targetUserId,
       at: new Date(),
     });
-  } catch {
+  } catch (error) {
     redirect(
-      `/institution/members?organizationId=${encodedOrganizationId}&error=owner-required`,
+      `/institution/members?organizationId=${encodedOrganizationId}&error=${error instanceof LastOrganizationOwnerError ? "owner-required" : "remove-failed"}`,
     );
   }
   if (!removed)

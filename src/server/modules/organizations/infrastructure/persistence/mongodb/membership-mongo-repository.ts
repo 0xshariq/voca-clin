@@ -1,6 +1,7 @@
 import { type Collection, type Db, type Document, ObjectId } from "mongodb";
 import {
   createOrganizationMembership,
+  LastOrganizationOwnerError,
   type OrganizationMembership,
 } from "../../../domain/membership/membership";
 import type { OrganizationRole } from "../../../domain/membership/organization-role";
@@ -120,8 +121,7 @@ export class MembershipMongoRepository {
             },
             { session },
           );
-          if (owners <= 1)
-            throw new Error("An organization must retain at least one owner.");
+          if (owners <= 1) throw new LastOrganizationOwnerError();
         }
         const result = await this.collection.updateOne(
           {
@@ -172,6 +172,7 @@ function toMembership(document: MembershipDocument): OrganizationMembership {
     ...membership,
     status: document.status,
     removedAt: document.removedAt,
+    createdAt: document.createdAt,
     updatedAt: document.updatedAt,
   });
 }

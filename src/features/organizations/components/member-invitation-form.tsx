@@ -21,6 +21,7 @@ export function MemberInvitationForm({
     initialState,
   );
   const [copiedUrl, setCopiedUrl] = useState<string | null>(null);
+  const [copyError, setCopyError] = useState<string | null>(null);
   return (
     <section
       className="rounded-2xl border border-border bg-card p-5 md:p-6"
@@ -61,6 +62,11 @@ export function MemberInvitationForm({
           {state.error}
         </p>
       ) : null}
+      {copyError ? (
+        <p className="mt-3 text-sm text-coral" role="alert">
+          {copyError}
+        </p>
+      ) : null}
       {state.inviteUrl ? (
         <output className="mt-5 rounded-xl border border-border bg-background p-4">
           <p className="text-sm font-semibold text-foreground">
@@ -82,12 +88,19 @@ export function MemberInvitationForm({
               size="sm"
               onClick={async () => {
                 if (!state.inviteUrl) return;
-                await navigator.clipboard.writeText(
-                  new URL(state.inviteUrl, window.location.origin).toString(),
-                );
-                setCopiedUrl(
-                  new URL(state.inviteUrl, window.location.origin).toString(),
-                );
+                setCopyError(null);
+                const inviteUrl = new URL(
+                  state.inviteUrl,
+                  window.location.origin,
+                ).toString();
+                try {
+                  await navigator.clipboard.writeText(inviteUrl);
+                  setCopiedUrl(inviteUrl);
+                } catch {
+                  setCopyError(
+                    "Could not access the clipboard. Copy the invitation link above manually.",
+                  );
+                }
               }}
             >
               {copiedUrl ===

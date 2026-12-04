@@ -25,10 +25,12 @@ export function createEntitlementGrant(
   if (capabilities.length !== input.capabilities.length) {
     throw new Error("Entitlement capabilities must be unique and non-empty.");
   }
-  if (
-    input.source.kind === "personal" &&
-    input.source.userId !== input.subjectUserId
-  ) {
+  const subjectUserId = input.subjectUserId.trim();
+  const source =
+    input.source.kind === "personal"
+      ? { ...input.source, userId: input.source.userId.trim() }
+      : { ...input.source, organizationId: input.source.organizationId.trim() };
+  if (source.kind === "personal" && source.userId !== subjectUserId) {
     throw new Error("Personal grants must be owned by their subject user.");
   }
   if (
@@ -48,8 +50,8 @@ export function createEntitlementGrant(
     throw new Error("Entitlement grant must end after it starts.");
   return Object.freeze({
     id: input.id.trim(),
-    subjectUserId: input.subjectUserId.trim(),
-    source: Object.freeze({ ...input.source }),
+    subjectUserId,
+    source: Object.freeze(source),
     capabilities: Object.freeze(capabilities),
     startsAt: input.startsAt,
     endsAt,

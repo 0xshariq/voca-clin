@@ -86,6 +86,37 @@ describe("organization invitation application operations", () => {
     expect(create).not.toHaveBeenCalled();
   });
 
+  it("allows a revoked invitation to resend using its observed status", async () => {
+    const updateResent = vi.fn(async () => true);
+    const result = await resendOrganizationMemberInvitation(
+      {
+        organizationId: "org-1",
+        invitationId: "invitation-1",
+        actorUserId: "owner-1",
+        at,
+      },
+      {
+        membershipReader: {
+          findActiveInOrganization: async () => ownerMembership,
+        },
+        invitationReader: {
+          findForOrganization: async () => ({
+            ...invitation,
+            status: "revoked",
+          }),
+        },
+        invitationWriter: { updateResent },
+        createToken: () => ({ token: "secret-token", digest: "new-digest" }),
+      },
+    );
+
+    expect(result).toEqual({ token: "secret-token", message: null });
+    expect(updateResent).toHaveBeenCalledWith({
+      invitation: expect.objectContaining({ status: "pending" }),
+      expectedStatus: "revoked",
+    });
+  });
+
   it("reports accepted invitations as unavailable without attempting resend", async () => {
     const updateResent = vi.fn();
     const result = await resendOrganizationMemberInvitation(

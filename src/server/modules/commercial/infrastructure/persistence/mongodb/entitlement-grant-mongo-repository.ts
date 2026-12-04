@@ -7,7 +7,7 @@ import type {
 export const entitlementGrantsCollectionName = "entitlement_grants";
 
 type EntitlementGrantDocument = Document & {
-  _id: ObjectId;
+  _id: ObjectId | string;
   subjectUserId: string;
   source: GrantSource;
   capabilities: string[];
@@ -27,7 +27,7 @@ export class EntitlementGrantMongoRepository {
 
   async create(grant: EntitlementGrant): Promise<void> {
     await this.collection.insertOne({
-      _id: new ObjectId(grant.id),
+      _id: grant.id,
       subjectUserId: grant.subjectUserId,
       source: grant.source,
       capabilities: [...grant.capabilities],
@@ -49,7 +49,10 @@ export class EntitlementGrantMongoRepository {
       })
       .toArray();
     return documents.map((document) => ({
-      id: document._id.toHexString(),
+      id:
+        typeof document._id === "string"
+          ? document._id
+          : document._id.toHexString(),
       subjectUserId: document.subjectUserId,
       source: document.source,
       capabilities: Object.freeze([...document.capabilities]),
@@ -62,10 +65,12 @@ export class EntitlementGrantMongoRepository {
   async revoke(
     input: Readonly<{ grantId: string; subjectUserId: string; at: Date }>,
   ): Promise<boolean> {
-    if (!ObjectId.isValid(input.grantId)) return false;
+    if (!input.grantId.trim()) return false;
+    const ids: (string | ObjectId)[] = [input.grantId];
+    if (ObjectId.isValid(input.grantId)) ids.push(new ObjectId(input.grantId));
     const result = await this.collection.updateOne(
       {
-        _id: new ObjectId(input.grantId),
+        _id: { $in: ids },
         subjectUserId: input.subjectUserId,
         revokedAt: null,
       },

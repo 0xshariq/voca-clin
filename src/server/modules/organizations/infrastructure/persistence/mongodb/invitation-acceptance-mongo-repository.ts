@@ -4,6 +4,8 @@ import { type Db, ObjectId } from "mongodb";
 import {
   acceptOrganizationInvitation,
   InvitationEmailMismatchError,
+  InvitationValidityError,
+  OrganizationCapacityError,
 } from "../../../domain/invitation/organization-invitation";
 import { createOrganizationMembership } from "../../../domain/membership/membership";
 import type { OrganizationRole } from "../../../domain/membership/organization-role";
@@ -47,8 +49,7 @@ export class InvitationAcceptanceMongoRepository {
           { tokenDigest: input.tokenDigest },
           { session },
         );
-        if (!invitation)
-          throw new Error("Invitation is invalid, expired, or already used.");
+        if (!invitation) throw new InvitationValidityError();
 
         if (
           invitation.status === "accepted" &&
@@ -142,16 +143,17 @@ export class InvitationAcceptanceMongoRepository {
             { session },
           );
           if (maximumSeats !== null && acceptedSeats >= maximumSeats) {
-            throw new Error("Organization capacity has been reached.");
+            throw new OrganizationCapacityError();
           }
         }
+        const writeAt = new Date();
         const update = await invitations.updateOne(
           {
             _id: invitation._id,
             organizationId: invitation.organizationId,
             tokenDigest: input.tokenDigest,
             status: "pending",
-            expiresAt: { $gt: input.at },
+            expiresAt: { $gt: writeAt },
           },
           {
             $set: {
@@ -163,8 +165,7 @@ export class InvitationAcceptanceMongoRepository {
           },
           { session },
         );
-        if (update.modifiedCount !== 1)
-          throw new Error("Invitation is invalid, expired, or already used.");
+        if (update.modifiedCount !== 1) throw new InvitationValidityError();
         if (existingMembership?.status === "removed") {
           await memberships.updateOne(
             {

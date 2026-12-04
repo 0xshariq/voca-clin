@@ -29,6 +29,7 @@ export async function resendOrganizationMemberInvitation(
     invitationWriter: {
       updateResent(input: {
         invitation: OrganizationInvitation;
+        expectedStatus: OrganizationInvitation["status"];
       }): Promise<boolean>;
     };
     createToken(): Readonly<{ token: string; digest: string }>;
@@ -69,7 +70,12 @@ export async function resendOrganizationMemberInvitation(
       newTokenDigest: token.digest,
       at: input.at,
     });
-    if (!(await dependencies.invitationWriter.updateResent({ invitation }))) {
+    if (
+      !(await dependencies.invitationWriter.updateResent({
+        invitation,
+        expectedStatus: existing.status,
+      }))
+    ) {
       return {
         token: null,
         message: "The invitation is no longer available to resend.",

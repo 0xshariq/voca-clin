@@ -27,6 +27,8 @@ export class AssignmentMongoRepository implements AssignmentRepository {
     );
   }
   async create(assignment: OrganizationAssignment): Promise<void> {
+    if (!assignment.cohortIds.length && !assignment.learnerUserIds.length)
+      throw new Error("An assignment must target at least one recipient.");
     const session = this.database.client.startSession();
     try {
       await session.withTransaction(async () => {
@@ -105,6 +107,8 @@ export class AssignmentMongoRepository implements AssignmentRepository {
       assignmentId: input.assignmentId,
     });
     if (!existing || existing.status !== "active") return false;
+    if (!input.cohortIds.length && !input.learnerUserIds.length)
+      throw new Error("An assignment must target at least one recipient.");
     const replacement = createOrganizationAssignment({
       ...existing,
       cohortIds: input.cohortIds,

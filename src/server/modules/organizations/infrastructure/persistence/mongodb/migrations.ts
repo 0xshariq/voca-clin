@@ -75,4 +75,18 @@ export const organizationMigrations: readonly MongoMigration[] = [
         );
     },
   },
+  {
+    version: "2026-12-04-organizations-003",
+    description: "Optimize tenant assignment history ordering",
+    async up(database) {
+      const assignments = database.collection(
+        organizationAssignmentsCollectionName,
+      );
+      await assignments.dropIndex("assignments_by_organization_status");
+      await assignments.createIndex(
+        { organizationId: 1, createdAt: -1, _id: -1 },
+        { name: "assignments_by_organization_created" },
+      );
+    },
+  },
 ];

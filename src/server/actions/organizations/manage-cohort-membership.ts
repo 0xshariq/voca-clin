@@ -18,13 +18,23 @@ export async function manageCohortMembershipAction(
   const cohortId = formData.get("cohortId");
   const userId = formData.get("userId");
   const operation = formData.get("operation");
+  const validOrganizationId =
+    typeof organizationId === "string" &&
+    organizationId.trim().length > 0 &&
+    organizationId.trim().length <= 80
+      ? organizationId.trim()
+      : null;
   if (
     [organizationId, cohortId, userId].some(
       (value) => typeof value !== "string" || !value.trim(),
     ) ||
     (operation !== "add" && operation !== "remove")
   )
-    redirect("/institution/cohorts?error=invalid");
+    redirect(
+      validOrganizationId
+        ? `/institution/cohorts?organizationId=${encodeURIComponent(validOrganizationId)}&error=invalid`
+        : "/institution/cohorts?error=invalid",
+    );
   const orgId = organizationId as string;
   const cohort = cohortId as string;
   const user = userId as string;
@@ -35,7 +45,7 @@ export async function manageCohortMembershipAction(
   const actor = await resolveAuthenticatedActor(
     await getIdentityAccessRuntime(),
   );
-  if (!actor) redirect("/sign-in");
+  if (!actor) redirect(`/sign-in?redirect_url=${encodeURIComponent(location)}`);
   const runtime = await getOrganizationsRuntime();
   const membership = await runtime.memberships.findActiveInOrganization({
     organizationId: orgId,
@@ -59,6 +69,7 @@ export async function manageCohortMembershipAction(
     if (!learner || !learner.roles.includes("learner"))
       redirect(`${location}&error=invalid-learner`);
   }
+  let removed: boolean | null = null;
   try {
     if (operation === "add") {
       await runtime.cohortMemberships.add(
@@ -71,7 +82,7 @@ export async function manageCohortMembershipAction(
         }),
       );
     } else {
-      await runtime.cohortMemberships.remove({
+      removed = await runtime.cohortMemberships.remove({
         organizationId: orgId,
         cohortId: cohort,
         userId: user,
@@ -81,6 +92,8 @@ export async function manageCohortMembershipAction(
   } catch {
     redirect(`${location}&error=cohort-member`);
   }
+  if (operation === "remove" && !removed)
+    redirect(`${location}&error=no-longer-enrolled`);
   revalidatePath("/institution/cohorts");
   redirect(`${location}&updated=1`);
 }

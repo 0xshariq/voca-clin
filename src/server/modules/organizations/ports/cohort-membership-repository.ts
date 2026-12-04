@@ -12,6 +12,14 @@ export interface CohortMembershipRepository {
     organizationId: string;
     cohortId: string;
   }): Promise<readonly string[]>;
+  listUsersByCohort(input: {
+    organizationId: string;
+    cohortIds: readonly string[];
+  }): Promise<Readonly<Record<string, readonly string[]>>>;
+  countUsersByCohort(input: {
+    organizationId: string;
+    cohortIds: readonly string[];
+  }): Promise<Readonly<Record<string, number>>>;
   listCohortsForUser(input: {
     organizationId: string;
     userId: string;

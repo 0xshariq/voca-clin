@@ -117,40 +117,39 @@ export default async function OrganizationMembersPage({
           <span className="hidden md:block">Joined</span>
         </div>
         <ul className="list-none divide-y divide-border p-0">
-          {members.map((member, index) => (
+          {members.map((member) => (
             <li
               key={member.id}
               className="grid grid-cols-[1fr_1.2fr] gap-4 px-5 py-4 text-sm leading-relaxed md:grid-cols-[1fr_1fr_1fr]"
             >
-              <span className="font-medium text-foreground">
-                Member {index + 1}
-              </span>
+              <div className="flex flex-col gap-2">
+                <span className="font-medium text-foreground">
+                  Member {member.userId}
+                </span>
+                {membershipHasPermission(
+                  membership,
+                  organizationId,
+                  "members:manage",
+                ) && member.userId !== actor.userId ? (
+                  <form action={removeOrganizationMemberAction}>
+                    <input
+                      type="hidden"
+                      name="organizationId"
+                      value={organizationId}
+                    />
+                    <input type="hidden" name="userId" value={member.userId} />
+                    <button
+                      className="text-sm font-medium text-destructive underline-offset-4 hover:underline"
+                      type="submit"
+                    >
+                      Remove from organization
+                    </button>
+                  </form>
+                ) : null}
+              </div>
               <span className="capitalize text-muted-foreground">
                 {member.roles.join(", ")}
               </span>
-              {membershipHasPermission(
-                membership,
-                organizationId,
-                "members:manage",
-              ) && member.userId !== actor.userId ? (
-                <form
-                  action={removeOrganizationMemberAction}
-                  className="col-span-2 md:col-span-3"
-                >
-                  <input
-                    type="hidden"
-                    name="organizationId"
-                    value={organizationId}
-                  />
-                  <input type="hidden" name="userId" value={member.userId} />
-                  <button
-                    className="text-sm font-medium text-destructive underline-offset-4 hover:underline"
-                    type="submit"
-                  >
-                    Remove from organization
-                  </button>
-                </form>
-              ) : null}
               <time
                 className="col-span-2 text-xs text-muted-foreground md:col-span-1"
                 dateTime={member.joinedAt.toISOString()}

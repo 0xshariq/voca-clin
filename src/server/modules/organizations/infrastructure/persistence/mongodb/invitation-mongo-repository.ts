@@ -84,7 +84,10 @@ export class InvitationMongoRepository {
   }
 
   async updateResent(
-    input: Readonly<{ invitation: OrganizationInvitation }>,
+    input: Readonly<{
+      invitation: OrganizationInvitation;
+      expectedStatus: OrganizationInvitation["status"];
+    }>,
   ): Promise<boolean> {
     const invitation = input.invitation;
     if (!ObjectId.isValid(invitation.id)) return false;
@@ -92,7 +95,7 @@ export class InvitationMongoRepository {
       {
         _id: new ObjectId(invitation.id),
         organizationId: invitation.organizationId,
-        status: { $in: ["pending", "revoked"] },
+        status: input.expectedStatus,
       },
       {
         $set: {

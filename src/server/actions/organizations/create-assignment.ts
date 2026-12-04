@@ -15,8 +15,15 @@ import { createAssignmentSchema } from "@/shared/contracts/organizations/create-
 export async function createAssignmentAction(
   formData: FormData,
 ): Promise<never> {
+  const rawOrganizationId = formData.get("organizationId");
+  const organizationId =
+    typeof rawOrganizationId === "string" &&
+    rawOrganizationId.trim().length > 0 &&
+    rawOrganizationId.trim().length <= 80
+      ? rawOrganizationId.trim()
+      : null;
   const parsed = createAssignmentSchema.safeParse({
-    organizationId: formData.get("organizationId"),
+    organizationId: rawOrganizationId,
     module: formData.get("module"),
     resourceId: formData.get("resourceId"),
     versionId: formData.get("versionId"),
@@ -28,13 +35,26 @@ export async function createAssignmentAction(
     cohortIds: formData.getAll("cohortIds"),
     learnerUserIds: formData.getAll("learnerUserIds"),
   });
-  if (!parsed.success) redirect("/institution/assignments?error=invalid");
+  if (!parsed.success) {
+    const hasRecipients =
+      formData.getAll("cohortIds").length > 0 ||
+      formData.getAll("learnerUserIds").length > 0;
+    const error = hasRecipients ? "invalid" : "recipients";
+    redirect(
+      organizationId
+        ? `/institution/assignments?organizationId=${encodeURIComponent(organizationId)}&error=${error}`
+        : `/institution/assignments?error=${error}`,
+    );
+  }
+  const location = organizationId
+    ? `/institution/assignments?organizationId=${encodeURIComponent(organizationId)}`
+    : "/institution/assignments";
   const user = await currentUser();
-  if (!user) redirect("/sign-in?redirect_url=%2Finstitution%2Fassignments");
+  if (!user) redirect(`/sign-in?redirect_url=${encodeURIComponent(location)}`);
   const actor = await resolveAuthenticatedActor(
     await getIdentityAccessRuntime(),
   );
-  if (!actor) redirect("/sign-in?redirect_url=%2Finstitution%2Fassignments");
+  if (!actor) redirect(`/sign-in?redirect_url=${encodeURIComponent(location)}`);
   const runtime = await getOrganizationsRuntime();
   const membership = await runtime.memberships.findActiveInOrganization({
     organizationId: parsed.data.organizationId,

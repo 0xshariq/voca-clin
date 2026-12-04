@@ -13,6 +13,7 @@ import {
 export type InvitationActionState = Readonly<{
   inviteUrl: string | null;
   message: string | null;
+  revoked?: boolean;
 }>;
 
 export async function resendInvitationAction(
@@ -107,5 +108,5 @@ export async function revokeInvitationAction(
       message: "This invitation is no longer pending.",
     };
   revalidatePath("/institution/members");
-  return { inviteUrl: null, message: "Invitation revoked." };
+  return { inviteUrl: null, message: "Invitation revoked.", revoked: true };
 }

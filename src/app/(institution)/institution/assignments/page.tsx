@@ -19,16 +19,21 @@ export const instant = false;
 export default async function AssignmentsPage({
   searchParams,
 }: PageProps<"/institution/assignments">) {
-  const user = await currentUser();
-  if (!user) redirect("/sign-in?redirect_url=%2Finstitution%2Fassignments");
-  const actor = await resolveAuthenticatedActor(
-    await getIdentityAccessRuntime(),
-  );
-  if (!actor) redirect("/sign-in?redirect_url=%2Finstitution%2Fassignments");
   const params = await searchParams;
   const organizationId = Array.isArray(params.organizationId)
     ? params.organizationId[0]
     : params.organizationId;
+  const returnPath = organizationId
+    ? `/institution/assignments?organizationId=${encodeURIComponent(organizationId)}`
+    : "/institution/assignments";
+  const user = await currentUser();
+  if (!user)
+    redirect(`/sign-in?redirect_url=${encodeURIComponent(returnPath)}`);
+  const actor = await resolveAuthenticatedActor(
+    await getIdentityAccessRuntime(),
+  );
+  if (!actor)
+    redirect(`/sign-in?redirect_url=${encodeURIComponent(returnPath)}`);
   if (!organizationId) redirect("/institution");
   const runtime = await getOrganizationsRuntime();
   const [organization, membership] = await Promise.all([
@@ -84,8 +89,13 @@ export default async function AssignmentsPage({
       ) : null}
       {params.error ? (
         <output className="rounded-lg border border-destructive/30 bg-card px-4 py-3 text-sm text-foreground">
-          The assignment could not be saved. Verify the resource reference and
-          cohort selection.
+          {params.error === "recipients"
+            ? "Choose at least one cohort or individual learner."
+            : params.error === "cancel-failed"
+              ? "The cancellation outcome is unknown. Check the assignment status before retrying."
+              : params.error === "not-active"
+                ? "This assignment may no longer be active."
+                : "The assignment could not be saved. Verify the resource reference and cohort selection."}
         </output>
       ) : null}
       <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1.4fr)_minmax(20rem,0.8fr)]">

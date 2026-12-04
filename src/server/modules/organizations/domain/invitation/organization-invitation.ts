@@ -24,6 +24,20 @@ export class InvitationInvariantError extends Error {
   }
 }
 
+export class InvitationValidityError extends InvitationInvariantError {
+  constructor() {
+    super("Invitation is invalid, expired, or already used.");
+    this.name = "InvitationValidityError";
+  }
+}
+
+export class OrganizationCapacityError extends Error {
+  constructor() {
+    super("Organization capacity has been reached.");
+    this.name = "OrganizationCapacityError";
+  }
+}
+
 export class InvitationEmailMismatchError extends InvitationInvariantError {
   constructor() {
     super("Invitation email does not match the verified account email.");
@@ -107,9 +121,7 @@ export function acceptOrganizationInvitation(
     !isInvitationPending(invitation, input.at) ||
     invitation.tokenDigest !== input.tokenDigest
   ) {
-    throw new InvitationInvariantError(
-      "Invitation is invalid, expired, or already used.",
-    );
+    throw new InvitationValidityError();
   }
   if (invitation.email !== input.verifiedEmail.trim().toLowerCase()) {
     throw new InvitationEmailMismatchError();

@@ -3,17 +3,26 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { phase6Migrations } from "@/server/application/composition/phase-6-migrations";
 import { runMigrations } from "@/server/infrastructure/persistence/mongodb/migration-runner";
 import { createOrganizationCohort } from "@/server/modules/organizations/domain/cohort/cohort";
-import { createOrganizationInvitation } from "@/server/modules/organizations/domain/invitation/organization-invitation";
+import {
+  createOrganizationInvitation,
+  InvitationValidityError,
+} from "@/server/modules/organizations/domain/invitation/organization-invitation";
 import { createOrganizationMembership } from "@/server/modules/organizations/domain/membership/membership";
 import { createOrganization } from "@/server/modules/organizations/domain/organization/organization";
 import { AssignmentMongoRepository } from "@/server/modules/organizations/infrastructure/persistence/mongodb/assignment-mongo-repository";
 import { CohortMembershipMongoRepository } from "@/server/modules/organizations/infrastructure/persistence/mongodb/cohort-membership-mongo-repository";
 import { CohortMongoRepository } from "@/server/modules/organizations/infrastructure/persistence/mongodb/cohort-mongo-repository";
 import { InvitationAcceptanceMongoRepository } from "@/server/modules/organizations/infrastructure/persistence/mongodb/invitation-acceptance-mongo-repository";
-import { InvitationMongoRepository } from "@/server/modules/organizations/infrastructure/persistence/mongodb/invitation-mongo-repository";
+import {
+  InvitationMongoRepository,
+  organizationInvitationsCollectionName,
+} from "@/server/modules/organizations/infrastructure/persistence/mongodb/invitation-mongo-repository";
 import { MembershipMongoRepository } from "@/server/modules/organizations/infrastructure/persistence/mongodb/membership-mongo-repository";
 import { OrganizationMongoRepository } from "@/server/modules/organizations/infrastructure/persistence/mongodb/organization-mongo-repository";
 import { createMongoTestDatabase } from "../../helpers/mongodb-test-database";
+
+const organizationIdA = new ObjectId().toHexString();
+const organizationIdB = new ObjectId().toHexString();
 
 let testDatabase:
   | Awaited<ReturnType<typeof createMongoTestDatabase>>
@@ -36,67 +45,118 @@ describe("Phase 6 organization repositories", () => {
     const database = getDatabase();
     const cohorts = new CohortMongoRepository(database);
     const memberships = new MembershipMongoRepository(database);
+    await new OrganizationMongoRepository(database).create(
+      createOrganization({
+        id: organizationIdA,
+        name: "Tenant A",
+        createdByUserId: "owner-a",
+        createdAt: new Date(),
+      }),
+    );
     const cohort = createOrganizationCohort({
       id: new ObjectId().toHexString(),
-      organizationId: "org-a",
+      organizationId: organizationIdA,
       name: "Learner cohort",
       createdByUserId: "owner-a",
       at: new Date(),
     });
     await cohorts.create(cohort);
+    const learnerMembership = createOrganizationMembership({
+      id: new ObjectId().toHexString(),
+      organizationId: organizationIdA,
+      userId: "learner-a",
+      roles: ["learner"],
+      joinedAt: new Date(),
+    });
+    const membershipCreatedAt = new Date("2026-01-01T00:00:00.000Z");
+    await memberships.create({
+      ...learnerMembership,
+      createdAt: membershipCreatedAt,
+    });
+    expect(
+      (
+        await memberships.findActiveInOrganization({
+          organizationId: organizationIdA,
+          userId: "learner-a",
+        })
+      )?.createdAt,
+    ).toEqual(membershipCreatedAt);
     await memberships.create(
       createOrganizationMembership({
         id: new ObjectId().toHexString(),
-        organizationId: "org-a",
-        userId: "learner-a",
-        roles: ["learner"],
-        joinedAt: new Date(),
-      }),
-    );
-    await memberships.create(
-      createOrganizationMembership({
-        id: new ObjectId().toHexString(),
-        organizationId: "org-b",
+        organizationId: organizationIdB,
         userId: "learner-b",
         roles: ["learner"],
         joinedAt: new Date(),
       }),
     );
+    const removedMembership = createOrganizationMembership({
+      id: new ObjectId().toHexString(),
+      organizationId: organizationIdA,
+      userId: "removed-learner-a",
+      roles: ["learner"],
+      joinedAt: new Date(),
+    });
+    await memberships.create({
+      ...removedMembership,
+      status: "removed",
+      removedAt: new Date(),
+    });
     const cohortMembers = new CohortMembershipMongoRepository(database);
     await cohortMembers.add({
       id: new ObjectId().toHexString(),
-      organizationId: "org-a",
-      cohortId: cohort.id,
+      organizationId: organizationIdA,
+      cohortId: cohort.id.toUpperCase(),
+      userId: "learner-a",
+      enrolledAt: new Date(),
+      removedAt: null,
+    });
+    await cohortMembers.add({
+      id: new ObjectId().toHexString(),
+      organizationId: organizationIdA,
+      cohortId: cohort.id.toUpperCase(),
       userId: "learner-a",
       enrolledAt: new Date(),
       removedAt: null,
     });
     expect(
       await cohorts.findByIdForTenant({
-        organizationId: "org-b",
+        organizationId: organizationIdB,
         cohortId: cohort.id,
       }),
     ).toBeNull();
     expect(
       await cohortMembers.listUsers({
-        organizationId: "org-a",
-        cohortId: cohort.id,
+        organizationId: organizationIdA,
+        cohortId: cohort.id.toUpperCase(),
       }),
     ).toEqual(["learner-a"]);
     expect(
+      await cohortMembers.listUsersByCohort({
+        organizationId: organizationIdA,
+        cohortIds: [cohort.id],
+      }),
+    ).toEqual({ [cohort.id]: ["learner-a"] });
+    expect(
+      await cohortMembers.countUsersByCohort({
+        organizationId: organizationIdA,
+        cohortIds: [cohort.id],
+      }),
+    ).toEqual({ [cohort.id]: 1 });
+    expect(
       await memberships.countAcceptedInOrganization({
-        organizationId: "org-a",
+        organizationId: organizationIdA,
       }),
     ).toBe(1);
     await cohortMembers.remove({
-      organizationId: "org-a",
+      organizationId: organizationIdA,
       cohortId: cohort.id,
       userId: "learner-a",
       at: new Date(),
     });
     expect(
       await cohortMembers.listUsers({
-        organizationId: "org-a",
+        organizationId: organizationIdA,
         cohortId: cohort.id,
       }),
     ).toEqual([]);
@@ -149,11 +209,19 @@ describe("Phase 6 organization repositories", () => {
       enrolledAt: new Date(),
       removedAt: null,
     });
-    await memberships.removeFromOrganization({
-      organizationId,
-      userId: "learner",
-      at: new Date(),
-    });
+    expect(
+      await memberships.removeFromOrganization({
+        organizationId,
+        userId: "learner",
+        at: new Date(),
+      }),
+    ).toBe(true);
+    expect(
+      await memberships.findActiveInOrganization({
+        organizationId,
+        userId: "learner",
+      }),
+    ).toBeNull();
     expect(
       await cohortMembers.listUsers({ organizationId, cohortId: cohort.id }),
     ).toEqual([]);
@@ -262,11 +330,74 @@ describe("Phase 6 organization repositories", () => {
     expect(
       outcomes.filter((outcome) => outcome.status === "fulfilled"),
     ).toHaveLength(1);
+    const rejected = outcomes.find((outcome) => outcome.status === "rejected");
+    expect(rejected).toMatchObject({
+      reason: expect.objectContaining({ name: "OrganizationCapacityError" }),
+    });
     expect(
       await new MembershipMongoRepository(database).countAcceptedInOrganization(
         { organizationId },
       ),
     ).toBe(2);
+  });
+
+  it("rejects assignments with no recipients at the persistence boundary", async () => {
+    const assignment = {
+      id: new ObjectId().toHexString(),
+      organizationId: new ObjectId().toHexString(),
+      resource: {
+        module: "curriculum" as const,
+        resourceId: "course-a",
+        owner: "platform" as const,
+        ownerId: null,
+        versionId: "v1",
+      },
+      cohortIds: [],
+      learnerUserIds: [],
+      createdByUserId: "owner-a",
+      status: "active" as const,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    };
+    await expect(
+      new AssignmentMongoRepository(getDatabase()).create(assignment),
+    ).rejects.toThrow("at least one recipient");
+  });
+
+  it("rejects invitations that expire before the conditional write", async () => {
+    const database = getDatabase();
+    const organizationId = new ObjectId().toHexString();
+    await new OrganizationMongoRepository(database).create(
+      createOrganization({
+        id: organizationId,
+        name: "Expiry guard",
+        createdByUserId: "owner",
+        createdAt: new Date(),
+      }),
+    );
+    const invitation = createOrganizationInvitation({
+      id: new ObjectId().toHexString(),
+      organizationId,
+      email: "learner@example.test",
+      roles: ["learner"],
+      tokenDigest: "expiry-token",
+      createdByUserId: "owner",
+      createdAt: new Date(Date.now() - 10 * 24 * 60 * 60 * 1000),
+    });
+    const expiresAt = new Date(Date.now() - 1000);
+    await new InvitationMongoRepository(database).create(invitation);
+    await database
+      .collection(organizationInvitationsCollectionName)
+      .updateOne({ _id: new ObjectId(invitation.id) }, { $set: { expiresAt } });
+
+    await expect(
+      new InvitationAcceptanceMongoRepository(database).accept({
+        tokenDigest: invitation.tokenDigest,
+        verifiedEmails: [invitation.email],
+        userId: "learner",
+        at: new Date(expiresAt.getTime() - 1),
+      }),
+    ).rejects.toBeInstanceOf(InvitationValidityError);
   });
 
   it("rejects assignment members and cohorts from another tenant", async () => {
@@ -275,16 +406,25 @@ describe("Phase 6 organization repositories", () => {
     const cohorts = new CohortMongoRepository(database);
     const cohort = createOrganizationCohort({
       id: new ObjectId().toHexString(),
-      organizationId: "org-b",
+      organizationId: organizationIdB,
       name: "Foreign cohort",
       createdByUserId: "owner-b",
       at: new Date(),
     });
     await cohorts.create(cohort);
+    await new MembershipMongoRepository(database).create(
+      createOrganizationMembership({
+        id: new ObjectId().toHexString(),
+        organizationId: organizationIdB,
+        userId: "foreign-learner",
+        roles: ["learner"],
+        joinedAt: new Date(),
+      }),
+    );
     await expect(
       assignments.create({
         id: new ObjectId().toHexString(),
-        organizationId: "org-a",
+        organizationId: organizationIdA,
         resource: {
           module: "curriculum",
           resourceId: "course-a",
@@ -300,5 +440,32 @@ describe("Phase 6 organization repositories", () => {
         updatedAt: new Date(),
       }),
     ).rejects.toThrow();
+    const localCohort = createOrganizationCohort({
+      id: new ObjectId().toHexString(),
+      organizationId: organizationIdA,
+      name: "Local cohort",
+      createdByUserId: "owner-a",
+      at: new Date(),
+    });
+    await cohorts.create(localCohort);
+    await expect(
+      assignments.create({
+        id: new ObjectId().toHexString(),
+        organizationId: organizationIdA,
+        resource: {
+          module: "curriculum",
+          resourceId: "course-a",
+          owner: "platform",
+          ownerId: null,
+          versionId: "v1",
+        },
+        cohortIds: [localCohort.id],
+        learnerUserIds: ["foreign-learner"],
+        createdByUserId: "owner-a",
+        status: "active",
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      }),
+    ).rejects.toThrow("active learner memberships in this organization");
   });
 });

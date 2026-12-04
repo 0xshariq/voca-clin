@@ -19,6 +19,18 @@ describe("entitlement grant invariants", () => {
       revokedAt: null,
     });
   });
+  it("normalizes matching personal grant owners before returning", () => {
+    const grant = createEntitlementGrant({
+      id: "grant-a",
+      subjectUserId: " user-a ",
+      source: { kind: "personal", userId: " user-a " },
+      capabilities: ["learn"],
+      startsAt,
+    });
+    expect(grant.subjectUserId).toBe("user-a");
+    expect(grant.source).toEqual({ kind: "personal", userId: "user-a" });
+  });
+
   it("rejects personal grants sourced from another user and invalid intervals", () => {
     expect(() =>
       createEntitlementGrant({

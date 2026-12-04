@@ -6,6 +6,7 @@ import type { CohortMembershipRepository } from "../../../ports/cohort-membershi
 import { organizationCohortsCollectionName } from "./cohort-mongo-repository";
 import { cohortMembershipsCollectionName } from "./collections";
 import { organizationMembershipsCollectionName } from "./membership-mongo-repository";
+import { organizationsCollectionName } from "./organization-mongo-repository";
 
 export { cohortMembershipsCollectionName } from "./collections";
 export class CohortMembershipMongoRepository
@@ -13,14 +14,26 @@ export class CohortMembershipMongoRepository
 {
   constructor(private readonly database: Db) {}
   async add(input: CohortMembership): Promise<void> {
+    if (!ObjectId.isValid(input.cohortId))
+      throw new Error("A valid cohort ID is required.");
+    const cohortId = new ObjectId(input.cohortId).toHexString();
     const session = this.database.client.startSession();
     try {
       await session.withTransaction(async () => {
+        const organizationGuard = await this.database
+          .collection(organizationsCollectionName)
+          .updateOne(
+            { _id: new ObjectId(input.organizationId), status: "active" },
+            { $inc: { membershipRevision: 1 } },
+            { session },
+          );
+        if (organizationGuard.matchedCount !== 1)
+          throw new Error("Organization is not active.");
         const cohort = await this.database
           .collection(organizationCohortsCollectionName)
           .findOne(
             {
-              _id: new ObjectId(input.cohortId),
+              _id: new ObjectId(cohortId),
               organizationId: input.organizationId,
               status: "active",
             },
@@ -44,7 +57,7 @@ export class CohortMembershipMongoRepository
           .updateOne(
             {
               organizationId: input.organizationId,
-              cohortId: input.cohortId,
+              cohortId,
               userId: input.userId,
             },
             {
@@ -52,7 +65,7 @@ export class CohortMembershipMongoRepository
               $setOnInsert: {
                 _id: new ObjectId(input.id),
                 organizationId: input.organizationId,
-                cohortId: input.cohortId,
+                cohortId,
                 userId: input.userId,
               },
             },
@@ -74,7 +87,7 @@ export class CohortMembershipMongoRepository
       .updateOne(
         {
           organizationId: input.organizationId,
-          cohortId: input.cohortId,
+          cohortId: new ObjectId(input.cohortId).toHexString(),
           userId: input.userId,
           removedAt: null,
         },
@@ -90,13 +103,72 @@ export class CohortMembershipMongoRepository
       .collection(cohortMembershipsCollectionName)
       .find({
         organizationId: input.organizationId,
-        cohortId: input.cohortId,
+        cohortId: canonicalCohortId(input.cohortId),
         removedAt: null,
       })
       .sort({ enrolledAt: 1, _id: 1 })
       .project<{ userId: string }>({ userId: 1, _id: 0 })
       .toArray();
     return rows.map((row) => row.userId);
+  }
+  async listUsersByCohort(input: {
+    organizationId: string;
+    cohortIds: readonly string[];
+  }): Promise<Readonly<Record<string, readonly string[]>>> {
+    const cohortIds = input.cohortIds.map((id) => {
+      if (!ObjectId.isValid(id))
+        throw new Error("A valid cohort ID is required.");
+      return new ObjectId(id).toHexString();
+    });
+    const usersByCohort: Record<string, string[]> = Object.fromEntries(
+      cohortIds.map((cohortId) => [cohortId, []]),
+    );
+    if (!cohortIds.length) return usersByCohort;
+    const rows = await this.database
+      .collection(cohortMembershipsCollectionName)
+      .find({
+        organizationId: input.organizationId,
+        cohortId: { $in: cohortIds },
+        removedAt: null,
+      })
+      .sort({ enrolledAt: 1, _id: 1 })
+      .project<{ cohortId: string; userId: string }>({
+        cohortId: 1,
+        userId: 1,
+        _id: 0,
+      })
+      .toArray();
+    for (const row of rows) usersByCohort[row.cohortId]?.push(row.userId);
+    return usersByCohort;
+  }
+  async countUsersByCohort(input: {
+    organizationId: string;
+    cohortIds: readonly string[];
+  }): Promise<Readonly<Record<string, number>>> {
+    const cohortIds = input.cohortIds.map((id) => {
+      if (!ObjectId.isValid(id))
+        throw new Error("A valid cohort ID is required.");
+      return new ObjectId(id).toHexString();
+    });
+    const counts: Record<string, number> = Object.fromEntries(
+      cohortIds.map((cohortId) => [cohortId, 0]),
+    );
+    if (!cohortIds.length) return counts;
+    const rows = await this.database
+      .collection(cohortMembershipsCollectionName)
+      .aggregate<{ _id: string; count: number }>([
+        {
+          $match: {
+            organizationId: input.organizationId,
+            cohortId: { $in: cohortIds },
+            removedAt: null,
+          },
+        },
+        { $group: { _id: "$cohortId", count: { $sum: 1 } } },
+      ])
+      .toArray();
+    for (const row of rows) counts[row._id] = row.count;
+    return counts;
   }
   async listCohortsForUser(input: {
     organizationId: string;
@@ -114,4 +186,10 @@ export class CohortMembershipMongoRepository
       .toArray();
     return rows.map((row) => row.cohortId);
   }
+}
+
+function canonicalCohortId(cohortId: string): string {
+  if (!ObjectId.isValid(cohortId))
+    throw new Error("A valid cohort ID is required.");
+  return new ObjectId(cohortId).toHexString();
 }

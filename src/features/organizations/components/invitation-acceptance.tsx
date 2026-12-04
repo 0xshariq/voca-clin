@@ -2,6 +2,7 @@
 
 import { SignInButton, useUser } from "@clerk/nextjs";
 import { Landmark } from "lucide-react";
+import { useSearchParams } from "next/navigation";
 import { useActionState, useEffect, useState } from "react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -16,7 +17,8 @@ import { acceptInvitationAction } from "@/server/actions/organizations/accept-in
 export function InvitationAcceptance() {
   const { isLoaded, isSignedIn } = useUser();
   const [token, setToken] = useState("");
-  const [error, setError] = useState("");
+  const searchParams = useSearchParams();
+  const error = searchParams.get("error") ?? "";
   const [state, action, pending] = useActionState(
     async (_previous: { error: string | null }, formData: FormData) => {
       await acceptInvitationAction(formData);
@@ -28,7 +30,6 @@ export function InvitationAcceptance() {
   useEffect(() => {
     const fragment = new URLSearchParams(window.location.hash.slice(1));
     setToken(fragment.get("token") ?? "");
-    setError(new URLSearchParams(window.location.search).get("error") ?? "");
   }, []);
 
   const message =
@@ -36,9 +37,13 @@ export function InvitationAcceptance() {
       ? "Verify the invited email address on your account, then reopen this invitation link."
       : error === "email-mismatch"
         ? "This invitation was sent to a different verified email address. Switch to the invited account and reopen this link, or ask the organization to send a new one."
-        : error || state.error
-          ? "This invitation is invalid, expired, or already used. Ask the organization to resend it."
-          : null;
+        : error === "capacity"
+          ? "This organization has no available seats. Contact its manager for help."
+          : error === "retry"
+            ? "We could not complete this request. Please try again."
+            : error || state.error
+              ? "This invitation is invalid, expired, or already used. Ask the organization to resend it."
+              : null;
 
   return (
     <div className="flex flex-col gap-4">

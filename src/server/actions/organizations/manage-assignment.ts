@@ -37,12 +37,17 @@ export async function cancelOrganizationAssignmentAction(
     !membershipHasPermission(membership, organizationId, "assignments:manage")
   )
     redirect("/institution?error=forbidden");
-  const cancelled = await runtime.assignments.cancelForTenant({
-    organizationId,
-    assignmentId,
-    at: new Date(),
-  });
-  if (!cancelled) redirect(`${location}&error=not-found`);
+  let cancelled: boolean;
+  try {
+    cancelled = await runtime.assignments.cancelForTenant({
+      organizationId,
+      assignmentId,
+      at: new Date(),
+    });
+  } catch {
+    redirect(`${location}&error=cancel-failed`);
+  }
+  if (!cancelled) redirect(`${location}&error=not-active`);
   revalidatePath("/institution/assignments");
   redirect(`${location}&cancelled=1`);
 }

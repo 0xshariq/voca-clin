@@ -16,6 +16,13 @@ export type OrganizationMembership = Readonly<{
   updatedAt: Date;
 }>;
 
+export class LastOrganizationOwnerError extends Error {
+  constructor() {
+    super("An organization must retain at least one owner.");
+    this.name = "LastOrganizationOwnerError";
+  }
+}
+
 export class MembershipInvariantError extends Error {
   constructor(message: string) {
     super(message);
