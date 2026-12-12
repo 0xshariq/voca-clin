@@ -79,7 +79,7 @@ The submitting user cannot decide their own content review. Proposed editorial r
 
 The following are technical recommendations only, not company approvals: private Vercel Blob with MongoDB metadata and authenticated delivery; the proposed image/document/audio/video allowlist and provisional 100 MB limit; Vercel Daemons for APP-05; Vercel Queues for APP-06, with BullMQ plus managed Redis only as a possible fallback; and Vercel Workflow SDK for SPEC-25. Storage policies, retention/quarantine periods and provider-specific integrations remain gated on security/company review and required infrastructure approval. Inspect the installed Workflow SDK version and bundled documentation before any later implementation.
 
-LEG-01 remains deferred pending written company/legal approval. No rights activation or licensing terms are inferred. Phase 7 remains incomplete until its deferred exit criteria are separately approved and satisfied. No Phase 7 migration has been run against a shared database.
+On 2026-12-12, the product owner clarified that Phase 7 is complete at its approved backend-foundation boundary; this does not claim the deferred full-capability work is implemented. LEG-01 remains deferred pending written company/legal approval. SPEC-08 staffing/service levels and SPEC-26 detailed permissions remain open. Provider and policy recommendations remain unapproved, and no rights activation or licensing terms are inferred. Follow-on requirements remain for Phase 8 media/content delivery, Phase 14A editorial staff access, and Phase 15 verification of media quarantine/private delivery and durable jobs, subject to their own approvals. No Phase 7 migration has been run against a shared database.
 
 ## Phase 5 foundation-only scope decision (2026-12-02)
 

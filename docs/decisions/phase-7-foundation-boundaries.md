@@ -1,9 +1,10 @@
 # Phase 7: Approved foundation boundaries
 
-- **Status:** Bounded backend foundation complete; the full phase remains in progress
+- **Status:** Phase 7 complete at the approved bounded backend-foundation scope; full-capability follow-on work remains open
 - **Decision owner:** Product owner
 - **Approval type:** Product scope and implementation boundaries
 - **Recorded:** 2026-12-10
+- **Completion-boundary clarification:** Product owner, 2026-12-12
 - **Affected scope:** `scope.md` §13.1–13.8
 
 ## Approved implementation
@@ -25,19 +26,18 @@
 - **SPEC-26:** The Platform Operations role/permission matrix remains open. Protected editorial screens, route handlers and server actions are not implemented until staff access is approved.
 - Storage-provider selection, temporary upload/download URL issuance, file types and limits, validation, quarantine, processing and controlled delivery remain deferred until their provider and security policies are approved. Vercel Blob, private storage, MongoDB metadata, authenticated delivery, the proposed file allowlist and 100 MB limit are recommendations only; the size limit and retention/quarantine periods are not approved policy.
 - Vercel Daemons (APP-05), Vercel Queues with BullMQ + managed Redis as a possible fallback (APP-06), and Vercel Workflow SDK (SPEC-25) are candidate technical recommendations only. Company infrastructure approval is required before implementing provider-specific integrations. No worker, queue or workflow-engine implementation is included.
-- LEG-01 remains deferred. No legal licence wording or rights activation is inferred from this technical foundation.
 - No migration has been run against a shared development or production database. Running Phase 7 migrations remains a separate operational action requiring target verification and preflight.
 
 ## Consequences
 
-- The approved backend foundation scope is complete. This does not satisfy all Phase 7 exit criteria or establish editorial readiness.
+- Phase 7 is considered complete for the approved backend-foundation scope. This does not mean all original Phase 7 full-capability criteria are implemented or establish editorial readiness.
 - The proposed review roles and dimensions are not an approved staffing model or configured content-type policy. Staffing and service levels remain deferred; no guaranteed review turnaround is implied.
+- Deferred capabilities remain Release 1 dependencies, not completed features: Phase 8 must satisfy its published-content and authorized-media delivery needs; Phase 14A owns the staff permission matrix and editorial workspace; Phase 15 verifies private media, quarantine and durable job behavior after the required implementation and approvals exist. LEG-01, SPEC-08, storage policy, APP-05, APP-06 and SPEC-25 remain gates for their dependent operations and release claims.
 - The database migration is repeatable and covered by isolated integration tests, but documentation and passing tests do not authorize execution against a shared database.
-- Phase 7 must not be marked complete until the deferred work is separately reviewed and approved, implemented, and verified against `scope.md` §13.8.
 
 ## Verification
 
-- `pnpm test`: 125 unit and module-integration tests passed.
-- `pnpm test:database`: 30 isolated MongoDB integration tests passed.
+- `pnpm test`: 136 unit and module-integration tests passed.
+- `pnpm test:database`: 31 isolated MongoDB integration tests passed.
 - `pnpm typecheck`, `pnpm lint` and `pnpm build` passed.
 - No migration was executed against a shared database.
