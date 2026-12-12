@@ -15,4 +15,6 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 - Product designs and screen references are in `designs/`. Before building or changing a screen, locate and review its relevant desktop and mobile design, and use `designs/design-system.png` for the visual system. Preserve responsive behavior and do not invent a conflicting UI where a design exists.
 - Keep future-facing foundations distinct from future user-facing functionality. Build only the Release 1 behaviors defined in `scope.md`; defer explicit exclusions and later phases until approved.
 - If the implementation plan and a design appear inconsistent, do not silently broaden or reinterpret Release 1. Record the discrepancy and ask for clarification when it blocks implementation.
+- Build VocaClin custom UI and pages by composing the shadcn primitives in `src/components/ui/`. If a needed primitive is missing, install the shadcn component rather than recreating it; reuse existing shared components, pages, and logic wherever appropriate.
+- Do not make product, policy, or scope decisions on the user's behalf. When an open decision, ambiguity, or conflicting requirement affects implementation, pause and ask the user before choosing or proceeding past that point.
 
