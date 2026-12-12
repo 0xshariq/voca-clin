@@ -75,3 +75,5 @@ The 10 Platform Operations screens above are candidates, not confirmation of the
 ## Review gates
 
 Product owner must approve route names, feature mapping, R1/later grouping, public missing screens and reconciliation of 10 admin designs with eight approved operational areas. Accessibility compliance target and formal legal/academic content approval remain open in `open-decisions.md`. Until approved, this inventory is a Phase 0 proposal, not a screen implementation mandate.
+
+**Phase 7 route decision (2026-12-10):** The product owner approved separate `/admin/content` and `/admin/curriculum` route boundaries for editorial screens. The screens themselves remain deferred until the Platform Operations permission matrix is approved; this route decision does not authorize protected UI or infer staff permissions.

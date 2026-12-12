@@ -14,7 +14,8 @@
     "test:e2e": "playwright test",
     "db:migrate:phase4": "node --conditions=react-server --import tsx scripts/migrate-phase4.ts",
     "db:migrate:phase5": "node --conditions=react-server --import tsx scripts/migrate-phase5.ts",
-    "db:migrate:phase6": "node --conditions=react-server --import tsx scripts/migrate-phase6.ts"
+    "db:migrate:phase6": "node --conditions=react-server --import tsx scripts/migrate-phase6.ts",
+    "db:migrate:phase7": "node --conditions=react-server --import tsx scripts/migrate-phase7.ts"
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",

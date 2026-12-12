@@ -3,7 +3,7 @@
 **Document type:** Internal engineering implementation roadmap  
 **Project:** VocaClin  
 **Scope:** Release 1  
-**Status:** Phases 0–6 are implemented for their reviewed scopes; Phase 5 is explicitly foundation-only. Phase 6 role editing remains deliberately gated, and external approval gates remain open
+**Status:** Phases 0–6 are implemented for their reviewed scopes; Phase 5 is explicitly foundation-only. Phase 7 backend foundations are implemented to the approved boundary but the phase remains in progress; Phase 6 role editing and Phase 7 editorial access remain gated, and external approval gates remain open
 **Stack direction:** One Next.js App Router application, TypeScript, Node.js, MongoDB and a separately executable Node.js worker
 
 ---
@@ -1071,6 +1071,27 @@ Only include authoring/review screens present in the approved UX inventory. Inst
 - Content modules retain their own content payloads and versions.
 - Media is private by default and follows authorized temporary upload, validation, quarantine and processing.
 - Background media processing is durable/idempotent under the selected approved worker/queue setup.
+
+## 13.9 Approved bounded implementation status (2026-12-10)
+
+**Status:** Complete for the approved backend-only foundation scope. Phase 7 as a whole remains incomplete because the deferred exit criteria below are not satisfied.
+
+The product owner approved a backend-only foundation boundary for this phase:
+
+- Record neutral ownership, source, permitted-use and permission-evidence metadata without inventing licence wording or implying legal approval.
+- Implement generic review records and decisions without configuring reviewer staffing, content-type-specific review dimensions or service levels.
+- Bind rights, reviews and publication decisions to exact content versions; keep content payload and version ownership in their owning modules.
+- Implement versioned curriculum structures and draft/published/retired lifecycle. A revised curriculum creates a new draft version; available-curriculum queries return the latest published version.
+- Require exact-version rights evidence, an approved governance review and published referenced content before curriculum publication.
+- When the final active rights record for a published content version is revoked, atomically unpublish that version and record both the publication decision and audit events. If another active rights record remains for that exact version, it can remain published.
+- Use separate `/admin/content` and `/admin/curriculum` routes when the protected editorial screens are approved.
+- Add a provider-neutral object-storage port only.
+
+This implementation does **not** satisfy all Phase 7 exit criteria. LEG-01 remains open, so rights metadata does not activate a legal licence. SPEC-08 remains open, so the review system does not establish editorial staffing or service levels. SPEC-26 remains open; protected screens and server actions are deferred. Storage-provider choice and file-validation/quarantine/delivery policies remain unapproved, so upload and processing are deferred. APP-05, APP-06 and SPEC-25 remain gates for worker, queue and durable-workflow deployment. No Phase 7 migration has been run against a shared database.
+
+The review submitter cannot decide that same review. Proposed editorial roles/dimensions and Vercel Blob, Vercel Daemons, Vercel Queues and Vercel Workflow SDK remain recommendations only; they do not resolve company/legal/security approvals. See `docs/open-decisions.md` for the pending recommendation details. Phase 7 remains incomplete; this status does not mark its unmet exit criteria complete.
+
+See [`docs/decisions/phase-7-foundation-boundaries.md`](docs/decisions/phase-7-foundation-boundaries.md). Phase 7 remains in progress until the deferred work is reviewed, approved, implemented and verified against §13.8.
 
 ---
 
@@ -2260,7 +2281,7 @@ Use this table during implementation. Do not mark a phase complete on the basis 
 | 4 | APP-04 (Clerk), session/MFA policy values, permission-governance principles and private Blob anchor approach approved 2026-11-30 | Complete — foundation | Historical audit: frozen install, TypeScript, Biome, 31 unit tests, production build and agent-browser sign-in/responsive/redirect checks; Playwright E2E blocked (missing Chromium). Current review: 60 unit tests, TypeScript and Biome pass | Yes — foundation criteria | Phase 14 owns approved-factor enforcement, full session controls, role matrix, Blob anchor/checkpoint operations and independent verification; owner decisions remain gates before those implementations. Development migration remains unauthorized and was not run. |
 | 5 | Reviewed for foundation scope | Complete — foundation only | Current suite: unit, module-integration, MongoDB database-integration, TypeScript, Biome, production build | Yes — foundation criteria | Learner goals and launch catalogs remain deferred; no optional consent grant path enabled |
 | 6 | Approved decisions recorded 2026-12-03 | Complete for reviewed foundation scope | `pnpm test`, `pnpm test:database`, `pnpm typecheck`, `pnpm exec biome check .`, `pnpm test:e2e` (7 passed), `pnpm build` | Yes — reviewed foundation criteria | Role-edit UI remains gated; SPEC-05/06/09/20 and later institution/reporting workflows remain open |
-| 7 | Pending | — | — | — | |
+| 7 | Backend-only foundation boundary approved 2026-12-10; remaining product, company and access gates stay open | Backend foundation implemented; full phase incomplete | `pnpm test` (125 passed), `pnpm test:database` (30 passed), `pnpm typecheck`, `pnpm lint`, `pnpm build` | No — media lifecycle, approved editorial screens, and durable worker processing remain deferred | E2E not applicable to backend-only changes; see §13.9 and `docs/decisions/phase-7-foundation-boundaries.md`; no shared-database migration run |
 | 8 | Pending | — | — | — | |
 | 9 | Pending | — | — | — | |
 | 10 | Pending | — | — | — | |
@@ -2270,4 +2291,4 @@ Use this table during implementation. Do not mark a phase complete on the basis 
 | 14 | Pending | — | — | — | |
 | 15 | Pending | — | — | — | |
 
-**Current status (2026-12-04):** Phases 0–6 are complete for their reviewed scopes as recorded above; Phase 5 is foundation-only, and Phase 6 is the organization/commercial foundation rather than the complete institutional experience. Phases 7–15 remain pending. Completion by equal phase count is 7 of 16 phases (43.75%), including Phase 0; this is a roadmap phase-count measure, not a measure of all Release 1 functionality. Independent company, legal, academic, operational, and later-phase approval gates remain open.
+**Current status (2026-12-10):** Phases 0–6 are complete for their reviewed scopes; Phase 5 is foundation-only, and Phase 6 is the organization/commercial foundation rather than the complete institutional experience. Phase 7 backend foundations are implemented to the approved boundary, but the phase is not complete because media processing, protected editorial experience, and durable worker processing remain deferred. Phases 8–15 remain pending. Phase count is not a measure of Release 1 functionality. Independent company, legal, academic, operational, and later-phase approval gates remain open.
