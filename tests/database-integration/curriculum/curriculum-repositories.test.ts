@@ -56,6 +56,7 @@ describe("Phase 7 curriculum repository", () => {
     ).toBe(true);
 
     const secondDraft = reviseCurriculumStructure(firstPublished, {
+      referenceIds: { language: "fr" },
       nodes: [],
       at: new Date("2026-12-09T12:00:00.000Z"),
     });
@@ -78,11 +79,41 @@ describe("Phase 7 curriculum repository", () => {
         curriculum: secondPublished,
       }),
     ).toBe(true);
-    expect(await repository.listPublished({ language: "en" })).toMatchObject([
+    expect(await repository.listPublished({ language: "fr" })).toMatchObject([
       { version: 2, status: "published" },
     ]);
     expect(
       await repository.findById({ id: firstDraft.id, version: 1 }),
     ).toMatchObject({ status: "published", version: 1 });
+    expect(await repository.listPublished({ language: "en" })).toEqual([]);
+    expect(await repository.listPublished({ language: "fr" })).toMatchObject([
+      { version: 2, status: "published" },
+    ]);
+
+    expect(
+      await repository.updateStatus({
+        id: firstDraft.id,
+        version: 1,
+        expectedStatus: "draft",
+        curriculum: firstDraft,
+      }),
+    ).toBe(false);
+    expect(
+      await repository.findById({ id: firstDraft.id, version: 1 }),
+    ).toMatchObject({ status: "published", version: 1 });
+
+    expect(
+      await repository.unpublishPublishedVersion({
+        id: secondDraft.id,
+        version: 2,
+        updatedAt: new Date("2026-12-10T12:00:00.000Z"),
+      }),
+    ).toBe(true);
+    expect(
+      await repository.findById({ id: secondDraft.id, version: 2 }),
+    ).toMatchObject({ status: "unpublished", version: 2 });
+    expect(await repository.listPublished()).toMatchObject([
+      { version: 1, status: "published" },
+    ]);
   });
 });

@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { registerContentVersion } from "@/server/modules/governance/application/content/register-content-version";
 import { publishContentVersion } from "@/server/modules/governance/application/publication/publish-content-version";
 import { recordReviewDecision } from "@/server/modules/governance/application/review/record-review-decision";
 import { startContentReview } from "@/server/modules/governance/application/review/start-content-review";
@@ -40,6 +41,16 @@ function createRepositories() {
   const rights: ContentRights[] = [];
   const publications: PublicationDecision[] = [];
   const audits: unknown[] = [];
+  const reviews: ContentReview[] = [];
+  const queryOrder: string[] = [];
+  const listRightsForVersion = vi.fn(async () => {
+    queryOrder.push("rights");
+    return rights;
+  });
+  const findReviewById = vi.fn(async (id: string) => {
+    queryOrder.push("review");
+    return reviews.find((item) => item.id === id) ?? null;
+  });
 
   const repositories: GovernanceRepositories = {
     content: {
@@ -51,15 +62,27 @@ function createRepositories() {
         content = record;
         return true;
       }),
-      updateCurrentVersion: vi.fn(),
+      updateCurrentVersion: vi.fn(async ({ version, updatedAt }) => {
+        content = {
+          ...content,
+          currentVersion: version,
+          activeReviewId: null,
+          status: "draft",
+          updatedAt,
+        };
+        return true;
+      }),
     },
     reviews: {
       create: vi.fn(async (created) => {
+        reviews.push(created);
         review = created;
       }),
-      findById: vi.fn(async () => review),
-      findLatestForVersion: vi.fn(async () => review),
+      findById: findReviewById,
+      findLatestForVersion: vi.fn(async () => reviews.at(-1) ?? null),
       update: vi.fn(async (updated) => {
+        const index = reviews.findIndex((item) => item.id === updated.id);
+        if (index >= 0) reviews[index] = updated;
         review = updated;
         return true;
       }),
@@ -71,7 +94,7 @@ function createRepositories() {
       findById: vi.fn(
         async (id) => rights.find((record) => record.id === id) ?? null,
       ),
-      listForContentVersion: vi.fn(async () => rights),
+      listForContentVersion: listRightsForVersion,
       revoke: vi.fn(async (updated) => {
         const index = rights.findIndex((record) => record.id === updated.id);
         if (index < 0) return false;
@@ -84,6 +107,9 @@ function createRepositories() {
         publications.push(decision);
       }),
       listForContent: vi.fn(async () => publications),
+    },
+    curricula: {
+      unpublishPublishedVersion: vi.fn(async () => true),
     },
     auditRecords: {
       append: vi.fn(async (draft) => {
@@ -105,6 +131,10 @@ function createRepositories() {
     audits,
     getContent: () => content,
     getReview: () => review,
+    reviews: () => reviews,
+    findReviewById,
+    listRightsForVersion,
+    queryOrder,
     setContent: (updated: typeof content) => {
       content = updated;
     },
@@ -131,7 +161,7 @@ describe("governance publication workflow", () => {
     await recordContentPermission(
       {
         id: rightsId,
-        contentId,
+        contentId: contentId.toUpperCase(),
         version,
         permittedUse: "Platform learning",
         permissionEvidenceReference: "rights-evidence-1",
@@ -155,6 +185,7 @@ describe("governance publication workflow", () => {
       },
       { accessPolicy, unitOfWork, now: () => at },
     );
+    state.queryOrder.length = 0;
     await publishContentVersion(
       {
         decisionId: publicationId,
@@ -165,6 +196,7 @@ describe("governance publication workflow", () => {
     );
 
     expect(state.getContent()).toMatchObject({ status: "published" });
+    expect(state.rights[0]?.contentId).toBe(contentId);
     expect(state.getReview()).toMatchObject({
       decision: "approved",
       version,
@@ -172,6 +204,99 @@ describe("governance publication workflow", () => {
     expect(state.rights).toHaveLength(1);
     expect(state.publications).toHaveLength(1);
     expect(state.audits).toHaveLength(4);
+    expect(state.queryOrder).toEqual(["rights", "review"]);
+  });
+
+  it("uses the current review ID rather than timestamp ordering", async () => {
+    const state = createRepositories();
+    const unitOfWork = {
+      transact: async <T>(
+        work: (repositories: GovernanceRepositories) => Promise<T>,
+      ) => work(state.repositories),
+    };
+    const accessPolicy = {
+      authorize: vi.fn().mockResolvedValue({ userId: "reviewer-1" }),
+    };
+    const older = await startContentReview(
+      { id: reviewId, contentId, reason: "First submission" },
+      { accessPolicy, unitOfWork, now: () => at },
+    );
+    state.setContent(transitionContentRecord(state.getContent(), "draft", at));
+    const current = await startContentReview(
+      {
+        id: "507f1f77bcf86cd799439017",
+        contentId,
+        reason: "Resubmitted content",
+      },
+      { accessPolicy, unitOfWork, now: () => at },
+    );
+
+    expect(older.startedAt).toEqual(current.startedAt);
+    await expect(
+      recordReviewDecision(
+        {
+          reviewId: older.id,
+          decision: "approved",
+          reason: "Old review",
+        },
+        { accessPolicy, unitOfWork, now: () => at },
+      ),
+    ).rejects.toMatchObject({ code: "CONFLICT" });
+    expect(state.repositories.reviews.update).not.toHaveBeenCalled();
+    expect(state.getContent().activeReviewId).toBe(current.id);
+  });
+
+  it("normalizes a version reference once before checking and registering it", async () => {
+    const state = createRepositories();
+    const contentVersionReader = { exists: vi.fn().mockResolvedValue(true) };
+    const unitOfWork = {
+      transact: async <T>(
+        work: (repositories: GovernanceRepositories) => Promise<T>,
+      ) => work(state.repositories),
+    };
+    const version = {
+      module: "curriculum",
+      contentId: "507f1f77bcf86cd799439018",
+      versionId: "2",
+    };
+
+    await registerContentVersion(
+      {
+        contentId,
+        version: {
+          module: ` ${version.module} `,
+          contentId: ` ${version.contentId} `,
+          versionId: ` ${version.versionId} `,
+        },
+        reason: "Register revised version",
+      },
+      {
+        accessPolicy: {
+          authorize: vi.fn().mockResolvedValue({ userId: "staff-1" }),
+        },
+        unitOfWork,
+        contentVersionReader,
+        now: () => at,
+      },
+    );
+
+    expect(contentVersionReader.exists).toHaveBeenCalledWith(version);
+    expect(state.getContent().currentVersion).toEqual(version);
+
+    contentVersionReader.exists.mockResolvedValue(false);
+    await expect(
+      registerContentVersion(
+        { contentId, version, reason: "Missing version" },
+        {
+          accessPolicy: {
+            authorize: vi.fn().mockResolvedValue({ userId: "staff-1" }),
+          },
+          unitOfWork,
+          contentVersionReader,
+          now: () => at,
+        },
+      ),
+    ).rejects.toMatchObject({ code: "NOT_FOUND" });
   });
 
   it("does not allow the review submitter to approve their content", async () => {
@@ -249,6 +374,13 @@ describe("governance publication workflow", () => {
     );
 
     expect(state.getContent().status).toBe("unpublished");
+    expect(
+      state.repositories.curricula.unpublishPublishedVersion,
+    ).toHaveBeenCalledWith({
+      id: version.contentId,
+      version: 1,
+      updatedAt: at,
+    });
     expect(state.publications).toMatchObject([
       { action: "unpublish", contentId, version },
     ]);
@@ -302,6 +434,9 @@ describe("governance publication workflow", () => {
     );
 
     expect(state.getContent().status).toBe("published");
+    expect(
+      state.repositories.curricula.unpublishPublishedVersion,
+    ).not.toHaveBeenCalled();
     expect(state.publications).toHaveLength(0);
     expect(state.audits).toHaveLength(1);
   });

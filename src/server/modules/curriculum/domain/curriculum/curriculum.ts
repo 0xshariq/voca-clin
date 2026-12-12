@@ -7,7 +7,11 @@ import { type CurriculumNode, createCurriculumNode } from "./curriculum-node";
 export type CurriculumReferenceIds = Readonly<
   Partial<Record<ReferenceDataCategory, string>>
 >;
-export type CurriculumStatus = "draft" | "published" | "retired";
+export type CurriculumStatus =
+  | "draft"
+  | "published"
+  | "unpublished"
+  | "retired";
 
 export type Curriculum = Readonly<{
   id: string;
@@ -113,7 +117,8 @@ export function transitionCurriculum(
     Record<CurriculumStatus, readonly CurriculumStatus[]>
   > = {
     draft: ["published", "retired"],
-    published: ["retired"],
+    published: ["unpublished", "retired"],
+    unpublished: ["retired"],
     retired: [],
   };
   if (!allowedTransitions[curriculum.status].includes(status)) {
@@ -183,17 +188,26 @@ function validateHierarchy(nodes: readonly CurriculumNode[]): void {
         `Curriculum parent ${node.parentId} does not exist.`,
       );
     }
+  }
 
-    const visited = new Set([node.id]);
-    let parentId = node.parentId;
-    while (parentId) {
-      if (visited.has(parentId)) {
+  const checked = new Set<string>();
+  const visiting = new Set<string>();
+  for (const node of nodes) {
+    let currentId: string | null = node.id;
+    const path: string[] = [];
+    while (currentId && !checked.has(currentId)) {
+      if (visiting.has(currentId)) {
         throw new CurriculumInvariantError(
           "Curriculum hierarchy cannot contain cycles.",
         );
       }
-      visited.add(parentId);
-      parentId = nodesById.get(parentId)?.parentId ?? null;
+      visiting.add(currentId);
+      path.push(currentId);
+      currentId = nodesById.get(currentId)?.parentId ?? null;
+    }
+    for (const checkedId of path) {
+      visiting.delete(checkedId);
+      checked.add(checkedId);
     }
   }
 }

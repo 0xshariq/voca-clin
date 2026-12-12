@@ -28,49 +28,57 @@ export async function recordContentPermission(
     action: "content.rights.record",
     contentId: input.contentId,
   });
-  const rights = createContentRights({
-    ...input,
-    recordedByUserId: actor.userId,
-    recordedAt: dependencies.now?.() ?? new Date(),
-  });
-  await dependencies.unitOfWork.transact(async (repositories) => {
-    const content = await repositories.content.findById(input.contentId);
-    if (!content) {
-      throw new ApplicationError(
-        applicationErrorCodes.notFound,
-        "The content record was not found.",
+  const at = dependencies.now?.() ?? new Date();
+  const rights = await dependencies.unitOfWork.transact(
+    async (repositories) => {
+      const content = await repositories.content.findById(input.contentId);
+      if (!content) {
+        throw new ApplicationError(
+          applicationErrorCodes.notFound,
+          "The content record was not found.",
+        );
+      }
+      if (content.status === "retired") {
+        throw new ApplicationError(
+          applicationErrorCodes.conflict,
+          "Rights cannot be added to retired content.",
+        );
+      }
+      if (
+        !content.currentVersion ||
+        content.currentVersion.module !== input.version.module ||
+        content.currentVersion.contentId !== input.version.contentId ||
+        content.currentVersion.versionId !== input.version.versionId
+      ) {
+        throw new ApplicationError(
+          applicationErrorCodes.conflict,
+          "Permission evidence must apply to the current content version.",
+        );
+      }
+      const rights = createContentRights({
+        id: input.id,
+        contentId: content.id,
+        version: input.version,
+        permittedUse: input.permittedUse,
+        permissionEvidenceReference: input.permissionEvidenceReference,
+        recordedByUserId: actor.userId,
+        recordedAt: at,
+      });
+      await repositories.rights.create(rights);
+      await appendAuditRecord(
+        {
+          actorId: actor.userId,
+          actorKind: "user",
+          action: "governance.content.rights.record",
+          resourceType: "content",
+          resourceId: content.id,
+          outcome: "success",
+          reason: input.reason,
+        },
+        { repository: repositories.auditRecords, now: () => at },
       );
-    }
-    if (content.status === "retired") {
-      throw new ApplicationError(
-        applicationErrorCodes.conflict,
-        "Rights cannot be added to retired content.",
-      );
-    }
-    if (
-      !content.currentVersion ||
-      content.currentVersion.module !== input.version.module ||
-      content.currentVersion.contentId !== input.version.contentId ||
-      content.currentVersion.versionId !== input.version.versionId
-    ) {
-      throw new ApplicationError(
-        applicationErrorCodes.conflict,
-        "Permission evidence must apply to the current content version.",
-      );
-    }
-    await repositories.rights.create(rights);
-    await appendAuditRecord(
-      {
-        actorId: actor.userId,
-        actorKind: "user",
-        action: "governance.content.rights.record",
-        resourceType: "content",
-        resourceId: content.id,
-        outcome: "success",
-        reason: input.reason,
-      },
-      { repository: repositories.auditRecords, now: () => rights.recordedAt },
-    );
-  });
+      return rights;
+    },
+  );
   return rights;
 }

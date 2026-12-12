@@ -3,7 +3,7 @@ import { GovernanceCurriculumPublicationGate } from "@/server/application/workfl
 import { createCurriculum } from "@/server/modules/curriculum/domain/curriculum/curriculum";
 import {
   createContentRecord,
-  transitionContentRecord,
+  submitContentForReview,
 } from "@/server/modules/governance/domain/content-record/content-record";
 import { createContentRights } from "@/server/modules/governance/domain/ownership-rights/content-rights";
 import {
@@ -25,7 +25,14 @@ function createGate(options: {
   reviewApproved: boolean;
   referencedContentPublished: boolean;
 }) {
-  const record = transitionContentRecord(
+  const pendingReview = startContentReview({
+    id: "507f1f77bcf86cd799439013",
+    contentId: curriculumId,
+    version: curriculumVersion,
+    startedByUserId: "staff-1",
+    startedAt: at,
+  });
+  const record = submitContentForReview(
     createContentRecord({
       id: curriculumId,
       contentType: "curriculum",
@@ -34,7 +41,7 @@ function createGate(options: {
       createdByUserId: "staff-1",
       createdAt: at,
     }),
-    "in-review",
+    pendingReview.id,
     at,
   );
   const rights = createContentRights({
@@ -45,13 +52,6 @@ function createGate(options: {
     permissionEvidenceReference: "evidence-1",
     recordedByUserId: "staff-1",
     recordedAt: at,
-  });
-  const pendingReview = startContentReview({
-    id: "507f1f77bcf86cd799439013",
-    contentId: curriculumId,
-    version: curriculumVersion,
-    startedByUserId: "staff-1",
-    startedAt: at,
   });
   const review = options.reviewApproved
     ? decideContentReview(pendingReview, {
@@ -81,8 +81,8 @@ function createGate(options: {
     },
     reviews: {
       create: vi.fn(),
-      findById: vi.fn(),
-      findLatestForVersion: vi.fn().mockResolvedValue(review),
+      findById: vi.fn().mockResolvedValue(review),
+      findLatestForVersion: vi.fn(),
       update: vi.fn(),
     },
   };

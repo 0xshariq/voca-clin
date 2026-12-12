@@ -18,7 +18,9 @@ export {
   type ContentVersionReference,
   contentRecordStatuses,
   createContentRecord,
+  normalizeContentVersionReference,
   reviseContentVersion,
+  submitContentForReview,
   transitionContentRecord,
 } from "./domain/content-record/content-record";
 export {
@@ -42,6 +44,7 @@ export {
   decideContentReview,
   startContentReview as createPendingContentReview,
 } from "./domain/review/content-review";
+export { governanceMigrations } from "./infrastructure/persistence/mongodb/migrations";
 export type {
   ContentAccessPolicy,
   ContentGovernanceAction,

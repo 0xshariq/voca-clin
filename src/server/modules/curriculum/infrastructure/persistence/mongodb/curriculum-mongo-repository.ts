@@ -78,18 +78,20 @@ export class CurriculumMongoRepository implements CurriculumRepository {
   async listPublished(
     referenceIds: CurriculumReferenceIds = {},
   ): Promise<readonly Curriculum[]> {
-    const filter: Document = { status: "published" };
-    for (const [category, id] of Object.entries(referenceIds)) {
-      if (id) filter[`referenceIds.${category}`] = id;
-    }
-
     const documents = await this.collection
       .aggregate<CurriculumDocument>(
         [
-          { $match: filter },
+          { $match: { status: "published" } },
           { $sort: { id: 1, version: -1 } },
           { $group: { _id: "$id", latest: { $first: "$$ROOT" } } },
           { $replaceRoot: { newRoot: "$latest" } },
+          {
+            $match: Object.fromEntries(
+              Object.entries(referenceIds)
+                .filter(([, id]) => id)
+                .map(([category, id]) => [`referenceIds.${category}`, id]),
+            ),
+          },
           { $sort: { name: 1, id: 1 } },
         ],
         { session: this.session },
@@ -117,6 +119,24 @@ export class CurriculumMongoRepository implements CurriculumRepository {
           updatedAt: input.curriculum.updatedAt,
         },
       },
+      { session: this.session },
+    );
+    return result.modifiedCount === 1;
+  }
+
+  async unpublishPublishedVersion(input: {
+    id: string;
+    version: number;
+    updatedAt: Date;
+  }): Promise<boolean> {
+    if (!ObjectId.isValid(input.id)) return false;
+    const result = await this.collection.updateOne(
+      {
+        id: new ObjectId(input.id).toHexString(),
+        version: input.version,
+        status: "published",
+      },
+      { $set: { status: "unpublished", updatedAt: input.updatedAt } },
       { session: this.session },
     );
     return result.modifiedCount === 1;

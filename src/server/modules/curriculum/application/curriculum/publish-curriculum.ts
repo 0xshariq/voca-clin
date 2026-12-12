@@ -1,6 +1,7 @@
 import { ApplicationError } from "@/server/application/errors/application-error";
 import { applicationErrorCodes } from "@/server/application/errors/error-code";
 import { appendAuditRecord } from "@/server/modules/audit-oversight";
+import { transitionContentRecord } from "@/server/modules/governance";
 import { transitionCurriculum } from "../../domain/curriculum/curriculum";
 import type { CurriculumAccessPolicy } from "../../ports/curriculum-access-policy";
 import type { CurriculumPublicationGate } from "../../ports/curriculum-publication-gate";
@@ -49,6 +50,21 @@ export async function publishCurriculum(
         "The curriculum requires recorded rights evidence, an approved review, and published referenced content.",
       );
     }
+    const governanceContent = await repositories.governanceContent.findById(
+      curriculum.id,
+    );
+    if (
+      !governanceContent ||
+      governanceContent.status !== "in-review" ||
+      governanceContent.currentVersion?.module !== "curriculum" ||
+      governanceContent.currentVersion.contentId !== curriculum.id ||
+      governanceContent.currentVersion.versionId !== String(curriculum.version)
+    ) {
+      throw new ApplicationError(
+        applicationErrorCodes.conflict,
+        "The matching curriculum governance version is not in review.",
+      );
+    }
     const published = transitionCurriculum(curriculum, "published", at);
     const updated = await repositories.curricula.updateStatus({
       id: curriculum.id,
@@ -60,6 +76,25 @@ export async function publishCurriculum(
       throw new ApplicationError(
         applicationErrorCodes.conflict,
         "The curriculum changed before publication could be recorded.",
+      );
+    }
+    const publishedGovernanceContent = transitionContentRecord(
+      governanceContent,
+      "published",
+      at,
+    );
+    const governanceUpdated = await repositories.governanceContent.updateStatus(
+      {
+        id: governanceContent.id,
+        expectedStatus: "in-review",
+        expectedVersion: governanceContent.currentVersion,
+        record: publishedGovernanceContent,
+      },
+    );
+    if (!governanceUpdated) {
+      throw new ApplicationError(
+        applicationErrorCodes.conflict,
+        "The curriculum governance record changed before publication could be recorded.",
       );
     }
     await appendAuditRecord(

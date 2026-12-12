@@ -29,13 +29,12 @@ export async function checkPublicationEligibility(
 
   const [rights, review] = await Promise.all([
     dependencies.repositories.rights.listForContentVersion(
-      contentId,
+      content.id,
       content.currentVersion,
     ),
-    dependencies.repositories.reviews.findLatestForVersion({
-      contentId,
-      version: content.currentVersion,
-    }),
+    content.activeReviewId
+      ? dependencies.repositories.reviews.findById(content.activeReviewId)
+      : Promise.resolve(null),
   ]);
   const reasons: string[] = [];
   if (!hasRecordedContentRights(rights, content.currentVersion)) {

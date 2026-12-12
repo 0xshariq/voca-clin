@@ -21,7 +21,10 @@ export async function registerContentRecord(
     action: "content.register",
   });
   const record = createContentRecord({
-    ...input,
+    id: input.id,
+    contentType: input.contentType,
+    owner: input.owner,
+    source: input.source,
     createdByUserId: actor.userId,
     createdAt: dependencies.now?.() ?? new Date(),
   });

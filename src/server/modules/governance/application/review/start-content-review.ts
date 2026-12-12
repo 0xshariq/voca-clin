@@ -1,7 +1,7 @@
 import { ApplicationError } from "@/server/application/errors/application-error";
 import { applicationErrorCodes } from "@/server/application/errors/error-code";
 import { appendAuditRecord } from "@/server/modules/audit-oversight";
-import { transitionContentRecord } from "../../domain/content-record/content-record";
+import { submitContentForReview } from "../../domain/content-record/content-record";
 import { startContentReview as createPendingContentReview } from "../../domain/review/content-review";
 import type { ContentAccessPolicy } from "../../ports/content-access-policy";
 import type { GovernanceUnitOfWork } from "../../ports/governance-unit-of-work";
@@ -46,7 +46,7 @@ export async function startContentReview(
       startedByUserId: actor.userId,
       startedAt: at,
     });
-    const updatedContent = transitionContentRecord(content, "in-review", at);
+    const updatedContent = submitContentForReview(content, review.id, at);
     const updated = await repositories.content.updateStatus({
       id: content.id,
       expectedStatus: content.status,

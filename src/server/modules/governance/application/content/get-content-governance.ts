@@ -25,17 +25,14 @@ export async function getContentGovernance(
   const [rights, review, publications] = await Promise.all([
     content.currentVersion
       ? dependencies.repositories.rights.listForContentVersion(
-          contentId,
+          content.id,
           content.currentVersion,
         )
       : Promise.resolve([]),
-    content.currentVersion
-      ? dependencies.repositories.reviews.findLatestForVersion({
-          contentId,
-          version: content.currentVersion,
-        })
+    content.activeReviewId
+      ? dependencies.repositories.reviews.findById(content.activeReviewId)
       : Promise.resolve(null),
-    dependencies.repositories.publications.listForContent(contentId),
+    dependencies.repositories.publications.listForContent(content.id),
   ]);
   return { content, rights, review, publications } as const;
 }

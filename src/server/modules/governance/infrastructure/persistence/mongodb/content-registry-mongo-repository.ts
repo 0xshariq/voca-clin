@@ -22,6 +22,7 @@ type ContentRecordDocument = Document & {
   owner: ContentRecord["owner"];
   source: ContentRecord["source"];
   currentVersion: ContentRecord["currentVersion"];
+  activeReviewId?: string | null;
   status: ContentRecord["status"];
   createdByUserId: string;
   createdAt: Date;
@@ -48,6 +49,7 @@ export class ContentRegistryMongoRepository
         owner: record.owner,
         source: record.source,
         currentVersion: record.currentVersion,
+        activeReviewId: record.activeReviewId,
         status: record.status,
         createdByUserId: record.createdByUserId,
         createdAt: record.createdAt,
@@ -82,6 +84,7 @@ export class ContentRegistryMongoRepository
       {
         $set: {
           status: input.record.status,
+          activeReviewId: input.record.activeReviewId,
           updatedAt: input.record.updatedAt,
         },
       },
@@ -108,6 +111,7 @@ export class ContentRegistryMongoRepository
         $set: {
           currentVersion: input.version,
           status: "draft",
+          activeReviewId: null,
           updatedAt: input.updatedAt,
         },
       },
@@ -137,6 +141,7 @@ function toContentRecord(document: ContentRecordDocument): ContentRecord {
   return Object.freeze({
     ...record,
     status: document.status,
+    activeReviewId: document.activeReviewId ?? null,
     updatedAt: document.updatedAt,
   });
 }

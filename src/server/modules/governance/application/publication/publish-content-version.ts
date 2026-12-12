@@ -45,16 +45,13 @@ export async function publishContentVersion(
         "Only reviewed or previously published content can be published.",
       );
     }
-    const [rights, review] = await Promise.all([
-      repositories.rights.listForContentVersion(
-        content.id,
-        content.currentVersion,
-      ),
-      repositories.reviews.findLatestForVersion({
-        contentId: content.id,
-        version: content.currentVersion,
-      }),
-    ]);
+    const rights = await repositories.rights.listForContentVersion(
+      content.id,
+      content.currentVersion,
+    );
+    const review = content.activeReviewId
+      ? await repositories.reviews.findById(content.activeReviewId)
+      : null;
     if (!hasRecordedContentRights(rights, content.currentVersion)) {
       throw new ApplicationError(
         applicationErrorCodes.conflict,

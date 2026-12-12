@@ -65,6 +65,24 @@ export async function revokeContentPermission(
           "The content changed before its rights could be revoked.",
         );
       }
+      if (current.version.module === "curriculum") {
+        const curriculumVersion = Number(current.version.versionId);
+        if (
+          !Number.isSafeInteger(curriculumVersion) ||
+          curriculumVersion < 1 ||
+          String(curriculumVersion) !== current.version.versionId ||
+          !(await repositories.curricula.unpublishPublishedVersion({
+            id: current.version.contentId,
+            version: curriculumVersion,
+            updatedAt: at,
+          }))
+        ) {
+          throw new ApplicationError(
+            applicationErrorCodes.conflict,
+            "The matching published curriculum version could not be withdrawn.",
+          );
+        }
+      }
       await repositories.publications.append(
         createPublicationDecision({
           id: randomBytes(12).toString("hex"),

@@ -30,6 +30,7 @@ export type ContentRecord = Readonly<{
   owner: ContentOwnership;
   source: ContentSource | null;
   currentVersion: ContentVersionReference | null;
+  activeReviewId: string | null;
   status: ContentRecordStatus;
   createdByUserId: string;
   createdAt: Date;
@@ -82,6 +83,7 @@ export function createContentRecord(
     owner,
     source,
     currentVersion,
+    activeReviewId: null,
     status: "draft",
     createdByUserId,
     createdAt: input.createdAt,
@@ -117,6 +119,19 @@ export function transitionContentRecord(
   return Object.freeze({ ...record, status, updatedAt: at });
 }
 
+export function submitContentForReview(
+  record: ContentRecord,
+  reviewId: string,
+  at: Date,
+): ContentRecord {
+  const activeReviewId = reviewId.trim();
+  if (!activeReviewId) {
+    throw new ContentRecordInvariantError("A review ID is required.");
+  }
+  const inReview = transitionContentRecord(record, "in-review", at);
+  return Object.freeze({ ...inReview, activeReviewId });
+}
+
 export function reviseContentVersion(
   record: ContentRecord,
   version: ContentVersionReference,
@@ -143,9 +158,16 @@ export function reviseContentVersion(
   return Object.freeze({
     ...record,
     currentVersion: normalizedVersion,
+    activeReviewId: null,
     status: "draft",
     updatedAt: at,
   });
+}
+
+export function normalizeContentVersionReference(
+  version: ContentVersionReference,
+): ContentVersionReference {
+  return normalizeVersion(version);
 }
 
 function normalizeVersion(

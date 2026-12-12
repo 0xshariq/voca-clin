@@ -1,7 +1,10 @@
 import { ApplicationError } from "@/server/application/errors/application-error";
 import { applicationErrorCodes } from "@/server/application/errors/error-code";
 import { appendAuditRecord } from "@/server/modules/audit-oversight";
-import { reviseContentVersion } from "../../domain/content-record/content-record";
+import {
+  normalizeContentVersionReference,
+  reviseContentVersion,
+} from "../../domain/content-record/content-record";
 import type { ContentAccessPolicy } from "../../ports/content-access-policy";
 import type { ContentVersionReader } from "../../ports/content-version-reader";
 import type { GovernanceUnitOfWork } from "../../ports/governance-unit-of-work";
@@ -27,7 +30,8 @@ export async function registerContentVersion(
     action: "content.version.register",
     contentId: input.contentId,
   });
-  if (!(await dependencies.contentVersionReader.exists(input.version))) {
+  const version = normalizeContentVersionReference(input.version);
+  if (!(await dependencies.contentVersionReader.exists(version))) {
     throw new ApplicationError(
       applicationErrorCodes.notFound,
       "The referenced content version was not found.",
@@ -42,7 +46,7 @@ export async function registerContentVersion(
         "The content record was not found.",
       );
     }
-    const revised = reviseContentVersion(current, input.version, at);
+    const revised = reviseContentVersion(current, version, at);
     const updated = await repositories.content.updateCurrentVersion({
       id: revised.id,
       expectedStatus: current.status,

@@ -35,6 +35,7 @@ export {
   referenceDataCategories,
   referenceItemStatuses,
 } from "./domain/reference-data/reference-item";
+export { curriculumMigrations } from "./infrastructure/persistence/mongodb/migrations";
 export type {
   CurriculumAccessPolicy,
   CurriculumAction,

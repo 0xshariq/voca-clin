@@ -5,6 +5,7 @@ import {
   AuditRecordMongoRepository,
   Sha256AuditIntegrityVerifier,
 } from "@/server/modules/audit-oversight";
+import { CurriculumMongoRepository } from "@/server/modules/curriculum/infrastructure/persistence/mongodb/curriculum-mongo-repository";
 import type {
   GovernanceRepositories,
   GovernanceUnitOfWork,
@@ -37,6 +38,7 @@ export class GovernanceMongoUnitOfWork implements GovernanceUnitOfWork {
               this.database,
               session,
             ),
+            curricula: new CurriculumMongoRepository(this.database, session),
             auditRecords: new AuditRecordMongoRepository(
               this.database,
               new Sha256AuditIntegrityVerifier(),

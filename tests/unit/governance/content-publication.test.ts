@@ -1,8 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
+import { getContentGovernance } from "@/server/modules/governance/application/content/get-content-governance";
+import { checkPublicationEligibility } from "@/server/modules/governance/application/publication/check-publication-eligibility";
 import { publishContentVersion } from "@/server/modules/governance/application/publication/publish-content-version";
 import {
   createContentRecord,
-  transitionContentRecord,
+  submitContentForReview,
 } from "@/server/modules/governance/domain/content-record/content-record";
 import { createContentRights } from "@/server/modules/governance/domain/ownership-rights/content-rights";
 import {
@@ -20,7 +22,14 @@ const version = {
 };
 
 function createDependencies(rightsVersionId: string | null) {
-  const content = transitionContentRecord(
+  const pendingReview = startContentReview({
+    id: "507f1f77bcf86cd799439013",
+    contentId,
+    version,
+    startedByUserId: "staff-1",
+    startedAt: now,
+  });
+  const content = submitContentForReview(
     createContentRecord({
       id: contentId,
       contentType: "curriculum",
@@ -29,16 +38,9 @@ function createDependencies(rightsVersionId: string | null) {
       createdByUserId: "staff-1",
       createdAt: now,
     }),
-    "in-review",
+    pendingReview.id,
     now,
   );
-  const pendingReview = startContentReview({
-    id: "507f1f77bcf86cd799439013",
-    contentId,
-    version,
-    startedByUserId: "staff-1",
-    startedAt: now,
-  });
   const approvedReview = decideContentReview(pendingReview, {
     decision: "approved",
     reviewerUserId: "staff-2",
@@ -66,7 +68,7 @@ function createDependencies(rightsVersionId: string | null) {
     },
     reviews: {
       create: vi.fn(),
-      findById: vi.fn(),
+      findById: vi.fn().mockResolvedValue(approvedReview),
       findLatestForVersion: vi.fn().mockResolvedValue(approvedReview),
       update: vi.fn(),
     },
@@ -81,6 +83,9 @@ function createDependencies(rightsVersionId: string | null) {
     publications: {
       append: appendPublication,
       listForContent: vi.fn().mockResolvedValue([]),
+    },
+    curricula: {
+      unpublishPublishedVersion: vi.fn().mockResolvedValue(true),
     },
     auditRecords: {
       append: appendAudit,
@@ -107,6 +112,38 @@ function createDependencies(rightsVersionId: string | null) {
 }
 
 describe("content publication", () => {
+  it("uses the resolved canonical content ID for governance lookups", async () => {
+    const state = createDependencies("v1");
+    const uppercaseId = contentId.toUpperCase();
+    const dependencies = {
+      accessPolicy: {
+        authorize: vi.fn().mockResolvedValue({ userId: "staff-3" }),
+      },
+      repositories: state.repositories,
+    };
+
+    await expect(
+      getContentGovernance(uppercaseId, dependencies),
+    ).resolves.toMatchObject({ content: { id: contentId } });
+    expect(
+      state.repositories.rights.listForContentVersion,
+    ).toHaveBeenCalledWith(contentId, version);
+    expect(state.repositories.publications.listForContent).toHaveBeenCalledWith(
+      contentId,
+    );
+    expect(state.repositories.reviews.findById).toHaveBeenCalledWith(
+      "507f1f77bcf86cd799439013",
+    );
+
+    await checkPublicationEligibility(uppercaseId, dependencies);
+    expect(
+      state.repositories.rights.listForContentVersion,
+    ).toHaveBeenLastCalledWith(contentId, version);
+    expect(state.repositories.reviews.findById).toHaveBeenLastCalledWith(
+      "507f1f77bcf86cd799439013",
+    );
+  });
+
   it("requires rights evidence for the exact version and an approved review", async () => {
     const state = createDependencies(null);
 

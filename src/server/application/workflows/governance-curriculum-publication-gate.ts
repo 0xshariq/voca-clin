@@ -26,13 +26,9 @@ export class GovernanceCurriculumPublicationGate
       contentId: curriculum.id,
       versionId: String(curriculum.version),
     };
-    const [record, rights, review, referencedContent] = await Promise.all([
+    const [record, rights, referencedContent] = await Promise.all([
       this.governance.content.findById(curriculum.id),
       this.governance.rights.listForContentVersion(curriculum.id, version),
-      this.governance.reviews.findLatestForVersion({
-        contentId: curriculum.id,
-        version,
-      }),
       Promise.all(
         curriculum.nodes.flatMap((node) =>
           node.content.map((reference) =>
@@ -42,6 +38,9 @@ export class GovernanceCurriculumPublicationGate
       ),
     ]);
 
+    const review = record?.activeReviewId
+      ? await this.governance.reviews.findById(record.activeReviewId)
+      : null;
     return {
       rightsEvidenceRecorded: hasRecordedContentRights(rights, version),
       reviewApproved:

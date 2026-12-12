@@ -13,6 +13,7 @@ import { validateCurriculumReferences } from "./validate-curriculum-references";
 export async function updateCurriculumStructure(
   input: Readonly<{
     id: string;
+    expectedVersion: number;
     name?: string;
     referenceIds?: CurriculumReferenceIds;
     nodes: readonly CurriculumNode[];
@@ -37,6 +38,12 @@ export async function updateCurriculumStructure(
       throw new ApplicationError(
         applicationErrorCodes.notFound,
         "The curriculum was not found.",
+      );
+    }
+    if (current.version !== input.expectedVersion) {
+      throw new ApplicationError(
+        applicationErrorCodes.conflict,
+        "The curriculum changed after the editor loaded it.",
       );
     }
     const revised = reviseCurriculumStructure(current, {

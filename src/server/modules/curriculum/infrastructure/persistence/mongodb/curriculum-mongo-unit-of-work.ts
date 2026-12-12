@@ -5,6 +5,7 @@ import {
   AuditRecordMongoRepository,
   Sha256AuditIntegrityVerifier,
 } from "@/server/modules/audit-oversight";
+import { ContentRegistryMongoRepository } from "@/server/modules/governance/infrastructure/persistence/mongodb/content-registry-mongo-repository";
 import type {
   CurriculumRepositories,
   CurriculumUnitOfWork,
@@ -25,6 +26,10 @@ export class CurriculumMongoUnitOfWork implements CurriculumUnitOfWork {
         async () => {
           result = await work({
             curricula: new CurriculumMongoRepository(this.database, session),
+            governanceContent: new ContentRegistryMongoRepository(
+              this.database,
+              session,
+            ),
             auditRecords: new AuditRecordMongoRepository(
               this.database,
               new Sha256AuditIntegrityVerifier(),

@@ -22,4 +22,11 @@ export interface CurriculumRepository {
       curriculum: Curriculum;
     }>,
   ): Promise<boolean>;
+  unpublishPublishedVersion(
+    input: Readonly<{
+      id: string;
+      version: number;
+      updatedAt: Date;
+    }>,
+  ): Promise<boolean>;
 }

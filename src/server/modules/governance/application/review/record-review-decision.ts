@@ -32,6 +32,20 @@ export async function recordReviewDecision(
       action: "content.review.decide",
       contentId: review.contentId,
     });
+    const content = await repositories.content.findById(review.contentId);
+    if (
+      !content ||
+      content.status !== "in-review" ||
+      content.activeReviewId !== review.id ||
+      content.currentVersion?.module !== review.version.module ||
+      content.currentVersion.contentId !== review.version.contentId ||
+      content.currentVersion.versionId !== review.version.versionId
+    ) {
+      throw new ApplicationError(
+        applicationErrorCodes.conflict,
+        "The content is no longer in review for this version.",
+      );
+    }
     const decision = decideContentReview(review, {
       decision: input.decision,
       reviewerUserId: actor.userId,
@@ -46,13 +60,6 @@ export async function recordReviewDecision(
       );
     }
     if (decision.decision === "rejected") {
-      const content = await repositories.content.findById(review.contentId);
-      if (!content) {
-        throw new ApplicationError(
-          applicationErrorCodes.notFound,
-          "The content record was not found.",
-        );
-      }
       const draft = transitionContentRecord(content, "draft", at);
       const statusUpdated = await repositories.content.updateStatus({
         id: content.id,

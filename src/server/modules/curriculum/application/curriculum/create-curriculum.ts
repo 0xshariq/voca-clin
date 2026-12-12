@@ -28,7 +28,7 @@ export async function createCurriculum(
   });
   const at = dependencies.now?.() ?? new Date();
   const curriculum = makeCurriculum({
-    id: input.id,
+    id: input.id.trim().toLowerCase(),
     name: input.name,
     referenceIds: input.referenceIds,
     nodes: input.nodes,
