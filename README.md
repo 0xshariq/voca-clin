@@ -15,7 +15,7 @@ VocaClin is a healthcare-language learning and assessment platform. This reposit
 
 ## Current state
 
-Phases 0–6 are implemented for their reviewed scopes; Phase 5 is foundation-only. Phase 7 is in progress with backend governance and curriculum foundations. Protected editorial screens, real media upload/processing, and worker/queue processing remain deferred pending their approval gates. See [`scope.md`](./scope.md) and [`docs/decisions/phase-7-foundation-boundaries.md`](./docs/decisions/phase-7-foundation-boundaries.md) for the authoritative status and boundaries. Do not implement deferred capabilities or infer features solely from a mockup.
+Phases 0–7 are complete for their reviewed scopes; Phase 5 is foundation-only and Phase 7 is complete at its approved backend-foundation boundary. Phase 8 learning delivery is in progress. Protected editorial screens, real media upload/processing, and worker/queue processing remain deferred pending their approval gates. See [`scope.md`](./scope.md), [`docs/decisions/phase-7-foundation-boundaries.md`](./docs/decisions/phase-7-foundation-boundaries.md), and [`docs/decisions/phase-8-learning-delivery.md`](./docs/decisions/phase-8-learning-delivery.md) for authoritative status and boundaries. Do not implement deferred capabilities or infer features solely from a mockup.
 
 ## Local development
 

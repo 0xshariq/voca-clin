@@ -6,20 +6,22 @@ This is a Phase 0 working inventory of the supplied UX Pilot website designs. `s
 
 ## Proposed Release 1 route mapping
 
-Routes below are proposed URL targets (route-group names do not appear in URLs), mapped from screen labels and the existing route-group roots. They must be approved before route implementation.
+Routes below are proposed URL targets (route-group names do not appear in URLs), mapped from screen labels and the existing route-group roots. They must be approved before route implementation. The Phase 8 learner routes listed below have since been confirmed as recorded in `decisions/phase-8-learning-delivery.md`; all other proposed routes remain subject to review.
 
 | Experience | Design screen | Desktop file | Mobile file | Proposed route | Release 1 treatment |
 |---|---|---|---|---|---|
 | Learner | Dashboard | `desktop/learner/dashboard.png` | `mobile/learner/dasboard.png` | `/learn` | R1 learner home; mobile filename typo noted below |
 | Learner | Learning goals | `desktop/learner/learning-goals.png` | `mobile/learner/learning-goals.png` | `/learn/goals` | R1 |
 | Learner | Library | `desktop/learner/library.png` | `mobile/learner/library.png` | `/learn/library` | R1, available platform-owned learning/examination discovery only |
-| Learner | Learning | `desktop/learner/learning.png` | `mobile/learner/learning.png` | `/learn/courses/[courseId]` | R1 course/lesson delivery; exact hierarchy TBD |
+| Learner | Learning | `desktop/learner/learning.png` | `mobile/learner/learning.png` | `/learn/courses/[courseId]` | R1 course/lesson delivery; Phase 8 routes confirmed below |
 | Learner | Practice | `desktop/learner/practice.png` | `mobile/learner/practice.png` | `/learn/practice` | R1 practice |
 | Learner | Assessment | `desktop/learner/assessment.png` | `mobile/learner/assessment.png` | `/learn/assessments/[assessmentId]` | R1 assessment attempt; confirm exam versus placement semantics |
 | Learner | Feedback | `desktop/learner/feedback.png` | `mobile/learner/feedback.png` | `/learn/results/[attemptId]` | R1 result/feedback; result route convention TBD |
 | Learner | Progress | `desktop/learner/progress.png` | `mobile/learner/progress.png` | `/learn/progress` | R1 skill-wise evidence/progress |
 | Learner | Credentials | `desktop/learner/credentials.png` | `mobile/learner/credentials.png` | `/learn/credentials` | R1 course-completion records only; no proficiency credential issuance |
 | Learner | Profile and settings | `desktop/learner/profile-and-settings.png` | `mobile/learner/profile-and-settings.png` | `/learn/settings` | R1 account/profile/settings; exact profile split TBD |
+
+**Phase 8 route decision (2026-12-17):** Learning discovery uses `/learn/courses`; the learning screen is `/learn/courses/[courseId]`, lesson delivery is `/learn/courses/[courseId]/lessons/[lessonId]`, and practice uses `/learn/practice` with activity interactions at `/learn/practice/[activityId]`. These routes use the approved inventory paths; this decision does not approve any unlisted learner routes.
 | Institution | Dashboard | `desktop/institution/dashboard.png` | `mobile/institution/dashboard.png` | `/institution` | R1 institution home |
 | Institution | Members | `desktop/institution/members.png` | `mobile/institution/members.png` | `/institution/members` | R1 membership/roles within approved permissions |
 | Institution | Cohorts | `desktop/institution/cohorts.png` | `mobile/institution/cohorts.png` | `/institution/cohorts` | R1 basic cohort management |

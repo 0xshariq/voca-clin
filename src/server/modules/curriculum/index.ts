@@ -1,6 +1,8 @@
 export { createCurriculum } from "./application/curriculum/create-curriculum";
 export { getCurriculum } from "./application/curriculum/get-curriculum";
+export { getPublishedCurriculumVersion } from "./application/curriculum/get-published-curriculum-version";
 export { listAvailableCurricula } from "./application/curriculum/list-available-curricula";
+export { listPublishedCurricula } from "./application/curriculum/list-published-curricula";
 export { publishCurriculum } from "./application/curriculum/publish-curriculum";
 export { retireCurriculum } from "./application/curriculum/retire-curriculum";
 export { updateCurriculumStructure } from "./application/curriculum/update-curriculum-structure";
