@@ -10,7 +10,10 @@ export type GovernanceRepositories = Readonly<{
   reviews: ContentReviewRepository;
   rights: ContentRightsRepository;
   publications: PublicationDecisionRepository;
-  curricula: Pick<CurriculumRepository, "unpublishPublishedVersion">;
+  curricula: Pick<
+    CurriculumRepository,
+    "findById" | "unpublishPublishedVersion"
+  >;
   auditRecords: AuditRecordRepository;
 }>;
 

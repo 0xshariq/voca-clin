@@ -2,6 +2,7 @@ export { getContentGovernance } from "./application/content/get-content-governan
 export { registerContentRecord } from "./application/content/register-content-record";
 export { registerContentVersion } from "./application/content/register-content-version";
 export { checkPublicationEligibility } from "./application/publication/check-publication-eligibility";
+export { isContentVersionPublished } from "./application/publication/is-content-version-published";
 export { publishContentVersion } from "./application/publication/publish-content-version";
 export { retireContent } from "./application/publication/retire-content";
 export { unpublishContent } from "./application/publication/unpublish-content";

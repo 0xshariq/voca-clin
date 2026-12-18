@@ -3,7 +3,7 @@
 **Document type:** Internal engineering implementation roadmap  
 **Project:** VocaClin  
 **Scope:** Release 1  
-**Status:** Phases 0–6 are implemented for their reviewed scopes; Phase 5 is explicitly foundation-only. Phase 7 backend foundations are implemented to the approved boundary but the phase remains in progress; Phase 6 role editing and Phase 7 editorial access remain gated, and external approval gates remain open
+**Status:** Phases 0–8 are complete for their reviewed or explicitly bounded scopes; Phase 5 is foundation-only, Phase 7 is complete at its approved backend-foundation boundary, and Phase 8 is complete at the owner-directed currently enabled personal-learning boundary. Open Phase 8 gates remain explicit and are not represented as delivered, approved, or waived.
 **Stack direction:** One Next.js App Router application, TypeScript, Node.js, MongoDB and a separately executable Node.js worker
 
 ---
@@ -1116,6 +1116,22 @@ Implement the actual learner experience of enrolling in an eligible learning pro
 9. Implement healthcare communication practice scenarios that do not provide diagnosis or treatment decisions.
 10. Connect activity completion to progress evidence in Phase 9; do not calculate proficiency inside learning.
 
+### Phase 8 decisions confirmed 2026-12-17
+
+- Use `/learn/courses`, `/learn/courses/[courseId]`, `/learn/courses/[courseId]/lessons/[lessonId]`, `/learn/practice`, and `/learn/practice/[activityId]`.
+- Learning-goal association is optional. Enrolment is denied unless an existing personal or organization entitlement grant permits access; do not invent a free tier or pricing rule.
+- Language skills are `reading`, `listening`, `writing`, and `speaking`; activities can target one or more skills. The approved activity types are `reading`, `listening`, `video`, `single_choice`, `multiple_choice`, `true_false`, `fill_in_the_blank`, `matching`, `ordering`, `short_answer`, `extended_response`, and `speaking_practice`. Do not add types without approval.
+- Activity payloads are versioned and discriminated, with runtime validation and shared client/server contracts. Keep learner-facing content separate from answer keys and evaluation data. Deterministic activities may show per-item correctness and an optional explanation after response; compare accepted text answers using Unicode-normalized, case-insensitive matching with repeated whitespace collapsed, and show multi-part correctness per part. Do not add total scores, pass thresholds, subjective/AI grading, speech recognition or pronunciation scoring.
+- Reading content uses safe structured blocks for headings, paragraphs, lists and quotations. Media references use opaque IDs plus immutable versions; never send storage URLs or credentials to the client.
+- Governance publication version IDs are opaque and distinct from numeric learning-activity schema versions. Persist an immutable mapping between them, resolve and revalidate it server-side for delivery and every attempt operation, and persist the exact published ID on attempts. Never substitute a latest version when an exact mapping is missing; retain historical mappings and attempts, and deny a historical version only when that exact version is unpublished or otherwise unauthorized.
+- Keep media delivery provider-neutral. Actual audio/video delivery remains gated on the required storage-provider, security and delivery-policy approvals. No AI feedback is included in Phase 8.
+- Do not seed unapproved launch catalog or learning content. Use fixtures only in tests until approved published content is available.
+- Enrollment is idempotent by learner, immutable curriculum version, and personal/institutional context (organization and independently tracked assignment where applicable). Return the existing active enrollment only after revalidating authorization; enforce uniqueness atomically. Preserve completed/withdrawn history, create a new enrollment after withdrawal, and do not reactivate, reset, or retake completed enrollments.
+- Lifecycle states are `active`, `completed`, and `withdrawn`. Permit learner withdrawal for personal enrollment and only explicitly permitted optional institutional enrollment; deny institutional withdrawal when policy is undefined and disallow withdrawal from mandatory assignments. Authorization loss restricts access without deleting progress or changing lifecycle.
+- Personal enrollment requires applicable personal entitlement and no organization context. Institutional enrollment requires the matching organization entitlement and active membership. Institutional self-directed enrollment additionally requires explicit policy permission; assignment enrollment requires a matching active assignment, active membership, correct tenant/resource/version, learner targeting, availability, and eligibility. Derive context from trusted records; never substitute personal and institutional grants. Fail closed if policy cannot be established.
+- Completion must be determined server-side from approved curriculum completion criteria. Current organization assignment records lack institutional self-directed, availability-window, and mandatory-withdrawal policies, and no completion-criteria evaluator exists; do not infer these policies or enable the affected paths until resolved.
+- The learner routes and Server Actions use a composed authorized exact-version content reader, current personal entitlement checks, and active personal-enrollment checks for course activities. Missing exact publication mappings fail closed. Supplied learning goals remain unavailable unless the owning goal reader can verify them. Institutional routes/actions remain blocked where policy is absent. Phase 8 migrations are test-verified only and must not be run against shared databases without target verification and operational approval.
+
 ## 14.3 `learning` files
 
 Domain:
@@ -1178,12 +1194,13 @@ Frontend:
 - `src/features/learning/components/activity-progress.tsx`
 - `src/features/learning/components/media-player.tsx`
 - `src/features/learning/components/practice-scenario.tsx`
-- `src/app/(learner)/learn/learning/page.tsx`
-- `src/app/(learner)/learn/learning/[courseId]/page.tsx`
-- `src/app/(learner)/learn/learning/[courseId]/lessons/[lessonId]/page.tsx`
+- `src/app/(learner)/learn/courses/page.tsx`
+- `src/app/(learner)/learn/courses/[courseId]/page.tsx`
+- `src/app/(learner)/learn/courses/[courseId]/lessons/[lessonId]/page.tsx`
 - `src/app/(learner)/learn/practice/page.tsx`
+- `src/app/(learner)/learn/practice/[activityId]/page.tsx`
 
-Exact route names must match the UX inventory approved in Phase 0.
+These Phase 8 routes were confirmed on 2026-12-17 and are recorded in `docs/decisions/phase-8-learning-delivery.md`. Other route names remain subject to the Phase 0 UX inventory review.
 
 ## 14.5 Tests
 
@@ -1204,6 +1221,65 @@ Exact route names must match the UX inventory approved in Phase 0.
 - Learning goal and organization contexts are preserved.
 - Healthcare practice scenarios remain communication-only, not clinical decision tools.
 - No AI dependency exists in the learning workflow.
+- Do not claim audio/video delivery is complete until the required provider, security and delivery-policy approvals are obtained and authorized playback is verified.
+
+### Phase 8 implementation checkpoint — 2026-12-18
+
+**Status: Complete at the owner-directed currently enabled personal-learning boundary; open gates and unsatisfied full-scope criteria remain explicit.**
+
+- Shared versioned activity-content, response, delivery, enrollment, start, save, completion and learner-view contracts. Protected answer-key/evaluation schemas remain server-side; learner delivery projects only safe content and attempt fields.
+- Domain models for the approved activity taxonomy, deterministic per-part feedback, attempt save/resume/completion, and enrollment identity/history. No curriculum completion operation is exposed until an approved server-side completion evaluator exists.
+- Learner course and practice routes, responsive screens, profile navigation, and enrollment/withdrawal/start/save/complete Server Actions are connected to the composed learning-delivery runtime. Course activities require active personal enrollment; practice and course content are checked against exact published versions and current personal entitlement.
+- Governance opaque publication IDs map immutably to numeric activity versions. Exact mapping IDs are stored on attempts; start, save, resume and completion reauthorize the same version. Missing, conflicting or unpublished exact mappings fail closed. Historical mappings and attempts are retained.
+- Personal enrollment checks the exact published curriculum version and applicable current personal `learn` grant before returning or creating enrollment. A supplied goal is checked through its owning-module reader; it fails closed if it cannot be verified. Institutional enrollment and withdrawal fail closed while policy sources are missing.
+- MongoDB enrollment and activity-attempt repositories persist bounded responses, use compare-and-set revisions, enforce active enrollment uniqueness by learner/curriculum version/context, and enforce attempt-start idempotency. Learning repository integration tests cover exact mapping, conflicts, concurrency and historical retention.
+- Phase 8 migration definitions and guarded `db:migrate:phase8` command are present. No shared or production database migration has been run.
+- Review follow-up fixes exact-mapping failure handling, active enrolled-version discovery, response size and identifier validation, unsaved-response completion protection, catalog pagination, publication revocation ordering, and enrollment/completion race handling. Focused unit tests and TypeScript checks pass; final full-suite verification is recorded in the phase completion table.
+- Final verification on 2026-12-18 after the review follow-up: `pnpm typecheck`, `pnpm lint`, `pnpm test` (55 files/173 tests), `pnpm test:database` (12 files/45 tests), and `pnpm build` passed. `pnpm test:e2e` remains skipped at the user's direction; authenticated browser acceptance remains unverified.
+
+The original §14.6 exit criteria are unchanged. By the owner's completion decision recorded 2026-12-18, the Phase 8 milestone is closed at the currently enabled personal-learning boundary; this does not assert that every original exit criterion is satisfied. Outstanding work is classified below so implementation gaps, approvals, later-phase ownership, and verification are not conflated. This boundary decision neither assigns currently unowned work to a later phase nor waives any approval or release gate.
+
+#### Open gates and full-scope criteria not satisfied by this completion boundary
+
+| Area | Remaining work / decision | Dependency and acceptance evidence |
+|---|---|---|
+| Learning goals | Goal-free personal enrollment works. Implement the owning learner-goal persistence/read operation and connect it before accepting a supplied goal; never trust a client-supplied goal as proof of ownership. | Phase 5 explicitly deferred goals and SPEC-01–SPEC-04 pending a later reviewed scope. Verify ownership and independent goal context through the owning module before marking goal association satisfied. |
+| Institutional self-directed enrollment/withdrawal | Implement only after an explicit policy defines eligibility, entitlement, active membership, and permitted withdrawal. Current flows fail closed. | Phase 6 provides organization/commercial foundations but does not establish these policies. Product/organization policy must resolve them; do not infer permission. |
+| Assignment enrollment/withdrawal | Implement trusted assignment matching, learner targeting, tenant/resource/version validation, availability, eligibility, and mandatory-versus-optional withdrawal enforcement. | Assignment workflows are owned by Phase 13. Phase 13 must expose trusted policy/data; preserve the Phase 8 fail-closed behavior until integration and tests prove the full context is enforced. |
+| Curriculum completion | Define approved curriculum completion criteria and implement a server-side evaluator; do not let callers assert completion or infer it from one activity attempt. | No evaluator or approved criteria exist, and no later phase is currently assigned this Phase 8 criterion. Product/academic decision and implementation are still required within the approved scope. |
+| Approved launch catalog and healthcare communication scenarios | Obtain approved content and scenarios; keep routes empty where no approved published content exists. Do not use test fixtures, free-access claims, or unapproved clinical dialogue as launch content. Scenarios must remain communication-only. | Requires content-owner/academic approval and the Phase 7 governance publication/rights path described below. No approval or launch content is claimed. |
+
+#### External/company approvals and Phase 7 dependencies
+
+Phase 7 is complete only at its bounded backend-foundation scope (§13.9). That foundation supplies generic rights/review records, exact-version publication decisions, curriculum references, and a provider-neutral object-storage port; it does **not** make the following full media/content capabilities operational:
+
+| Gate | Required approval or Phase 7 capability | Phase 8 dependency and exit evidence |
+|---|---|---|
+| Content rights and publication | LEG-01 written legal/company approval before rights metadata is relied on as a legal basis; approved rights evidence and publication decisions for each exact content version. SPEC-08 editorial staffing/review dimensions and SPEC-26 protected editorial access remain open. | Only approved exact-version curriculum/activity content may be delivered. Verify its rights, review and publication history; do not infer licensing from stored metadata. Editorial screens and policies remain owned by Phase 14A. |
+| Media storage and delivery | Company/security approval of a storage provider and policies for permitted media types/limits, temporary upload/delivery, validation, quarantine, processing, retention and authorized playback. No provider or policy is selected by this checkpoint. | Implement Phase 7's deferred private media lifecycle and an authorized exact-version playback integration before claiming audio/video delivery. Keep media references opaque and do not expose storage URLs meanwhile. |
+| Durable media processing | APP-05 worker-hosting approval, APP-06 queue/provider approval, and SPEC-25 workflow-engine decision where durable processing requires it. These are not resolved by the provider-neutral port. | Implement only the approved worker/queue/workflow path; then verify idempotent processing and failure/recovery behavior. No worker, queue or shared migration is claimed here. |
+| Release verification | Phase 15 verification of private delivery, quarantine controls and durable jobs after approved implementation exists. | Preserve as a Phase 15 dependency. Phase 8 must still verify authorized playback for its own media-delivery exit criterion; Phase 15 does not waive that requirement. |
+
+#### Later-phase ownership (not silently deferred or treated as complete)
+
+- Phase 9 owns activity-completion evidence intake, competencies, proficiency and learning paths. Phase 8 does not emit progress evidence or calculate proficiency.
+- Phase 13 owns assignment enrollment workflows and institutional reporting; the Phase 8 assignment path remains unavailable until its trusted policies are implemented and integrated.
+- Phase 14A owns the staff permission matrix and editorial workspace; SPEC-26 remains a prerequisite for protected editorial screens/actions.
+- Phase 15 owns release-hardening verification of private media, quarantine and durable jobs, after Phase 7 full-capability implementation and required approvals.
+
+#### Verification and operational acceptance still required
+
+- The scope-listed E2E cases for lesson completion and interrupted-activity resume (§14.5) remain unverified. `pnpm test:e2e` was attempted but could not launch Chromium in this environment; the user requested skipping Playwright for now. Re-run these browser acceptance tests when the required browser is available.
+- The passing unit, database, typecheck, lint and build commands verify the current implementation; they do not prove authenticated browser completion/resume behavior or satisfy the outstanding policy/content/media criteria.
+- Phase 8 migrations have only been exercised by isolated database tests. No shared/production migration has been run. Verify the exact target, preflight data, and obtain operational approval before any shared migration or release.
+
+These remain outstanding acceptance criteria, not approvals or implicit waivers. Phase 8's bounded milestone is complete by the owner's decision, but the original full-scope criteria remain open until their required implementation, approvals and verification are recorded. Work without an existing later-phase owner remains unassigned pending a future scope decision.
+
+#### Phase 9 prerequisite assessment
+
+Phase 9 is **not approved or started**. Under §1.3, each phase requires review and approval before implementation, and the roadmap orders Phase 9 after Phase 8. Completion of Phase 8 at its bounded milestone does not approve or start Phase 9.
+
+Some Phase 9 concepts are technically separable: canonical competency identity/hierarchy (§15.2 step 1) can be reviewed without enabling new learner workflows. That technical independence is not implementation authorization. Phase 9's mappings from published curriculum/activity content, idempotent evidence intake from completed attempts, goal-specific summaries and learning paths depend on the exact Phase 8 curriculum/activity and attempt contracts; source-specific evaluation/placement evidence is explicitly later-owned by Phase 11. Academic definitions and any proficiency interpretation must remain within their own approved Phase 9 decisions; no thresholds or CEFR interpretation may be inferred. A Phase 9 review may identify a separately approvable independent foundation, but implementation must wait for that approval and must not bypass Phase 8 dependencies.
 
 # 15. Phase 9: Competencies, evidence and learning paths
 
@@ -2284,7 +2360,7 @@ Use this table during implementation. Do not mark a phase complete on the basis 
 | 5 | Reviewed for foundation scope | Complete — foundation only | Current suite: unit, module-integration, MongoDB database-integration, TypeScript, Biome, production build | Yes — foundation criteria | Learner goals and launch catalogs remain deferred; no optional consent grant path enabled |
 | 6 | Approved decisions recorded 2026-12-03 | Complete for reviewed foundation scope | `pnpm test`, `pnpm test:database`, `pnpm typecheck`, `pnpm exec biome check .`, `pnpm test:e2e` (7 passed), `pnpm build` | Yes — reviewed foundation criteria | Role-edit UI remains gated; SPEC-05/06/09/20 and later institution/reporting workflows remain open |
 | 7 | Backend-only foundation boundary approved 2026-12-10; completion at that boundary clarified 2026-12-12 | Complete for approved backend-foundation scope; follow-on capabilities remain open | `pnpm test` (136 passed), `pnpm test:database` (31 passed), `pnpm typecheck`, `pnpm lint`, `pnpm build` | Yes — approved bounded Phase 7 scope; full capability criteria in §13.8 are not all implemented | Follow-on dependencies: Phase 8 media/content delivery, Phase 14A staff/editorial access, Phase 15 release verification; see §13.9 and `docs/decisions/phase-7-foundation-boundaries.md`; no shared-database migration run |
-| 8 | Pending | — | — | — | |
+| 8 | Product scope, routes and activity taxonomy confirmed 2026-12-17; exact opaque publication-to-activity version mapping confirmed during implementation; bounded completion decision recorded 2026-12-18 | Complete at the owner-directed currently enabled personal-learning boundary; full-scope acceptance criteria and independent gates remain open | `pnpm test` (55 files/173 tests), `pnpm test:database` (12 files/45 tests), `pnpm typecheck`, `pnpm lint`, and `pnpm build` passed; `pnpm test:e2e` remains skipped at the user's direction because Chromium is unavailable | Yes — bounded milestone only; original §14.6 full-scope criteria are not all satisfied | See §14.6 for implementation status, open content/media/policy gates, later-phase ownership, unverified browser acceptance, and Phase 9 prerequisite assessment. No shared-database migration run |
 | 9 | Pending | — | — | — | |
 | 10 | Pending | — | — | — | |
 | 11 | Pending | — | — | — | |
@@ -2293,4 +2369,4 @@ Use this table during implementation. Do not mark a phase complete on the basis 
 | 14 | Pending | — | — | — | |
 | 15 | Pending | — | — | — | |
 
-**Current status (2026-12-12):** Phases 0–7 are complete for their approved/reviewed scopes; Phase 5 is foundation-only, Phase 6 is the organization/commercial foundation rather than the complete institutional experience, and Phase 7 is complete at its approved backend-foundation boundary. Phase 7's unimplemented full-capability criteria remain explicit dependencies for Phases 8, 14A and 15 and are not represented as complete. Phases 8–15 remain pending. Phase count is not a measure of Release 1 functionality. Independent company, legal, academic, operational, and later-phase approval gates remain open.
+**Current status (2026-12-18):** Phases 0–8 are complete for their approved/reviewed or explicitly bounded scopes; Phase 5 is foundation-only, Phase 6 is the organization/commercial foundation rather than the complete institutional experience, Phase 7 is complete at its approved backend-foundation boundary, and Phase 8 is complete at the owner-directed currently enabled personal-learning boundary. Phase 8's outstanding full-scope acceptance criteria and Phase 7's unimplemented full-capability criteria remain explicit dependencies and are not represented as complete. Phases 9–15 remain pending. Phase count is not a measure of Release 1 functionality. Independent company, legal, academic, operational, and later-phase approval gates remain open.

@@ -58,7 +58,7 @@ export class PublicationDecisionMongoRepository
   ): Promise<readonly PublicationDecision[]> {
     const documents = await this.collection
       .find({ contentId }, { session: this.session })
-      .sort({ decidedAt: 1, _id: 1 })
+      .sort({ decidedAt: 1 })
       .toArray();
     return documents.map(toPublicationDecision);
   }

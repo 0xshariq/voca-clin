@@ -85,6 +85,7 @@ function createDependencies(rightsVersionId: string | null) {
       listForContent: vi.fn().mockResolvedValue([]),
     },
     curricula: {
+      findById: vi.fn().mockResolvedValue(null),
       unpublishPublishedVersion: vi.fn().mockResolvedValue(true),
     },
     auditRecords: {

@@ -2,6 +2,7 @@ import {
   BookOpen,
   ChevronRight,
   CircleUserRound,
+  ClipboardList,
   House,
   LockKeyhole,
   Menu,
@@ -74,6 +75,18 @@ export function ProfileSettingsScreen({
             >
               Profile &amp; Settings
             </a>
+            <a
+              className="rounded-lg px-3 py-2 text-muted-foreground hover:bg-muted"
+              href="/learn/courses"
+            >
+              Courses
+            </a>
+            <a
+              className="rounded-lg px-3 py-2 text-muted-foreground hover:bg-muted"
+              href="/learn/practice"
+            >
+              Practice
+            </a>
             <span
               className="px-3 py-2 text-muted-foreground"
               aria-disabled="true"
@@ -98,6 +111,20 @@ export function ProfileSettingsScreen({
             >
               <Settings2 aria-hidden="true" />
               Profile &amp; Settings
+            </a>
+            <a
+              className="flex min-h-10 items-center gap-3 rounded-lg px-3 text-sm text-muted-foreground hover:bg-muted"
+              href="/learn/courses"
+            >
+              <BookOpen aria-hidden="true" />
+              Courses
+            </a>
+            <a
+              className="flex min-h-10 items-center gap-3 rounded-lg px-3 text-sm text-muted-foreground hover:bg-muted"
+              href="/learn/practice"
+            >
+              <ClipboardList aria-hidden="true" />
+              Practice
             </a>
             <span
               aria-disabled="true"

@@ -12,6 +12,7 @@ import {
   transitionCurriculum,
 } from "@/server/modules/curriculum/domain/curriculum/curriculum";
 import { CurriculumMongoRepository } from "@/server/modules/curriculum/infrastructure/persistence/mongodb/curriculum-mongo-repository";
+import { isContentVersionPublished } from "@/server/modules/governance/application/publication/is-content-version-published";
 import { revokeContentPermission } from "@/server/modules/governance/application/rights/revoke-content-permission";
 import {
   createContentRecord,
@@ -311,5 +312,121 @@ describe("Phase 7 governance repositories", () => {
     await expect(
       new ContentPermissionMongoRepository(database).findById(rightsId),
     ).resolves.toMatchObject({ status: "revoked" });
+  });
+
+  it("records an exact-version unpublish when revoking rights for historical content", async () => {
+    const database = getDatabase();
+    const contentId = new ObjectId().toHexString();
+    const rightsId = new ObjectId().toHexString();
+    const publishedAt = new Date("2026-12-09T12:00:00.000Z");
+    const revokedAt = new Date("2026-12-10T12:00:00.000Z");
+    const version1 = {
+      module: "curriculum",
+      contentId,
+      versionId: "1",
+    };
+    const version2 = { ...version1, versionId: "2" };
+    const curriculumRepository = new CurriculumMongoRepository(database);
+    const firstCurriculum = makeCurriculum({
+      id: contentId,
+      name: "Healthcare English",
+      createdByUserId: "staff-1",
+      createdAt: publishedAt,
+    });
+    await curriculumRepository.createVersion({
+      ...firstCurriculum,
+      status: "published",
+    });
+    await curriculumRepository.createVersion({
+      ...firstCurriculum,
+      version: 2,
+      status: "published",
+      updatedAt: publishedAt,
+    });
+
+    const contentRepository = new ContentRegistryMongoRepository(database);
+    const draft = createContentRecord({
+      id: contentId,
+      contentType: "curriculum",
+      owner: { type: "platform", id: "voca-clin" },
+      currentVersion: version2,
+      createdByUserId: "staff-1",
+      createdAt: publishedAt,
+    });
+    const inReview = transitionContentRecord(draft, "in-review", publishedAt);
+    const published = transitionContentRecord(
+      inReview,
+      "published",
+      publishedAt,
+    );
+    await contentRepository.create(draft);
+    await contentRepository.updateStatus({
+      id: contentId,
+      expectedStatus: "draft",
+      expectedVersion: version2,
+      record: inReview,
+    });
+    await contentRepository.updateStatus({
+      id: contentId,
+      expectedStatus: "in-review",
+      expectedVersion: version2,
+      record: published,
+    });
+
+    const rightsRepository = new ContentPermissionMongoRepository(database);
+    await rightsRepository.create(
+      createContentRights({
+        id: rightsId,
+        contentId,
+        version: version1,
+        permittedUse: "Platform learning",
+        permissionEvidenceReference: "rights-evidence",
+        recordedByUserId: "staff-1",
+        recordedAt: publishedAt,
+      }),
+    );
+    const publications = new PublicationDecisionMongoRepository(database);
+    for (const [index, version] of [version1, version2].entries()) {
+      await publications.append(
+        createPublicationDecision({
+          id: new ObjectId().toHexString(),
+          contentId,
+          version,
+          action: "publish",
+          actorUserId: "staff-1",
+          reason: "Approved for publication",
+          decidedAt: new Date(publishedAt.getTime() + index),
+        }),
+      );
+    }
+
+    await revokeContentPermission(
+      { id: rightsId, reason: "Historical permission withdrawn" },
+      {
+        accessPolicy: {
+          authorize: async () => ({ userId: "staff-2" }),
+        },
+        unitOfWork: new GovernanceMongoUnitOfWork(database),
+        now: () => revokedAt,
+      },
+    );
+
+    await expect(contentRepository.findById(contentId)).resolves.toMatchObject({
+      status: "published",
+      currentVersion: version2,
+    });
+    await expect(
+      curriculumRepository.findById({ id: contentId, version: 1 }),
+    ).resolves.toMatchObject({ status: "unpublished" });
+    const dependencies = {
+      content: contentRepository,
+      publications,
+    };
+    await expect(
+      isContentVersionPublished(version1, dependencies),
+    ).resolves.toBe(false);
+    await expect(
+      isContentVersionPublished(version2, dependencies),
+    ).resolves.toBe(true);
   });
 });
