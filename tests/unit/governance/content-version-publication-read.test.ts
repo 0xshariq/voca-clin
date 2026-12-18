@@ -140,4 +140,51 @@ describe("published content version lookup", () => {
       isContentVersionPublished(version, dependencies),
     ).resolves.toBe(false);
   });
+
+  it("denies an exact-version unpublish when decision timestamps tie", async () => {
+    const record = {
+      ...publishedRecord(),
+      currentVersion: {
+        module: "learning",
+        contentId: version.contentId,
+        versionId: "opaque:release-b",
+      },
+    };
+    const decisions = [
+      {
+        id: "ffffffffffffffffffffffff",
+        contentId: version.contentId,
+        version,
+        action: "publish" as const,
+        actorUserId: "staff-1",
+        reason: "Published",
+        decidedAt: at,
+      },
+      {
+        id: "000000000000000000000000",
+        contentId: version.contentId,
+        version,
+        action: "unpublish" as const,
+        actorUserId: "staff-1",
+        reason: "Withdrawn",
+        decidedAt: at,
+      },
+    ];
+    const dependencies = {
+      content: { findById: vi.fn().mockResolvedValue(record) },
+      publications: {
+        listForContent: vi.fn().mockResolvedValue(decisions),
+      },
+    };
+
+    await expect(
+      isContentVersionPublished(version, dependencies),
+    ).resolves.toBe(false);
+    dependencies.publications.listForContent.mockResolvedValue(
+      [...decisions].reverse(),
+    );
+    await expect(
+      isContentVersionPublished(version, dependencies),
+    ).resolves.toBe(false);
+  });
 });

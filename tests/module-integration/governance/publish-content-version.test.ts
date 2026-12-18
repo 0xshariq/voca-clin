@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { createCurriculum } from "@/server/modules/curriculum/domain/curriculum/curriculum";
 import { registerContentVersion } from "@/server/modules/governance/application/content/register-content-version";
 import { publishContentVersion } from "@/server/modules/governance/application/publication/publish-content-version";
 import { recordReviewDecision } from "@/server/modules/governance/application/review/record-review-decision";
@@ -109,6 +110,15 @@ function createRepositories() {
       listForContent: vi.fn(async () => publications),
     },
     curricula: {
+      findById: vi.fn(async () => ({
+        ...createCurriculum({
+          id: version.contentId,
+          name: "Published curriculum",
+          createdByUserId: "author-1",
+          createdAt: at,
+        }),
+        status: "published" as const,
+      })),
       unpublishPublishedVersion: vi.fn(async () => true),
     },
     auditRecords: {

@@ -12,9 +12,11 @@ import { LearnerLearningShell } from "./learner-learning-shell";
 export function PracticeCatalogScreen({
   activities,
   hasAccess,
+  nextCursor,
 }: Readonly<{
   activities: readonly LearningActivityVersion[];
   hasAccess: boolean;
+  nextCursor: string | null;
 }>) {
   return (
     <LearnerLearningShell activePath="/learn/practice">
@@ -77,6 +79,14 @@ export function PracticeCatalogScreen({
           ))}
         </div>
       )}
+      {nextCursor ? (
+        <a
+          className="mt-6 inline-flex font-medium text-brand-teal underline-offset-4 hover:underline"
+          href={`/learn/practice?after=${encodeURIComponent(nextCursor)}`}
+        >
+          More activities
+        </a>
+      ) : null}
     </LearnerLearningShell>
   );
 }

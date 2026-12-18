@@ -6,6 +6,7 @@ import { enrolLearningResourceSchema } from "@/shared/contracts/learning/enrol-l
 import {
   createLearningEnrolment,
   type LearningEnrolment,
+  LearningEnrolmentConflictError,
   type LearningEnrolmentContext,
 } from "../../domain/enrolment/learning-enrolment";
 import type { CurriculumReader } from "../../ports/curriculum-reader";
@@ -124,5 +125,10 @@ export async function enrolInLearningResource(
     context: request.context,
     at,
   });
-  return dependencies.enrolments.createOrGetActive(enrolment);
+  try {
+    return await dependencies.enrolments.createOrGetActive(enrolment);
+  } catch (error) {
+    if (!(error instanceof LearningEnrolmentConflictError)) throw error;
+    throw new ApplicationError(applicationErrorCodes.conflict, error.message);
+  }
 }

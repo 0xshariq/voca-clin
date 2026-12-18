@@ -262,4 +262,29 @@ describe("learning activity content", () => {
       }),
     ).toThrow(LearningActivityInvariantError);
   });
+
+  it("keeps response minimum lengths within the supported maximum", () => {
+    for (const type of ["short_answer", "extended_response"] as const) {
+      expect(
+        activityContentSchema.safeParse({
+          ...baseContent,
+          type,
+          payload: {
+            prompt: "Write a response.",
+            responseConstraints: { minLength: 50_001 },
+          },
+        }).success,
+      ).toBe(false);
+    }
+    expect(
+      activityContentSchema.safeParse({
+        ...baseContent,
+        type: "short_answer",
+        payload: {
+          prompt: "Write a response.",
+          responseConstraints: { minLength: 5, maxLength: 4 },
+        },
+      }).success,
+    ).toBe(false);
+  });
 });

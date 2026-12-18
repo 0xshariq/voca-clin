@@ -45,7 +45,7 @@ export async function enrolLearningCourseAction(
   }
 
   if (errorCode) {
-    redirect(`${returnTo}?error=${errorCode}`);
+    redirect(`${returnTo}&error=${errorCode}`);
   }
   revalidatePath("/learn/courses");
   redirect(returnTo);

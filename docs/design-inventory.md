@@ -20,8 +20,6 @@ Routes below are proposed URL targets (route-group names do not appear in URLs),
 | Learner | Progress | `desktop/learner/progress.png` | `mobile/learner/progress.png` | `/learn/progress` | R1 skill-wise evidence/progress |
 | Learner | Credentials | `desktop/learner/credentials.png` | `mobile/learner/credentials.png` | `/learn/credentials` | R1 course-completion records only; no proficiency credential issuance |
 | Learner | Profile and settings | `desktop/learner/profile-and-settings.png` | `mobile/learner/profile-and-settings.png` | `/learn/settings` | R1 account/profile/settings; exact profile split TBD |
-
-**Phase 8 route decision (2026-12-17):** Learning discovery uses `/learn/courses`; the learning screen is `/learn/courses/[courseId]`, lesson delivery is `/learn/courses/[courseId]/lessons/[lessonId]`, and practice uses `/learn/practice` with activity interactions at `/learn/practice/[activityId]`. These routes use the approved inventory paths; this decision does not approve any unlisted learner routes.
 | Institution | Dashboard | `desktop/institution/dashboard.png` | `mobile/institution/dashboard.png` | `/institution` | R1 institution home |
 | Institution | Members | `desktop/institution/members.png` | `mobile/institution/members.png` | `/institution/members` | R1 membership/roles within approved permissions |
 | Institution | Cohorts | `desktop/institution/cohorts.png` | `mobile/institution/cohorts.png` | `/institution/cohorts` | R1 basic cohort management |
@@ -40,6 +38,8 @@ Routes below are proposed URL targets (route-group names do not appear in URLs),
 | Platform Operations | Trust and safety | `desktop/admin/trust-and-safety-management.png` | `mobile/admin/trust-and-safety-management.png` | `/admin/trust-safety` | R1 governed case workflow; role and dual-approval controls apply |
 | Platform Operations | Activity monitoring | `desktop/admin/activity-monitoring-management.png` | `mobile/admin/activity-monitoring-management.png` | `/admin/activity` | R1 operations; purpose/access and private-data safeguards TBD |
 | Platform Operations | Analytics and reporting | `desktop/admin/analytics-and-reporting-management.png` | `mobile/admin/analytics-and-reporting-management.png` | `/admin/analytics` | R1 privacy-guarded operational analytics |
+
+**Phase 8 route decision (2026-12-17):** Learning discovery uses `/learn/courses`; the learning screen is `/learn/courses/[courseId]`, lesson delivery is `/learn/courses/[courseId]/lessons/[lessonId]`, and practice uses `/learn/practice` with activity interactions at `/learn/practice/[activityId]`. These routes use the approved inventory paths; this decision does not approve any unlisted learner routes.
 
 ## Later-release or conditional concepts
 

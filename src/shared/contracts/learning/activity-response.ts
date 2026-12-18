@@ -1,12 +1,33 @@
 import { z } from "zod";
 import { activitySchemaVersion } from "./activity-content";
 
-const identifierSchema = z.string().trim().min(1).max(128);
-const responseTextSchema = z.string().max(50_000);
+const MAX_ACTIVITY_RESPONSE_ITEMS = 100;
+const MAX_ACTIVITY_RESPONSE_IDENTIFIER_LENGTH = 128;
+const MAX_ACTIVITY_RESPONSE_TEXT_LENGTH = 50_000;
+const MAX_JSON_ESCAPED_CODE_UNIT_LENGTH = 6;
+
+export const maxActivityResponseTransportLength =
+  MAX_ACTIVITY_RESPONSE_ITEMS *
+    (MAX_ACTIVITY_RESPONSE_TEXT_LENGTH * MAX_JSON_ESCAPED_CODE_UNIT_LENGTH +
+      MAX_ACTIVITY_RESPONSE_IDENTIFIER_LENGTH *
+        MAX_JSON_ESCAPED_CODE_UNIT_LENGTH +
+      128) +
+  2 *
+    MAX_ACTIVITY_RESPONSE_ITEMS *
+    MAX_ACTIVITY_RESPONSE_IDENTIFIER_LENGTH *
+    MAX_JSON_ESCAPED_CODE_UNIT_LENGTH +
+  1_024;
+
+const identifierSchema = z
+  .string()
+  .trim()
+  .min(1)
+  .max(MAX_ACTIVITY_RESPONSE_IDENTIFIER_LENGTH);
+const responseTextSchema = z.string().max(MAX_ACTIVITY_RESPONSE_TEXT_LENGTH);
 
 const distinctIdentifiersSchema = z
   .array(identifierSchema)
-  .max(100)
+  .max(MAX_ACTIVITY_RESPONSE_ITEMS)
   .refine((ids) => new Set(ids).size === ids.length, {
     message: "Response identifiers must be unique.",
   });
@@ -46,7 +67,7 @@ export const activityResponseSchema = z.discriminatedUnion("type", [
             })
             .strict(),
         )
-        .max(100)
+        .max(MAX_ACTIVITY_RESPONSE_ITEMS)
         .refine(
           (answers) =>
             new Set(answers.map(({ blankId }) => blankId)).size ===
@@ -68,7 +89,7 @@ export const activityResponseSchema = z.discriminatedUnion("type", [
             })
             .strict(),
         )
-        .max(100)
+        .max(MAX_ACTIVITY_RESPONSE_ITEMS)
         .refine(
           (pairs) =>
             new Set(pairs.map(({ leftId }) => leftId)).size === pairs.length &&

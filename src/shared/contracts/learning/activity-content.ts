@@ -102,7 +102,7 @@ const distinctOptionsSchema = z
 
 const responseConstraintsSchema = z
   .object({
-    minLength: z.number().int().nonnegative().optional(),
+    minLength: z.number().int().nonnegative().max(50_000).optional(),
     maxLength: z.number().int().positive().max(50_000).optional(),
     instructions: z.string().max(2_000).optional(),
   })

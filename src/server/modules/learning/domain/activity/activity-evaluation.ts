@@ -160,5 +160,10 @@ function getExplanation(evaluation: ActivityEvaluation): string | null {
 }
 
 function normalizeAnswer(value: string): string {
-  return value.normalize("NFC").trim().replace(/\s+/gu, " ").toLowerCase();
+  return value
+    .normalize("NFC")
+    .trim()
+    .replace(/\s+/gu, " ")
+    .toLowerCase()
+    .normalize("NFC");
 }

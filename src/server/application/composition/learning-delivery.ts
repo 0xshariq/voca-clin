@@ -28,6 +28,7 @@ import type { LearningActivityVersion } from "@/server/modules/learning/ports/le
 
 const LEARNING_CONTENT_MODULE = "learning";
 const PRACTICE_ACTIVITY_LIST_LIMIT = 48;
+const PRACTICE_ACTIVITY_SCAN_LIMIT = 48;
 
 export async function getLearningDeliveryRuntime() {
   const [database, curriculumRuntime, governanceRuntime] = await Promise.all([
@@ -65,13 +66,32 @@ export async function getLearningDeliveryRuntime() {
 
   const isDeliverableCurriculum = async (curriculum: Curriculum) => {
     const references = curriculum.nodes.flatMap((node) => node.content);
+    if (
+      curriculum.status !== "published" ||
+      references.length === 0 ||
+      references.some(
+        (reference) => reference.module !== LEARNING_CONTENT_MODULE,
+      )
+    ) {
+      return false;
+    }
+    const referenceStatuses = await Promise.all(
+      references.map(async (reference) => {
+        const [published, activity] = await Promise.all([
+          isPublishedReference(reference),
+          activityRepository.findByPublishedVersion({
+            activityId: reference.contentId,
+            publishedVersionId: reference.versionId,
+          }),
+        ]);
+        return (
+          published && activity?.activity.content.id === reference.contentId
+        );
+      }),
+    );
     return (
-      curriculum.status === "published" &&
-      references.length > 0 &&
-      references.every(
-        (reference) => reference.module === LEARNING_CONTENT_MODULE,
-      ) &&
-      (await Promise.all(references.map(isPublishedReference))).every(Boolean)
+      referenceStatuses.length === references.length &&
+      referenceStatuses.every(Boolean)
     );
   };
 
@@ -173,13 +193,34 @@ export async function getLearningDeliveryRuntime() {
       const publishedCurricula = await listPublishedCurricula({
         repository: curriculumRuntime.curricula,
       });
-      const deliverable = await Promise.all(
-        publishedCurricula.map(async (curriculum) =>
-          (await isDeliverableCurriculum(curriculum)) ? curriculum : null,
+      const activeEnrolments =
+        await enrolments.listActiveForLearner(learnerUserId);
+      const [latestVersions, enrolledVersions] = await Promise.all([
+        Promise.all(
+          publishedCurricula.map(async (curriculum) =>
+            (await isDeliverableCurriculum(curriculum)) ? curriculum : null,
+          ),
         ),
-      );
-      return deliverable.filter(
-        (curriculum): curriculum is Curriculum => curriculum !== null,
+        Promise.all(
+          activeEnrolments
+            .filter((enrolment) => enrolment.context.kind === "personal")
+            .map((enrolment) =>
+              getDeliverableCurriculum({
+                curriculumId: enrolment.curriculumId,
+                curriculumVersion: enrolment.curriculumVersion,
+              }),
+            ),
+        ),
+      ]);
+      const byVersion = new Map<string, Curriculum>();
+      for (const curriculum of [...latestVersions, ...enrolledVersions]) {
+        if (curriculum) {
+          byVersion.set(`${curriculum.id}:${curriculum.version}`, curriculum);
+        }
+      }
+      return [...byVersion.values()].sort(
+        (first, second) =>
+          first.id.localeCompare(second.id) || first.version - second.version,
       );
     },
     async getPublishedCurriculumForLearner(
@@ -189,40 +230,63 @@ export async function getLearningDeliveryRuntime() {
       if (!(await hasPersonalLearningAccess(learnerUserId))) return null;
       return getDeliverableCurriculum(input);
     },
-    async listPublishedActivitiesForLearner(learnerUserId: string) {
-      if (!(await hasPersonalLearningAccess(learnerUserId))) return [];
-      const activityIds = await activityRepository.listActivityIds({
-        limit: PRACTICE_ACTIVITY_LIST_LIMIT,
-      });
-      const currentVersions = await Promise.all(
-        activityIds.map(async (activityId) => {
-          const record = await governanceRuntime.content.findById(activityId);
-          const reference = record?.currentVersion;
-          if (
-            !reference ||
-            reference.module !== LEARNING_CONTENT_MODULE ||
-            record.status !== "published"
-          ) {
-            return null;
-          }
-          if (
-            !(await isPublishedReference({
-              module: LEARNING_CONTENT_MODULE,
-              contentId: activityId,
-              versionId: reference.versionId,
-            }))
-          ) {
-            return null;
-          }
-          return activityRepository.findByPublishedVersion({
-            activityId,
-            publishedVersionId: reference.versionId,
-          });
-        }),
-      );
-      return currentVersions.filter(
-        (version): version is LearningActivityVersion => version !== null,
-      );
+    async listPublishedActivitiesForLearner(
+      learnerUserId: string,
+      afterActivityId?: string,
+    ) {
+      if (!(await hasPersonalLearningAccess(learnerUserId))) {
+        return { activities: [], nextCursor: null };
+      }
+
+      const eligible: LearningActivityVersion[] = [];
+      let scanCursor = afterActivityId;
+      while (eligible.length <= PRACTICE_ACTIVITY_LIST_LIMIT) {
+        const activityIds = await activityRepository.listActivityIds({
+          afterActivityId: scanCursor,
+          limit: PRACTICE_ACTIVITY_SCAN_LIMIT,
+        });
+        if (activityIds.length === 0) break;
+        scanCursor = activityIds[activityIds.length - 1];
+        const currentVersions = await Promise.all(
+          activityIds.map(async (activityId) => {
+            const record = await governanceRuntime.content.findById(activityId);
+            const reference = record?.currentVersion;
+            if (
+              !reference ||
+              reference.module !== LEARNING_CONTENT_MODULE ||
+              record.status !== "published"
+            ) {
+              return null;
+            }
+            if (
+              !(await isPublishedReference({
+                module: LEARNING_CONTENT_MODULE,
+                contentId: activityId,
+                versionId: reference.versionId,
+              }))
+            ) {
+              return null;
+            }
+            return activityRepository.findByPublishedVersion({
+              activityId,
+              publishedVersionId: reference.versionId,
+            });
+          }),
+        );
+        eligible.push(
+          ...currentVersions.filter(
+            (version): version is LearningActivityVersion => version !== null,
+          ),
+        );
+      }
+      const hasMore = eligible.length > PRACTICE_ACTIVITY_LIST_LIMIT;
+      const activities = eligible.slice(0, PRACTICE_ACTIVITY_LIST_LIMIT);
+      return {
+        activities,
+        nextCursor: hasMore
+          ? (activities[activities.length - 1]?.activity.content.id ?? null)
+          : null,
+      };
     },
     async enrol(input: {
       learnerUserId: string;

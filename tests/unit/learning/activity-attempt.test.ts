@@ -4,6 +4,7 @@ import {
   ActivityAttemptInvariantError,
   completeActivityAttempt,
   createActivityAttempt,
+  isActivityResponseValidForActivity,
   saveActivityResponse,
 } from "@/server/modules/learning/domain/activity/activity-attempt";
 import { createLearningActivity } from "@/server/modules/learning/domain/activity/learning-activity";
@@ -149,6 +150,56 @@ describe("activity attempt lifecycle", () => {
         expectedRevision: 1,
         at,
         activity: { ...activity.content, version: 2 },
+      }),
+    ).toThrow(ActivityAttemptInvariantError);
+  });
+
+  it("enforces configured response limits on save and completion", () => {
+    const textActivity = createLearningActivity({
+      content: {
+        schemaVersion: 1,
+        id: "text-activity",
+        version: 1,
+        type: "extended_response",
+        title: "Explain",
+        skills: ["writing"],
+        payload: {
+          prompt: "Explain your answer.",
+          responseConstraints: { minLength: 3, maxLength: 5 },
+        },
+      },
+    }).content;
+    const textAttempt = createActivityAttempt({
+      id: "attempt-text",
+      learnerUserId: "learner-1",
+      activity: {
+        id: textActivity.id,
+        version: textActivity.version,
+        type: textActivity.type,
+      },
+      publishedVersionId: "text-version",
+      idempotencyKey: "text-start",
+      at,
+    });
+    const tooLongResponse = {
+      schemaVersion: 1,
+      type: "extended_response",
+      text: "123456",
+    } as const;
+    expect(
+      isActivityResponseValidForActivity(textActivity, tooLongResponse),
+    ).toBe(false);
+
+    const belowMinimumDraft = saveActivityResponse(textAttempt, {
+      response: { ...tooLongResponse, text: "12" },
+      expectedRevision: 0,
+      at,
+    });
+    expect(() =>
+      completeActivityAttempt(belowMinimumDraft, {
+        expectedRevision: 1,
+        at,
+        activity: textActivity,
       }),
     ).toThrow(ActivityAttemptInvariantError);
   });

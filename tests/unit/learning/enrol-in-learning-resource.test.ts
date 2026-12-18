@@ -2,7 +2,10 @@ import { describe, expect, it, vi } from "vitest";
 import { ApplicationError } from "@/server/application/errors/application-error";
 import { createEntitlementGrant } from "@/server/modules/commercial/domain/entitlement-grant/create-entitlement-grant";
 import { enrolInLearningResource } from "@/server/modules/learning/application/enrolment/enrol-in-learning-resource";
-import { createLearningEnrolment } from "@/server/modules/learning/domain/enrolment/learning-enrolment";
+import {
+  createLearningEnrolment,
+  LearningEnrolmentConflictError,
+} from "@/server/modules/learning/domain/enrolment/learning-enrolment";
 
 const at = new Date("2026-12-17T10:00:00.000Z");
 const input = {
@@ -18,6 +21,7 @@ function createDependencies(
     grants?: ReturnType<typeof createEntitlementGrant>[];
     completed?: boolean;
     includeGoalReader?: boolean;
+    enrollmentConflict?: boolean;
   } = {},
 ) {
   const activeGrant = createEntitlementGrant({
@@ -57,10 +61,15 @@ function createDependencies(
             },
           }),
       enrolments: {
+        listActiveForLearner: vi.fn(async () => []),
         findCompletedByIdentity: vi.fn(async () =>
           overrides.completed ? enrolment : null,
         ),
-        createOrGetActive,
+        createOrGetActive: overrides.enrollmentConflict
+          ? vi.fn(async () => {
+              throw new LearningEnrolmentConflictError();
+            })
+          : createOrGetActive,
         findActiveByIdentity: vi.fn(async () => null),
         findByIdForLearner: vi.fn(async () => null),
         updateLifecycle: vi.fn(async () => false),
@@ -147,5 +156,12 @@ describe("enrol in learning resource", () => {
       enrolInLearningResource(input, completed.dependencies),
     ).rejects.toMatchObject({ code: "CONFLICT" });
     expect(completed.createOrGetActive).not.toHaveBeenCalled();
+  });
+
+  it("maps an active-enrollment race to a retryable conflict", async () => {
+    const { dependencies } = createDependencies({ enrollmentConflict: true });
+    await expect(
+      enrolInLearningResource(input, dependencies),
+    ).rejects.toMatchObject({ code: "CONFLICT" });
   });
 });

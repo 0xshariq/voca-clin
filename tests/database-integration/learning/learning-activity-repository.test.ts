@@ -63,6 +63,10 @@ describe("learning activity version persistence", () => {
       activity: createActivity({ version: 2, title: "Second version" }),
       publishedVersionId: "opaque:release-b",
     });
+    await repository.registerVersion({
+      activity: createActivity({ id: "activity-2" }),
+      publishedVersionId: "opaque:release-c",
+    });
 
     await expect(
       repository.findByPublishedVersion({
@@ -83,7 +87,11 @@ describe("learning activity version persistence", () => {
     ).resolves.toBeNull();
     await expect(repository.listActivityIds({ limit: 10 })).resolves.toEqual([
       "activity-1",
+      "activity-2",
     ]);
+    await expect(
+      repository.listActivityIds({ afterActivityId: "activity-1", limit: 10 }),
+    ).resolves.toEqual(["activity-2"]);
   });
 
   it("is idempotent for the same mapping and rejects either side being remapped", async () => {

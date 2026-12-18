@@ -60,6 +60,9 @@ describe("learning enrolment persistence", () => {
 
     expect([first.created, second.created].filter(Boolean)).toHaveLength(1);
     expect(first.enrolment.id).toBe(second.enrolment.id);
+    await expect(
+      repository.listActiveForLearner("learner-1"),
+    ).resolves.toHaveLength(1);
   });
 
   it("keeps personal, institutional, and assignment contexts distinct", async () => {

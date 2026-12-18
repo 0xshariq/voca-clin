@@ -8,6 +8,9 @@ export type LearningEnrolmentIdentity = Readonly<
 >;
 
 export interface LearningRepository {
+  listActiveForLearner(
+    learnerUserId: string,
+  ): Promise<readonly LearningEnrolment[]>;
   findActiveByIdentity(
     identity: LearningEnrolmentIdentity,
   ): Promise<LearningEnrolment | null>;

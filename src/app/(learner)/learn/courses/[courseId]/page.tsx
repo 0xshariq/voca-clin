@@ -16,18 +16,6 @@ export default async function LearnerCourseDetailPage({
   searchParams,
 }: PageProps<"/learn/courses/[courseId]">) {
   const [{ courseId }, query] = await Promise.all([params, searchParams]);
-  const learner = await getCurrentLearner();
-  if (!learner) {
-    redirect(
-      `/sign-in?redirect_url=${encodeURIComponent(`/learn/courses/${encodeURIComponent(courseId)}`)}`,
-    );
-  }
-
-  const runtime = await getLearningDeliveryRuntime();
-  if (!(await runtime.hasPersonalLearningAccess(learner.actor.userId))) {
-    redirect("/learn/courses");
-  }
-
   const rawVersion = query.version;
   const curriculumVersion =
     typeof rawVersion === "string" && /^\d+$/.test(rawVersion)
@@ -38,6 +26,17 @@ export default async function LearnerCourseDetailPage({
     (!curriculumVersion || curriculumVersion < 1)
   ) {
     notFound();
+  }
+
+  const learner = await getCurrentLearner();
+  if (!learner) {
+    const returnTo = `/learn/courses/${encodeURIComponent(courseId)}${curriculumVersion ? `?version=${curriculumVersion}` : ""}`;
+    redirect(`/sign-in?redirect_url=${encodeURIComponent(returnTo)}`);
+  }
+
+  const runtime = await getLearningDeliveryRuntime();
+  if (!(await runtime.hasPersonalLearningAccess(learner.actor.userId))) {
+    redirect("/learn/courses");
   }
 
   const curriculum = curriculumVersion

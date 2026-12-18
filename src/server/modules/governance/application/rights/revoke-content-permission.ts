@@ -44,33 +44,47 @@ export async function revokeContentPermission(
         "The content rights record was already changed.",
       );
     }
-    const content = await repositories.content.findById(current.contentId);
-    if (
-      content?.status === "published" &&
-      content.currentVersion?.module === current.version.module &&
-      content.currentVersion.contentId === current.version.contentId &&
-      content.currentVersion.versionId === current.version.versionId &&
-      otherActiveRights.length === 0
-    ) {
-      const unpublished = transitionContentRecord(content, "unpublished", at);
-      const contentUpdated = await repositories.content.updateStatus({
-        id: content.id,
-        expectedStatus: "published",
-        expectedVersion: content.currentVersion,
-        record: unpublished,
-      });
-      if (!contentUpdated) {
-        throw new ApplicationError(
-          applicationErrorCodes.conflict,
-          "The content changed before its rights could be revoked.",
-        );
+    if (otherActiveRights.length === 0) {
+      const content = await repositories.content.findById(current.contentId);
+      if (
+        content?.status === "published" &&
+        content.currentVersion?.module === current.version.module &&
+        content.currentVersion.contentId === current.version.contentId &&
+        content.currentVersion.versionId === current.version.versionId
+      ) {
+        const unpublished = transitionContentRecord(content, "unpublished", at);
+        const contentUpdated = await repositories.content.updateStatus({
+          id: content.id,
+          expectedStatus: "published",
+          expectedVersion: content.currentVersion,
+          record: unpublished,
+        });
+        if (!contentUpdated) {
+          throw new ApplicationError(
+            applicationErrorCodes.conflict,
+            "The content changed before its rights could be revoked.",
+          );
+        }
       }
+
       if (current.version.module === "curriculum") {
         const curriculumVersion = Number(current.version.versionId);
         if (
           !Number.isSafeInteger(curriculumVersion) ||
           curriculumVersion < 1 ||
-          String(curriculumVersion) !== current.version.versionId ||
+          String(curriculumVersion) !== current.version.versionId
+        ) {
+          throw new ApplicationError(
+            applicationErrorCodes.conflict,
+            "The curriculum version reference is invalid.",
+          );
+        }
+        const curriculum = await repositories.curricula.findById({
+          id: current.version.contentId,
+          version: curriculumVersion,
+        });
+        if (
+          curriculum?.status === "published" &&
           !(await repositories.curricula.unpublishPublishedVersion({
             id: current.version.contentId,
             version: curriculumVersion,
@@ -86,7 +100,7 @@ export async function revokeContentPermission(
       await repositories.publications.append(
         createPublicationDecision({
           id: randomBytes(12).toString("hex"),
-          contentId: content.id,
+          contentId: current.contentId,
           version: current.version,
           action: "unpublish",
           actorUserId: actor.userId,
@@ -100,7 +114,7 @@ export async function revokeContentPermission(
           actorKind: "user",
           action: "governance.content.unpublish-rights-revoked",
           resourceType: "content",
-          resourceId: content.id,
+          resourceId: current.contentId,
           outcome: "success",
           reason: input.reason,
         },

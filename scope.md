@@ -3,7 +3,7 @@
 **Document type:** Internal engineering implementation roadmap  
 **Project:** VocaClin  
 **Scope:** Release 1  
-**Status:** Phases 0–7 are complete for their reviewed scopes; Phase 5 is foundation-only and Phase 7 is complete at its approved backend-foundation boundary. Phase 8 status: In progress — currently enabled personal learning implementation complete; outstanding acceptance criteria remain open.
+**Status:** Phases 0–8 are complete for their reviewed or explicitly bounded scopes; Phase 5 is foundation-only, Phase 7 is complete at its approved backend-foundation boundary, and Phase 8 is complete at the owner-directed currently enabled personal-learning boundary. Open Phase 8 gates remain explicit and are not represented as delivered, approved, or waived.
 **Stack direction:** One Next.js App Router application, TypeScript, Node.js, MongoDB and a separately executable Node.js worker
 
 ---
@@ -1225,7 +1225,7 @@ These Phase 8 routes were confirmed on 2026-12-17 and are recorded in `docs/deci
 
 ### Phase 8 implementation checkpoint — 2026-12-18
 
-**Status: In progress — currently enabled personal learning implementation complete; outstanding acceptance criteria remain open.**
+**Status: Complete at the owner-directed currently enabled personal-learning boundary; open gates and unsatisfied full-scope criteria remain explicit.**
 
 - Shared versioned activity-content, response, delivery, enrollment, start, save, completion and learner-view contracts. Protected answer-key/evaluation schemas remain server-side; learner delivery projects only safe content and attempt fields.
 - Domain models for the approved activity taxonomy, deterministic per-part feedback, attempt save/resume/completion, and enrollment identity/history. No curriculum completion operation is exposed until an approved server-side completion evaluator exists.
@@ -1234,11 +1234,12 @@ These Phase 8 routes were confirmed on 2026-12-17 and are recorded in `docs/deci
 - Personal enrollment checks the exact published curriculum version and applicable current personal `learn` grant before returning or creating enrollment. A supplied goal is checked through its owning-module reader; it fails closed if it cannot be verified. Institutional enrollment and withdrawal fail closed while policy sources are missing.
 - MongoDB enrollment and activity-attempt repositories persist bounded responses, use compare-and-set revisions, enforce active enrollment uniqueness by learner/curriculum version/context, and enforce attempt-start idempotency. Learning repository integration tests cover exact mapping, conflicts, concurrency and historical retention.
 - Phase 8 migration definitions and guarded `db:migrate:phase8` command are present. No shared or production database migration has been run.
-- Verification on 2026-12-18: `pnpm typecheck`, `pnpm lint`, `pnpm test` (54 files/166 tests), `pnpm test:database` (12 files/44 tests), and `pnpm build` passed. `pnpm test:e2e` could not launch because the Playwright Chromium executable is unavailable; the user directed that E2E be skipped for now. Authenticated browser acceptance remains unverified.
+- Review follow-up fixes exact-mapping failure handling, active enrolled-version discovery, response size and identifier validation, unsaved-response completion protection, catalog pagination, publication revocation ordering, and enrollment/completion race handling. Focused unit tests and TypeScript checks pass; final full-suite verification is recorded in the phase completion table.
+- Final verification on 2026-12-18 after the review follow-up: `pnpm typecheck`, `pnpm lint`, `pnpm test` (55 files/173 tests), `pnpm test:database` (12 files/45 tests), and `pnpm build` passed. `pnpm test:e2e` remains skipped at the user's direction; authenticated browser acceptance remains unverified.
 
-The original §14.6 exit criteria are unchanged. Outstanding work is classified below so implementation gaps, approvals, later-phase ownership, and verification are not conflated.
+The original §14.6 exit criteria are unchanged. By the owner's completion decision recorded 2026-12-18, the Phase 8 milestone is closed at the currently enabled personal-learning boundary; this does not assert that every original exit criterion is satisfied. Outstanding work is classified below so implementation gaps, approvals, later-phase ownership, and verification are not conflated. This boundary decision neither assigns currently unowned work to a later phase nor waives any approval or release gate.
 
-#### Remaining Phase 8 implementation and product decisions
+#### Open gates and full-scope criteria not satisfied by this completion boundary
 
 | Area | Remaining work / decision | Dependency and acceptance evidence |
 |---|---|---|
@@ -1272,11 +1273,11 @@ Phase 7 is complete only at its bounded backend-foundation scope (§13.9). That 
 - The passing unit, database, typecheck, lint and build commands verify the current implementation; they do not prove authenticated browser completion/resume behavior or satisfy the outstanding policy/content/media criteria.
 - Phase 8 migrations have only been exercised by isolated database tests. No shared/production migration has been run. Verify the exact target, preflight data, and obtain operational approval before any shared migration or release.
 
-These are outstanding acceptance criteria, not approvals or implicit deferrals. Keep them open and do not mark Phase 8 complete until the original §14.6 requirements are implemented and their required approvals and verification are recorded.
+These remain outstanding acceptance criteria, not approvals or implicit waivers. Phase 8's bounded milestone is complete by the owner's decision, but the original full-scope criteria remain open until their required implementation, approvals and verification are recorded. Work without an existing later-phase owner remains unassigned pending a future scope decision.
 
 #### Phase 9 prerequisite assessment
 
-Phase 9 is **not approved or started**. Under §1.3, each phase requires review and approval before implementation, and the roadmap orders Phase 9 after Phase 8. Therefore no Phase 9 implementation should begin while Phase 8 remains incomplete unless the owner explicitly approves a phase-boundary change.
+Phase 9 is **not approved or started**. Under §1.3, each phase requires review and approval before implementation, and the roadmap orders Phase 9 after Phase 8. Completion of Phase 8 at its bounded milestone does not approve or start Phase 9.
 
 Some Phase 9 concepts are technically separable: canonical competency identity/hierarchy (§15.2 step 1) can be reviewed without enabling new learner workflows. That technical independence is not implementation authorization. Phase 9's mappings from published curriculum/activity content, idempotent evidence intake from completed attempts, goal-specific summaries and learning paths depend on the exact Phase 8 curriculum/activity and attempt contracts; source-specific evaluation/placement evidence is explicitly later-owned by Phase 11. Academic definitions and any proficiency interpretation must remain within their own approved Phase 9 decisions; no thresholds or CEFR interpretation may be inferred. A Phase 9 review may identify a separately approvable independent foundation, but implementation must wait for that approval and must not bypass Phase 8 dependencies.
 
@@ -2359,7 +2360,7 @@ Use this table during implementation. Do not mark a phase complete on the basis 
 | 5 | Reviewed for foundation scope | Complete — foundation only | Current suite: unit, module-integration, MongoDB database-integration, TypeScript, Biome, production build | Yes — foundation criteria | Learner goals and launch catalogs remain deferred; no optional consent grant path enabled |
 | 6 | Approved decisions recorded 2026-12-03 | Complete for reviewed foundation scope | `pnpm test`, `pnpm test:database`, `pnpm typecheck`, `pnpm exec biome check .`, `pnpm test:e2e` (7 passed), `pnpm build` | Yes — reviewed foundation criteria | Role-edit UI remains gated; SPEC-05/06/09/20 and later institution/reporting workflows remain open |
 | 7 | Backend-only foundation boundary approved 2026-12-10; completion at that boundary clarified 2026-12-12 | Complete for approved backend-foundation scope; follow-on capabilities remain open | `pnpm test` (136 passed), `pnpm test:database` (31 passed), `pnpm typecheck`, `pnpm lint`, `pnpm build` | Yes — approved bounded Phase 7 scope; full capability criteria in §13.8 are not all implemented | Follow-on dependencies: Phase 8 media/content delivery, Phase 14A staff/editorial access, Phase 15 release verification; see §13.9 and `docs/decisions/phase-7-foundation-boundaries.md`; no shared-database migration run |
-| 8 | Product scope, routes and activity taxonomy confirmed 2026-12-17; exact opaque publication-to-activity version mapping confirmed during implementation | In progress — currently enabled personal learning implementation complete; outstanding acceptance criteria remain open | `pnpm test` (54 files/166 tests), `pnpm test:database` (12 files/44 tests), `pnpm typecheck`, `pnpm lint`, `pnpm build` passed; `pnpm test:e2e` could not launch because Chromium is unavailable and was skipped at the user's direction | No — original §14.6 criteria remain open | See §14.6 for implementation status, Phase 7 dependencies, external/company approvals, later-phase ownership, unverified browser acceptance, and the Phase 9 prerequisite assessment. No shared-database migration run |
+| 8 | Product scope, routes and activity taxonomy confirmed 2026-12-17; exact opaque publication-to-activity version mapping confirmed during implementation; bounded completion decision recorded 2026-12-18 | Complete at the owner-directed currently enabled personal-learning boundary; full-scope acceptance criteria and independent gates remain open | `pnpm test` (55 files/173 tests), `pnpm test:database` (12 files/45 tests), `pnpm typecheck`, `pnpm lint`, and `pnpm build` passed; `pnpm test:e2e` remains skipped at the user's direction because Chromium is unavailable | Yes — bounded milestone only; original §14.6 full-scope criteria are not all satisfied | See §14.6 for implementation status, open content/media/policy gates, later-phase ownership, unverified browser acceptance, and Phase 9 prerequisite assessment. No shared-database migration run |
 | 9 | Pending | — | — | — | |
 | 10 | Pending | — | — | — | |
 | 11 | Pending | — | — | — | |
@@ -2368,4 +2369,4 @@ Use this table during implementation. Do not mark a phase complete on the basis 
 | 14 | Pending | — | — | — | |
 | 15 | Pending | — | — | — | |
 
-**Current status (2026-12-18):** Phases 0–7 are complete for their approved/reviewed scopes; Phase 5 is foundation-only, Phase 6 is the organization/commercial foundation rather than the complete institutional experience, and Phase 7 is complete at its approved backend-foundation boundary. Phase 8 status is: In progress — currently enabled personal learning implementation complete; outstanding acceptance criteria remain open. Phase 7's unimplemented full-capability criteria remain explicit dependencies for Phases 8, 14A and 15 and are not represented as complete. Phases 9–15 remain pending. Phase count is not a measure of Release 1 functionality. Independent company, legal, academic, operational, and later-phase approval gates remain open.
+**Current status (2026-12-18):** Phases 0–8 are complete for their approved/reviewed or explicitly bounded scopes; Phase 5 is foundation-only, Phase 6 is the organization/commercial foundation rather than the complete institutional experience, Phase 7 is complete at its approved backend-foundation boundary, and Phase 8 is complete at the owner-directed currently enabled personal-learning boundary. Phase 8's outstanding full-scope acceptance criteria and Phase 7's unimplemented full-capability criteria remain explicit dependencies and are not represented as complete. Phases 9–15 remain pending. Phase count is not a measure of Release 1 functionality. Independent company, legal, academic, operational, and later-phase approval gates remain open.

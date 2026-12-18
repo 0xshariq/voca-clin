@@ -10,6 +10,7 @@ import {
 import {
   createLearningEnrolment,
   type LearningEnrolment,
+  LearningEnrolmentConflictError,
   type LearningEnrolmentContext,
   type LearningEnrolmentStatus,
 } from "../../../domain/enrolment/learning-enrolment";
@@ -43,6 +44,15 @@ export class LearningEnrolmentMongoRepository implements LearningRepository {
     this.collection = database.collection(learningEnrolmentsCollectionName);
   }
 
+  async listActiveForLearner(
+    learnerUserId: string,
+  ): Promise<readonly LearningEnrolment[]> {
+    const documents = await this.collection
+      .find({ learnerUserId, status: "active" })
+      .toArray();
+    return Object.freeze(documents.map(toLearningEnrolment));
+  }
+
   async findActiveByIdentity(
     identity: LearningEnrolmentIdentity,
   ): Promise<LearningEnrolment | null> {
@@ -70,12 +80,12 @@ export class LearningEnrolmentMongoRepository implements LearningRepository {
       await this.collection.insertOne(toDocument(enrolment));
       return Object.freeze({ enrolment, created: true });
     } catch (error) {
-      if (!(error instanceof MongoServerError) || error.code !== 11000) {
+      if (!isActiveIdentityDuplicateKey(error)) {
         throw error;
       }
 
       const active = await this.findActiveByIdentity(enrolment);
-      if (!active) throw error;
+      if (!active) throw new LearningEnrolmentConflictError();
       return Object.freeze({ enrolment: active, created: false });
     }
   }
@@ -125,6 +135,27 @@ export class LearningEnrolmentMongoRepository implements LearningRepository {
     );
     return result.modifiedCount === 1;
   }
+}
+
+function isActiveIdentityDuplicateKey(
+  error: unknown,
+): error is MongoServerError {
+  if (!(error instanceof MongoServerError) || error.code !== 11000)
+    return false;
+  const keys = Object.keys(error.keyPattern ?? {}).sort();
+  return (
+    keys.join(",") ===
+    [
+      "context.assignmentId",
+      "context.kind",
+      "context.organizationId",
+      "curriculumId",
+      "curriculumVersion",
+      "learnerUserId",
+    ]
+      .sort()
+      .join(",")
+  );
 }
 
 function identityQuery(identity: LearningEnrolmentIdentity): Document {

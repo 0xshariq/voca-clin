@@ -5,6 +5,7 @@ import {
   type ActivityAttempt,
   ActivityAttemptConflictError,
   ActivityAttemptInvariantError,
+  isActivityResponseValidForActivity,
   saveActivityResponse as saveDomainResponse,
 } from "../../domain/activity/activity-attempt";
 import type { ActivityAttemptRepository } from "../../ports/activity-attempt-repository";
@@ -56,6 +57,17 @@ export async function saveActivityResponse(
     throw new ApplicationError(
       applicationErrorCodes.forbidden,
       "Access to this activity is no longer authorized.",
+    );
+  }
+  if (
+    !isActivityResponseValidForActivity(
+      activity.activity.content,
+      request.response,
+    )
+  ) {
+    throw new ApplicationError(
+      applicationErrorCodes.validation,
+      "The response does not match the activity or its response constraints.",
     );
   }
 

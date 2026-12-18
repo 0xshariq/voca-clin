@@ -45,7 +45,10 @@ export class LearningActivityMongoRepository
     return document ? toLearningActivityVersion(document) : null;
   }
 
-  async listActivityIds(input: { limit: number }): Promise<readonly string[]> {
+  async listActivityIds(input: {
+    afterActivityId?: string;
+    limit: number;
+  }): Promise<readonly string[]> {
     if (!Number.isSafeInteger(input.limit) || input.limit < 1) {
       throw new RangeError("Activity list limit must be a positive integer.");
     }
@@ -53,6 +56,9 @@ export class LearningActivityMongoRepository
     const documents = await this.collection
       .aggregate<{ _id: string }>([
         { $group: { _id: "$activityId" } },
+        ...(input.afterActivityId
+          ? [{ $match: { _id: { $gt: input.afterActivityId } } }]
+          : []),
         { $sort: { _id: 1 } },
         { $limit: input.limit },
       ])

@@ -176,7 +176,7 @@ export function isActivityResponseComplete(
     case "single_choice":
       return (
         response?.type === "single_choice" &&
-        responseMatchesActivity(activity, response)
+        isActivityResponseValidForActivity(activity, response)
       );
     case "multiple_choice":
       return (
@@ -185,7 +185,10 @@ export function isActivityResponseComplete(
         responseMatchesActivity(activity, response)
       );
     case "true_false":
-      return response?.type === "true_false";
+      return (
+        response?.type === "true_false" &&
+        isActivityResponseValidForActivity(activity, response)
+      );
     case "fill_in_the_blank":
       return (
         response?.type === "fill_in_the_blank" &&
@@ -211,14 +214,44 @@ export function isActivityResponseComplete(
       );
     case "short_answer":
       return (
-        response?.type === "short_answer" && response.text.trim().length > 0
+        response?.type === "short_answer" &&
+        isActivityResponseValidForActivity(activity, response) &&
+        response.text.trim().length > 0 &&
+        response.text.trim().length >=
+          (activity.payload.responseConstraints?.minLength ?? 0)
       );
     case "extended_response":
       return (
         response?.type === "extended_response" &&
-        response.text.trim().length > 0
+        isActivityResponseValidForActivity(activity, response) &&
+        response.text.trim().length > 0 &&
+        response.text.trim().length >=
+          (activity.payload.responseConstraints?.minLength ?? 0)
       );
   }
+}
+
+export function isActivityResponseValidForActivity(
+  activity: ActivityContent,
+  response: ActivityResponse,
+): boolean {
+  if (!responseMatchesActivity(activity, response)) return false;
+  if (activity.type === "short_answer" && response.type === "short_answer") {
+    return (
+      response.text.length <=
+      (activity.payload.responseConstraints?.maxLength ?? 50_000)
+    );
+  }
+  if (
+    activity.type === "extended_response" &&
+    response.type === "extended_response"
+  ) {
+    return (
+      response.text.length <=
+      (activity.payload.responseConstraints?.maxLength ?? 50_000)
+    );
+  }
+  return true;
 }
 
 function responseMatchesActivity(

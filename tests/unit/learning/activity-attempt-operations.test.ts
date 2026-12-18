@@ -60,6 +60,7 @@ function createAttempt() {
 function createDependencies(
   options: {
     attempt?: ReturnType<typeof createAttempt>;
+    latestAttempt?: ReturnType<typeof createAttempt>;
     activity?: typeof learningActivityVersion | null;
     updateSucceeds?: boolean;
     createSucceeds?: boolean;
@@ -74,7 +75,10 @@ function createDependencies(
     ),
   };
   const attempts = {
-    findByIdForLearner: vi.fn(async () => attempt),
+    findByIdForLearner: vi
+      .fn(async () => attempt)
+      .mockResolvedValueOnce(attempt)
+      .mockResolvedValueOnce(options.latestAttempt ?? attempt),
     findLatestForActivity: vi.fn(async () => attempt),
     findByIdempotencyKey: vi.fn(async () => attempt),
     createOrGet: vi.fn(async () => ({
@@ -165,6 +169,26 @@ describe("activity attempt application operations", () => {
     expect(denied.attempts.updateIfRevision).not.toHaveBeenCalled();
   });
 
+  it("rejects response identifiers outside the exact activity without persisting", async () => {
+    const dependencies = createDependencies();
+    await expect(
+      saveActivityResponse(
+        {
+          learnerUserId: "learner-1",
+          attemptId: "0123456789abcdef01234567",
+          expectedRevision: 0,
+          response: {
+            schemaVersion: 1,
+            type: "single_choice",
+            selectedOptionId: "not-an-option",
+          },
+        },
+        dependencies,
+      ),
+    ).rejects.toMatchObject({ code: "VALIDATION_ERROR" });
+    expect(dependencies.attempts.updateIfRevision).not.toHaveBeenCalled();
+  });
+
   it("resumes with learner content only and per-item feedback", async () => {
     const saved = saveDomainResponse(createAttempt(), {
       response,
@@ -223,5 +247,56 @@ describe("activity attempt application operations", () => {
       retryDependencies,
     );
     expect(retryDependencies.activities.getForLearner).toHaveBeenCalledOnce();
+  });
+
+  it("returns concurrent completion and conflicts on a competing draft revision", async () => {
+    const saved = saveDomainResponse(createAttempt(), {
+      response,
+      expectedRevision: 0,
+      at,
+    });
+    const completed = completeActivityAttempt(saved, {
+      expectedRevision: 1,
+      at,
+      activity: learningActivity.content,
+    });
+    const completedRace = createDependencies({
+      attempt: saved,
+      latestAttempt: completed,
+      updateSucceeds: false,
+    });
+    await expect(
+      completeAttempt(
+        {
+          learnerUserId: "learner-1",
+          attemptId: saved.id,
+          expectedRevision: 1,
+        },
+        completedRace,
+      ),
+    ).resolves.toMatchObject({ status: "completed", revision: 2 });
+    expect(completedRace.activities.getForLearner).toHaveBeenCalledTimes(2);
+
+    const competingDraft = saveDomainResponse(saved, {
+      response,
+      expectedRevision: 1,
+      at,
+    });
+    const draftRace = createDependencies({
+      attempt: saved,
+      latestAttempt: competingDraft,
+      updateSucceeds: false,
+    });
+    await expect(
+      completeAttempt(
+        {
+          learnerUserId: "learner-1",
+          attemptId: saved.id,
+          expectedRevision: 1,
+        },
+        draftRace,
+      ),
+    ).rejects.toMatchObject({ code: "CONFLICT" });
+    expect(draftRace.activities.getForLearner).toHaveBeenCalledTimes(2);
   });
 });

@@ -140,6 +140,8 @@ function InteractiveActivity({
 }>) {
   const [isPending, startTransition] = useTransition();
   const [saveMessage, setSaveMessage] = useState<string | null>(null);
+  const [responseDirty, setResponseDirty] = useState(false);
+  const [revision, setRevision] = useState(attempt.revision);
 
   function submitResponse(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -150,11 +152,13 @@ function InteractiveActivity({
       return;
     }
     formData.set("attemptId", attempt.id);
-    formData.set("expectedRevision", String(attempt.revision));
+    formData.set("expectedRevision", String(revision));
     formData.set("response", JSON.stringify(response));
 
     startTransition(async () => {
       const result = await saveLearningActivityResponseAction(formData);
+      if (result.revision !== null) setRevision(result.revision);
+      if (result.saved) setResponseDirty(false);
       setSaveMessage(
         result.saved
           ? "Response saved."
@@ -178,8 +182,14 @@ function InteractiveActivity({
       <CardContent className="space-y-5">
         <ActivityPrompt activity={activity} />
         {isResponseActivity(activity) ? (
-          <form className="space-y-5" onSubmit={submitResponse}>
-            <ResponseFields activity={activity} response={attempt.response} />
+          <form
+            className="space-y-5"
+            onChange={() => setResponseDirty(true)}
+            onSubmit={submitResponse}
+          >
+            <fieldset className="space-y-5" disabled={isPending}>
+              <ResponseFields activity={activity} response={attempt.response} />
+            </fieldset>
             {saveMessage ? (
               <p aria-live="polite" className="text-sm text-muted-foreground">
                 {saveMessage}
@@ -192,13 +202,15 @@ function InteractiveActivity({
         ) : null}
         <form action={completeLearningActivityAction}>
           <input name="attemptId" type="hidden" value={attempt.id} />
-          <input
-            name="expectedRevision"
-            type="hidden"
-            value={attempt.revision}
-          />
+          <input name="expectedRevision" type="hidden" value={revision} />
           <input name="returnTo" type="hidden" value={returnTo} />
-          <Button type="submit" variant="outline">
+          <Button
+            disabled={
+              isPending || (isResponseActivity(activity) && responseDirty)
+            }
+            type="submit"
+            variant="outline"
+          >
             Mark complete
           </Button>
         </form>
@@ -443,7 +455,7 @@ function ResponseFields({
                         )?.response
                       : undefined
                   }
-                  maxLength={500}
+                  maxLength={50_000}
                   name={`blank:${blank.id}`}
                   required
                 />
@@ -607,7 +619,11 @@ function responseFromForm(
         order: Number(formData.get(`order:${item.id}`)),
       }));
       if (
-        items.some(({ order }) => !Number.isSafeInteger(order) || order < 1)
+        items.some(
+          ({ order }) =>
+            !Number.isSafeInteger(order) || order < 1 || order > items.length,
+        ) ||
+        new Set(items.map(({ order }) => order)).size !== items.length
       ) {
         return null;
       }

@@ -26,6 +26,12 @@ export async function withdrawLearningEnrolment(
       "Institutional withdrawal is unavailable until the organization's withdrawal policy can be verified.",
     );
   }
+  if (enrolment.status !== "active") {
+    throw new ApplicationError(
+      applicationErrorCodes.conflict,
+      "The learning enrollment changed. Reload and retry.",
+    );
+  }
 
   const withdrawn = withdrawDomainEnrolment(enrolment, {
     actorUserId: input.learnerUserId,

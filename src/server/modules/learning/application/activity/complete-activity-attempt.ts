@@ -83,6 +83,38 @@ export async function completeActivityAttempt(
       expectedRevision: request.expectedRevision,
     }))
   ) {
+    const latest = await dependencies.attempts.findByIdForLearner({
+      attemptId: request.attemptId,
+      learnerUserId: input.learnerUserId,
+    });
+    if (!latest) {
+      throw new ApplicationError(
+        applicationErrorCodes.notFound,
+        "The activity attempt was not found.",
+      );
+    }
+    const latestActivity = await dependencies.activities.getForLearner({
+      learnerUserId: latest.learnerUserId,
+      activityId: latest.activityId,
+      publishedVersionId: latest.publishedVersionId,
+      learningEnrolmentId: latest.learningEnrolmentId,
+      organizationAssignmentId: latest.organizationAssignmentId,
+    });
+    if (
+      !latestActivity ||
+      latestActivity.activity.content.id !== latest.activityId ||
+      latestActivity.activity.content.version !== latest.activityVersion ||
+      latestActivity.activity.content.type !== latest.activityType ||
+      latestActivity.publishedVersionId !== latest.publishedVersionId
+    ) {
+      throw new ApplicationError(
+        applicationErrorCodes.forbidden,
+        "Access to this activity is no longer authorized.",
+      );
+    }
+    if (latest.status === "completed") {
+      return toLearnerActivityAttempt(latest);
+    }
     throw new ApplicationError(
       applicationErrorCodes.conflict,
       "The activity attempt changed. Reload and retry.",

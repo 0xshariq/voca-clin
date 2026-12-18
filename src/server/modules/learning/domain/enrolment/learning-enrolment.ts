@@ -36,6 +36,13 @@ export class LearningEnrolmentInvariantError extends Error {
   }
 }
 
+export class LearningEnrolmentConflictError extends Error {
+  constructor() {
+    super("The active enrollment changed. Reload and retry.");
+    this.name = "LearningEnrolmentConflictError";
+  }
+}
+
 export function createLearningEnrolment(
   input: Readonly<{
     id: string;

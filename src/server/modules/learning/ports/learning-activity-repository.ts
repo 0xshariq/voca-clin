@@ -10,7 +10,10 @@ export interface LearningActivityRepository {
     activityId: string;
     publishedVersionId: string;
   }): Promise<LearningActivityVersion | null>;
-  listActivityIds(input: { limit: number }): Promise<readonly string[]>;
+  listActivityIds(input: {
+    afterActivityId?: string;
+    limit: number;
+  }): Promise<readonly string[]>;
   registerVersion(
     input: Readonly<{
       activity: LearningActivity;

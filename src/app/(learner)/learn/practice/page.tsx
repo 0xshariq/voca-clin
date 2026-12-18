@@ -11,7 +11,10 @@ export const metadata: Metadata = {
 
 export const instant = false;
 
-export default async function LearnerPracticePage() {
+export default async function LearnerPracticePage({
+  searchParams,
+}: PageProps<"/learn/practice">) {
+  const query = await searchParams;
   const learner = await getCurrentLearner();
   if (!learner) {
     redirect("/sign-in?redirect_url=%2Flearn%2Fpractice");
@@ -20,10 +23,23 @@ export default async function LearnerPracticePage() {
   const hasAccess = await runtime.hasPersonalLearningAccess(
     learner.actor.userId,
   );
-  const activities = hasAccess
-    ? await runtime.listPublishedActivitiesForLearner(learner.actor.userId)
-    : [];
+  const afterActivityId =
+    typeof query.after === "string" &&
+    query.after.trim().length > 0 &&
+    query.after.length <= 128
+      ? query.after
+      : undefined;
+  const page = hasAccess
+    ? await runtime.listPublishedActivitiesForLearner(
+        learner.actor.userId,
+        afterActivityId,
+      )
+    : { activities: [], nextCursor: null };
   return (
-    <PracticeCatalogScreen activities={activities} hasAccess={hasAccess} />
+    <PracticeCatalogScreen
+      activities={page.activities}
+      hasAccess={hasAccess}
+      nextCursor={page.nextCursor}
+    />
   );
 }

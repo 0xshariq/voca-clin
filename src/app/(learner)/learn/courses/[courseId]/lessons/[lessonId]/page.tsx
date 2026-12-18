@@ -4,6 +4,7 @@ import { notFound, redirect } from "next/navigation";
 import { CourseLessonScreen } from "@/features/learning/components/learning-activity-screens";
 import { getCurrentLearner } from "@/server/application/auth/current-learner";
 import { getLearningDeliveryRuntime } from "@/server/application/composition/learning-delivery";
+import { ApplicationError } from "@/server/application/errors/application-error";
 
 export const metadata: Metadata = {
   title: "Lesson | VocaClin",
@@ -62,12 +63,20 @@ export default async function LearnerCourseLessonPage({
       if (reference.module !== "learning") {
         notFound();
       }
-      const activity = await runtime.getActivity({
-        learnerUserId: learner.actor.userId,
-        activityId: reference.contentId,
-        publishedVersionId: reference.versionId,
-        learningEnrolmentId: enrolment.id,
-      });
+      let activity: Awaited<ReturnType<typeof runtime.getActivity>>;
+      try {
+        activity = await runtime.getActivity({
+          learnerUserId: learner.actor.userId,
+          activityId: reference.contentId,
+          publishedVersionId: reference.versionId,
+          learningEnrolmentId: enrolment.id,
+        });
+      } catch (error) {
+        if (error instanceof ApplicationError && error.code === "NOT_FOUND") {
+          notFound();
+        }
+        throw error;
+      }
       const attempt = await runtime.activityAttempts.findLatestForActivity({
         learnerUserId: learner.actor.userId,
         activityId: activity.id,
