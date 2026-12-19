@@ -66,16 +66,31 @@ The 10 Platform Operations screens above are candidates, not confirmation of the
 | Institutional enquiry | `desktop/institution-enquiry.png` | Not supplied | `/institutions/enquiry`; adapt the desktop reference responsively |
 | Authentication states | `desktop/authentication-states.png` | Not supplied | Reference for later auth-state workflows; not a standalone route |
 
+## Additional desktop references in the December snapshot
+
+| Supplied file | Review against | Boundary |
+|---|---|---|
+| `desktop/learning-discovery.png` | Phase 8 courses and practice | The mockup does not approve free access or sample listings. |
+| `desktop/learner/invitation.png` | Phase 6 invitation acceptance and Phase 13 workflows | Compare with the existing institution acceptance route before adding any route. |
+| `desktop/learner/onboarding.png` | Profile foundation and goal decision | No goal/catalog approval implied. |
+| `desktop/learner/placement.png` | Phase 11 placement | SPEC-07 still governs interpretation. |
+
 ## Inventory audit
 
-- Desktop: 39 screen files (10 admin, 6 contributor, 8 institution, 10 learner, 5 public/auth references).
+- Desktop: 43 screen files (10 admin, 6 contributor, 8 institution, 13 learner, 5 public/auth references and learning discovery).
 - Mobile: 35 screen files (10 admin, 6 contributor, 8 institution, 10 learner, 1 public homepage).
-- Paired logical screen count: 35 (the original 34 experience screens plus homepage); four additional desktop-only public/auth references.
+- Paired logical screen count: 35 (the original 34 experience screens plus homepage); eight additional desktop-only references including the four listed above.
 - Filename mismatches: mobile admin examination governance omits `-management`; mobile learner dashboard is `dasboard.png` (typo). Preserve these supplied filenames unless assets are deliberately renamed.
 - No separate native app screens identified; mobile files are responsive website references.
 
+## Pages without a matching mockup
+
+The counts describe supplied images, not the number of required pages. Follow [scope §3.4.1](../scope.md#341-pages-without-complete-ux-pilot-coverage). Complete approved pages with the design system even if no more UX Pilot designs arrive. For example, use the closest learning screen and shared controls for a lesson state absent from the references. Preserve restricted media behavior.
+
+When recording delivery, add the route, experience, reference paths or “design system only”, related component or screen, tested viewports and outstanding functional issues. If a later design is adopted, update that entry and retest the changed page. A missing mockup does not create a pending redesign obligation.
+
 ## Review gates
 
-Product owner must approve route names, feature mapping, R1/later grouping, public missing screens and reconciliation of 10 admin designs with eight approved operational areas. Accessibility compliance target and formal legal/academic content approval remain open in `open-decisions.md`. Until approved, this inventory is a Phase 0 proposal, not a screen implementation mandate.
+Product owner must approve route names, feature mapping, R1/later grouping, scope of additional public workflows and reconciliation of 10 admin designs with eight approved operational areas. Accessibility compliance target and formal legal/academic content approval remain open in `open-decisions.md`. Until approved, this inventory is a Phase 0 proposal, not a screen implementation mandate.
 
 **Phase 7 route decision (2026-12-10):** The product owner approved separate `/admin/content` and `/admin/curriculum` route boundaries for editorial screens. The screens themselves remain deferred until the Platform Operations permission matrix is approved; this route decision does not authorize protected UI or infer staff permissions.

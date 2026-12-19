@@ -48,6 +48,8 @@ The PRD is a proposed document and contains matters subsequently clarified durin
 
 A planned path is not proof that the file currently exists. File lists describe intended work, not a command to generate empty files in advance.
 
+**December 19 review.** Use [the implementation audit](docs/release-1-audit.md) with §27. A closed milestone records the accepted slice. Each undelivered R1 requirement retains its original acceptance condition. Proposed sequencing below is for review under §1.3. It grants no phase, policy, provider, migration or release approval.
+
 ### 1.3 Change control
 
 - Review and approve each phase before implementation.
@@ -59,6 +61,14 @@ A planned path is not proof that the file currently exists. File lists describe 
 - Update paths and exit criteria when an approved plan changes.
 
 ---
+
+### 1.4 Release 1 handoff procedure
+
+1. At phase review, trace the relevant §26 outcomes to the preceding module's public operation, data version, actor and tenant. Check the dependency against code, configuration and migrations. A planned file or an empty export cannot satisfy the dependency.
+2. List what can run now, what needs a decision and which later producer already owns a dependency. Use the [carry-forward register](docs/release-1-audit.md#carry-forward-register). A later consumer or verification phase alone does not allocate implementation.
+3. For each approved workflow, implement contracts and validation → domain rules → persistence and migrations → application authorization and audit → composition → actions/routes and UI → tests. Reuse earlier module owners. Skip inapplicable layers with reasons.
+4. Test the success path, denial, retries, interruption and previous consumers affected by the change. Record actual paths, environment, results and unrun checks. If a later producer unlocks an earlier consumer, run that integration before closing the dependency.
+5. Update §§25–27 and the decision record together. Record the exact approved boundary and what remains. A change to an earlier public contract requires reviewing downstream consumers before rollout. Apply §24 independently of milestone labels.
 
 ## 2. Release 1 product outcome
 
@@ -168,6 +178,21 @@ R1 foundations may support later capabilities without implementing those capabil
 - `src/components/ui/` owns reusable generic UI primitives; `src/components/shell/` owns shared layout/navigation building blocks. Feature-specific composite UI remains inside its feature unless genuine reuse is proven.
 - Responsive website behaviour is required for desktop, tablet and mobile. No native app work.
 - Accessibility and English-first localization foundations are Release 1 requirements. Specific formal accessibility standard/compliance target remains open.
+
+#### 3.4.1 Pages without complete UX Pilot coverage
+
+**Owner decision, 19 December 2026.** This applies to every Release 1 phase and experience, including public, authentication and protected pages. The design inventory is partial. Approved workflows determine which pages must exist. Missing artwork alone never blocks implementation, acceptance or launch. Future UX Pilot coverage is optional and may never be supplied.
+
+| Available reference | Agent action |
+|---|---|
+| Desktop and mobile | Follow both where compatible with approved behavior. Derive tablet and intermediate layouts using the same components. |
+| One viewport or only some states | Use the supplied reference for the covered layout. Complete other widths and states using the design system. |
+| No page-specific reference | Build the complete approved page now using `designs/design-system.png`, the existing theme in `src/app/globals.css`, shadcn primitives and the closest implemented experience. Choose routine layout details without waiting for design approval. |
+| A later approved reference arrives | Compare with the existing page, update the affected presentation in place and rerun responsive, accessibility and behavior checks. Preserve URLs, contracts, user data, permissions and workflow semantics unless separately approved. |
+
+For each route, verify its phase, actor, access rules and intended outcome first. Reuse navigation, typography, spacing, color tokens and form patterns. Implement applicable loading, empty, validation, error, denied, disabled and success states. Check keyboard navigation, visible focus, readable labels, narrow layouts and long content. Verify the working flow with real application operations or approved test fixtures in tests. No placeholder screens, fake data or inactive controls presented as functional.
+
+Record the route, basis for the design and verification in the inventory as each page is delivered. A design-system implementation can be accepted as final. If a reference conflicts with scope, preserve the approved behavior, document the conflict and seek a decision only on the unresolved part. This rule does not grant approval for new features, routes outside the agreed workflow or gated operations.
 
 ### 3.5 Testing rules
 
@@ -311,10 +336,13 @@ The roadmap has Phase 0 through Phase 15. The order is dependency-driven. A modu
 | 11 | Evaluation and placement | Objective/manual evaluation, results, placement journey and evidence handoff |
 | 12 | Credentials and complete learner journey | Course-completion credentials and end-to-end individual learner experience |
 | 13 | Institutional workflows and reporting | Institution assignments, private exams, tenant-scoped reports and institution experience |
-| 14 | Platform Operations, Trust & Safety, community and AI foundations | Two coordinated workstreams: complete the internal operational experience, then close the limited community/AI foundations and remaining cross-experience integrations |
+| 14A | Platform Operations and Trust & Safety | Complete staff controls, operational workspaces and protected editorial workflows |
+| 14B | Community, AI foundations and remaining integrations | Close limited community and AI foundations and remaining cross-experience integrations |
 | 15 | Release hardening and launch readiness | Complete acceptance, security, recovery, accessibility, deployment and operational verification |
 
 # 6. Phase 0: Scope and engineering baseline
+
+**Handoff for review.** Use §1.1 and the design inventory to identify the first approved slice. Carry unresolved approval IDs forward to the affected workflows.
 
 **Status: Complete for the Phase 0 baseline and Phase 1–3 start gates — owner review recorded 2026-11-29. Separate company, legal, academic and later-phase approvals remain open in `docs/open-decisions.md`.**
 
@@ -327,7 +355,7 @@ Finalize the engineering roadmap before production implementation begins. This p
 1. Review this complete `scope.md` and approve/revise each phase.
 2. Confirm the module dependency graph and prohibited import directions.
 3. Confirm the project-folder responsibilities already discussed.
-4. Map the original 68 UX Pilot experience designs (34 desktop and 34 mobile) and the subsequently added public/authentication references (39 desktop and 35 mobile screen files total) to experiences, routes and frontend features. The design system is the visual source of truth. Confirm that all screens are website designs, not native mobile-app screens.
+4. Map the original 68 UX Pilot experience designs (34 desktop and 34 mobile) and the subsequently added desktop and public/authentication references (43 desktop and 35 mobile screen files total) to experiences, routes and frontend features. The design system is the visual source of truth. Confirm that all screens are website designs, not native mobile-app screens.
 5. Identify which designs are Release 1 screens and which represent later-release concepts. A screen in the design set does not automatically authorize its full functionality in R1.
 6. Confirm which screens share a responsive route and which are distinct route-level workflows.
 7. Review the existing `AGENTS.md`, README and architecture documents for consistency with the approved project structure.
@@ -374,11 +402,13 @@ The repository review package records the observed structure, tooling and unreso
 - Every phase has been reviewed and approved at the level needed to start it.
 - Phase 1 package/tooling choices and company-approval constraints are understood.
 - No unresolved decision blocks the first implementation slice.
-- The design inventory is available for frontend planning (original paired experience screens plus added public/authentication references, currently 39 desktop and 35 mobile files).
+- The design inventory is available for frontend planning (original paired experience screens plus additional desktop and public/authentication references, currently 43 desktop and 35 mobile files).
 
 ---
 
 # 7. Phase 1: Project/tooling and web foundation
+
+**Handoff for review.** Preserve the single app, responsive shell and alias conventions. Verify the public shell before adding server services.
 
 **Status: Complete — audited 2026-11-29.**
 
@@ -454,6 +484,8 @@ Also verify clean install, development server, production build, TypeScript and 
 
 # 8. Phase 2: Server conventions, contracts and composition
 
+**Handoff for review.** Use the Phase 1 aliases and tooling. Keep validation, error mapping and private configuration behind the server boundary. Recheck imports as composition grows.
+
 **Status: Complete — audited 2026-11-29.**
 
 ## 8.1 Purpose
@@ -515,6 +547,8 @@ Establish the small set of cross-cutting server conventions used by all modules:
 
 # 9. Phase 3: MongoDB and persistence foundation
 
+**Handoff for review.** Use Phase 2 configuration and error contracts. Verify isolation, migration replay and module-owned indexes before enabling writes.
+
 ## 9.1 Purpose
 
 Implement the shared MongoDB connection and lifecycle, database access conventions, migrations, indexes and real database test support. Domain-specific repositories are added in the phase that introduces their first actual collection.
@@ -574,6 +608,8 @@ Module-owned indexes, validators and migrations must be located under the respec
 **Release 1 progress (2026-12-02):** Phases 1–5 of the 15 implementation phases are complete for their reviewed scopes: **33% by phase count**. Phase 0 is planning and is excluded; this is a coarse milestone estimate, not a weighted feature-completion metric.
 
 # 10. Phase 4: Identity, authorization and audit core
+
+**Handoff for review.** Use Phase 3 uniqueness and transactions for internal identity and durable audit. Carry actor identity into every owner-scoped operation. Track remaining controls under Phase 14A.
 
 ## 10.1 Purpose
 
@@ -694,16 +730,18 @@ Audit write authority, read-only Auditor authority and database/operator permiss
 - Webhook authenticity is verified and webhook handling is idempotent.
 - Authentication and authorization are separate.
 - Staff permission evaluation uses current grants/restrictions and expiry behind the approved policy-provider boundary.
-- Staff authorization fails closed unless Clerk reports second-factor assurance; validating the actual approved factor method remains a Phase 14 deliverable.
-- Audit records are append-only and verifiable through the canonical hash chain; external anchoring and operational verification are Phase 14 deliverables.
+- Staff authorization fails closed unless Clerk reports second-factor assurance; validating the actual approved factor method remains a Phase 14A deliverable.
+- Audit records are append-only and verifiable through the canonical hash chain; external anchoring and operational verification are Phase 14A deliverables.
 - No consequential workflow is exposed without fail-safe durable audit recording.
 - No protected route relies only on hidden navigation controls.
 
-**Phase 4 completion record (2026-12-01):** The identity, webhook, staff-policy and audit-chain foundations are complete. Phase 14 explicitly owns the remaining operational security and audit-oversight implementation: approved-factor enforcement and Clerk configuration, learner/staff inactivity and absolute session limits, meaningful-activity tracking, expiry warnings, session revocation and audited recovery, the seven-role permission matrix, and private Vercel Blob anchors with signed checkpoints and independent verification. Audit key custody, checkpoint cadence, retention and verification/failure operations remain owner-decision gates within that future work. The development migration remains unauthorized and was not run; it is not treated as permission to alter a database or as a completed operational step. Phase 4 is complete as a foundation milestone, not a claim that these Phase 14 controls are already launch-ready.
+**Phase 4 completion record (2026-12-01):** The identity, webhook, staff-policy and audit-chain foundations are complete. Phase 14A explicitly owns the remaining operational security and audit-oversight implementation: approved-factor enforcement and Clerk configuration, learner/staff inactivity and absolute session limits, meaningful-activity tracking, expiry warnings, session revocation and audited recovery, the seven-role permission matrix, and private Vercel Blob anchors with signed checkpoints and independent verification. Audit key custody, checkpoint cadence, retention and verification/failure operations remain owner-decision gates within that future work. The development migration remains unauthorized and was not run; it is not treated as permission to alter a database or as a completed operational step. Phase 4 is complete as a foundation milestone, not a claim that these Phase 14A controls are already launch-ready.
 
 ---
 
 # 11. Phase 5: Profile, consent and reference-data foundation
+
+**Handoff for review.** Resolve the Phase 4 actor before profile and consent access. Keep reference-data reads separate from catalog approval. Revisit goal ownership before Phase 9 goal-dependent work.
 
 **Status (2026-12-02): Complete — foundation-only scope.** The product owner confirmed that Phase 5 delivers profile/preferences, consent-history and canonical reference-data foundations only. SPEC-01 through SPEC-04 remain open; no production catalog values are seeded, and goal creation/management is explicitly deferred to a later reviewed phase after those catalogs are approved. Optional consent grants/toggles remain unavailable until a specific purpose, data category, notice and service are approved. The product owner conditionally authorized the Phase 5 migration against development after target verification, duplicate-data preflight and documented backup/recovery. The migration now uses a database-level consent-write gate that drains in-flight appends and blocks new writes through the backfill and index creation; a failed migration leaves the gate closed for recovery. The backup/recovery and target evidence are not established, so the migration remains unrun as a separate operational gate.
 
@@ -792,6 +830,8 @@ These tests use only isolated database fixtures. They do not imply that producti
 - `ProfileMongoRepository.getOrCreate` must refuse profile access or creation until the exact unique `unique_profile_user` index exists. Before creating that index in a shared environment, resolve duplicate profile rows by `userId` and complete target verification and backup/recovery preflight. The migration gate must be active through backfill and unique-index creation; on failure, consent writes remain paused until the incomplete migration is reviewed and safely rerun.
 
 # 12. Phase 6: Organizations and commercial foundation
+
+**Handoff for review.** Use internal identity for memberships. Preserve tenant boundaries and independent grants. Verify capacity under contention. Assignment records alone cannot authorize Phase 8 enrollment.
 
 ## 12.1 Purpose
 
@@ -955,6 +995,8 @@ Add or adjust route files to match the Phase 0 design inventory. Avoid duplicate
 
 # 13. Phase 7: Governance, curriculum and media
 
+**Handoff for review.** Combine Phase 4 actor and audit boundaries with Phase 5 reference data. Verify exact publication, rights, retirement and immutable curriculum references before Phase 8 delivery. Track the private media producer separately.
+
 ## 13.1 Purpose
 
 Implement the trusted educational-content foundation: ownership and licensing metadata, review and publication governance, controlled curriculum hierarchy, immutable published content references and the media lifecycle required by learning content.
@@ -1098,6 +1140,8 @@ See [`docs/decisions/phase-7-foundation-boundaries.md`](docs/decisions/phase-7-f
 ---
 
 # 14. Phase 8: Learning delivery and activities
+
+**Handoff for review.** Combine Phase 6 grants and Phase 7 exact references. Verify attempt ownership, revision and enrollment context. See §14.7 before consuming completion downstream.
 
 ## 14.1 Purpose
 
@@ -1269,7 +1313,7 @@ Phase 7 is complete only at its bounded backend-foundation scope (§13.9). That 
 
 #### Verification and operational acceptance still required
 
-- The scope-listed E2E cases for lesson completion and interrupted-activity resume (§14.5) remain unverified. `pnpm test:e2e` was attempted but could not launch Chromium in this environment; the user requested skipping Playwright for now. Re-run these browser acceptance tests when the required browser is available.
+- The scope-listed E2E cases for lesson completion and interrupted-activity resume (§14.5) remain unverified. `pnpm test:e2e` was attempted but could not launch Chromium in this environment; the user requested skipping Playwright for now. The uploaded suite does not contain either planned learner spec. Implement both before running authenticated browser acceptance. Installing a browser alone cannot verify these journeys.
 - The passing unit, database, typecheck, lint and build commands verify the current implementation; they do not prove authenticated browser completion/resume behavior or satisfy the outstanding policy/content/media criteria.
 - Phase 8 migrations have only been exercised by isolated database tests. No shared/production migration has been run. Verify the exact target, preflight data, and obtain operational approval before any shared migration or release.
 
@@ -1281,7 +1325,19 @@ Phase 9 is **not approved or started**. Under §1.3, each phase requires review 
 
 Some Phase 9 concepts are technically separable: canonical competency identity/hierarchy (§15.2 step 1) can be reviewed without enabling new learner workflows. That technical independence is not implementation authorization. Phase 9's mappings from published curriculum/activity content, idempotent evidence intake from completed attempts, goal-specific summaries and learning paths depend on the exact Phase 8 curriculum/activity and attempt contracts; source-specific evaluation/placement evidence is explicitly later-owned by Phase 11. Academic definitions and any proficiency interpretation must remain within their own approved Phase 9 decisions; no thresholds or CEFR interpretation may be inferred. A Phase 9 review may identify a separately approvable independent foundation, but implementation must wait for that approval and must not bypass Phase 8 dependencies.
 
+## 14.7 Phase 8 to 9 contract review
+
+These steps refine the review order. They preserve the December 18 milestone and require approval before implementation.
+
+1. **Source identity.** Learning owns the persisted completed attempt. Preserve learner, attempt ID, opaque publication ID, numeric activity revision, activity type, completion time and applicable enrollment/assignment references. Resolve the historical mapping, never the latest mapping. A retry may return the same completed attempt.
+2. **Eligibility decision.** Agree per activity type which event is participation, performance evidence or ineligible. Listening/video currently accept a null response while playback is unavailable. Speaking practice has no recording proof. A completion alone proves neither assessed skill nor curriculum completion. Keep unapproved sources out of evidence.
+3. **Delivery decision.** Review how committed completions reach progress, including interruptions after commit, duplicate requests, concurrent processing, historical attempts and subsequent mapping changes. Use stable source identity and approved mapping cardinality. Verify one logical effect per eligible source and target on replay. Keep source payloads with learning. No queue choice is implied.
+4. **Goal decision.** Resolve the Phase 5 goal deferral, including ownership, lifecycle, catalog dependencies and whether one enrollment can contribute to multiple goals. A nullable goal on enrollment does not settle attribution. Test independent goals and goal-free history before enabling summaries.
+5. **Return checks.** Add the missing §14.5 learner journeys and a composed publication-to-attempt test. Verify an unavailable or withdrawn source cannot become fresh evidence by retry. Decide separately how previously earned evidence survives retirement. Phase 11 adds evaluation/placement sources after Phase 9 contracts exist.
+
 # 15. Phase 9: Competencies, evidence and learning paths
+
+**Handoff for review.** Read §14.7 first. Review competency identity independently. Require approved source eligibility and replay behavior before intake, and owned goals before goal-specific summaries or paths.
 
 ## 15.1 Purpose
 
@@ -1378,6 +1434,8 @@ Do not create a generic recommendation engine or a persisted `learningPaths` col
 ---
 
 # 16. Phase 10: Question bank and examination engine
+
+**Handoff for review.** Reuse publication, rights, grants and exact versions. Keep exam attempts and marking rules separate from learning feedback. Supply immutable exam and question references for Phase 11.
 
 ## 16.1 Purpose
 
@@ -1541,6 +1599,8 @@ Institution examination creation and assignment UI is completed in Phase 13 afte
 
 # 17. Phase 11: Evaluation and placement
 
+**Handoff for review.** Consume Phase 10 submissions and approved evaluator permissions. Connect evaluated and placement sources back to Phase 9 with retry tests. Require owned goals and SPEC-07 before placement claims.
+
 ## 17.1 Purpose
 
 Implement authoritative automatic and human evaluation, rubrics, result finalization and the placement journey by reusing the examination engine.
@@ -1647,6 +1707,8 @@ Implement authoritative automatic and human evaluation, rubrics, result finaliza
 
 # 18. Phase 12: Credentials and complete learner journey
 
+**Handoff for review.** Verify qualifying outcomes from the appropriate learning or assessment owner. Require SPEC-23 and applicable LEG-04 decisions before issuance. Test replay, revocation and learner history.
+
 ## 18.1 Purpose
 
 Complete Release 1 VocaClin course-completion credential handling and close the connected individual learner journey from registration through learning, assessment, progress and results.
@@ -1717,6 +1779,8 @@ Shell/navigation files may be modified to expose the approved routes. Do not cre
 
 # 19. Phase 13: Institutional workflows and reporting
 
+**Handoff for review.** Integrate Phase 6 tenant membership and assignments with Phase 8 delivery. Recheck Phase 9–12 read access for institutional reporting. Test wrong tenant, revoked access and mandatory withdrawal denial.
+
 ## 19.1 Purpose
 
 Complete the institutional experience over the shared learning and assessment engines, enforce strict tenant isolation, and deliver basic learner/cohort reporting plus the required report foundations.
@@ -1731,7 +1795,7 @@ Complete the institutional experience over the shared learning and assessment en
 6. Implement institution learner and cohort views using organization-owned records.
 7. Implement reporting read capabilities from source modules; do not directly query their collections.
 8. Implement learner report and institution report definitions/metrics.
-9. Implement staff analytics source interfaces required by Platform Operations, while the staff UI is completed in Phase 14.
+9. Implement staff analytics source interfaces required by Platform Operations, while the staff UI is completed in Phase 14A.
 10. Implement aggregated exports only where the R1 reporting requirement needs them, with separate authorization and audit.
 11. Verify personal and institutional access never merge merely because one person belongs to an institution.
 
@@ -1789,6 +1853,8 @@ No reporting MongoDB collection is required by default. Persist generated report
 - Viewing, downloading, exporting and external sharing are separate permissions.
 
 # 20. Phase 14A: Platform Operations, Trust & Safety and remaining foundations
+
+**Handoff for review.** Complete Phase 4 staff controls before protected operations. Connect Phase 7 editorial actions and Phase 8 version registration. Recheck downstream readers after publication changes and audit failures.
 
 ## 20.1 Purpose
 
@@ -2022,6 +2088,8 @@ Feature components for specific workspaces should be placed under `src/features/
 
 # 21. Phase 14B: Community, AI foundations and remaining cross-experience integrations
 
+**Handoff for review.** Use the authorized operations from earlier phases for navigation, search and notifications. Recheck visibility after revocation. Preserve the independent AI and contributor gates.
+
 ## 21.1 Purpose
 
 Finish the explicitly required R1 community foundation and AI boundary, then close the remaining public/discovery/navigation/notification/localization integration gaps. Do not expand into the R2 contributor or AI experiences.
@@ -2039,7 +2107,7 @@ Finish the explicitly required R1 community foundation and AI boundary, then clo
 9. Complete public information/enquiry pages and approved public discovery screens.
 10. Ensure Contributor entry-point treatment follows approved design while not implying public contributor onboarding or publishing is available in R1.
 11. Complete English interface localization readiness, Unicode/accent handling and language-independent data structures.
-12. Review all five experiences against the 68 approved desktop/mobile design screens.
+12. Review all five experiences against approved R1 journeys, including pages absent from the inventory. Apply §3.4.1 to each route.
 
 ## 21.3 `community` files
 
@@ -2112,11 +2180,13 @@ Do not create notification database collections until notification history/prefe
 - Required email notifications work without exposing unnecessary learner information.
 - Experience switching works without signing out; institution selection is scoped; personal home remains reachable.
 - Contributor shell entry does not imply public contributor functionality.
-- Public and shared navigation screens match the design inventory.
+- Public and shared navigation cover approved journeys and follow §3.4.1 regardless of reference availability.
 
 ---
 
 # 22. Phase 15: Release hardening and launch readiness
+
+**Handoff for review.** Reconcile all earlier open R1 rows against §26. Verify deployment, recovery, browser journeys, media and staff controls using approved environments. Route missing implementations back to their owners before release sign-off.
 
 ## 22.1 Purpose
 
@@ -2165,7 +2235,7 @@ Do not add artificial `release-report.ts`, `compliance-proof.ts` or generic heal
 
 - Every R1 acceptance condition has a passing test or documented, approved manual verification where automation is unsuitable.
 - No critical authorization, tenant-isolation, privacy, audit-integrity or examination-integrity defect remains open.
-- Desktop/mobile designs are implemented as responsive web pages.
+- All approved pages work responsively, including pages created from the design system alone (§3.4.1).
 - Production configuration contains no committed secrets.
 - Backup restoration is tested.
 - Migrations and worker jobs are observable and failure-aware.
@@ -2251,7 +2321,7 @@ For each implemented capability, verify the applicable items:
 7. Duplicate requests and relevant concurrency cases are handled safely.
 8. Errors are safe and understandable; secrets and sensitive data are not leaked.
 9. Loading, empty, error, success and relevant edge states are handled in the UI.
-10. Desktop and mobile website layouts follow the approved designs.
+10. Desktop, tablet and mobile layouts pass §3.4.1 using available references or the design system alone. Missing page artwork is not an outstanding acceptance condition.
 11. Required unit/module/database/API/E2E tests pass.
 12. Documentation reflects the implementation and actual decisions.
 13. No unused placeholder files, speculative features or unnecessary abstractions were introduced.
@@ -2294,7 +2364,7 @@ These items are not to be guessed. They must be resolved before the implementati
 | SPEC-23 | Learning-achievement credential definition/criteria | Any learning-achievement issuance |
 | SPEC-24 | Release cadence, maintenance windows, deployment/CI tooling | Production release process |
 | SPEC-25 | Queue/workflow engine for approvals, work items and scheduled reports | Durable workflow/job implementation where needed |
-| SPEC-26 | Detailed permission templates beyond approved matrices; learner visibility of significant staff access | Related detailed staff permissions/UI |
+| SPEC-26 | Seven-role matrix and detailed permission templates beyond approved governance principles; learner visibility of significant staff access | Related detailed staff permissions/UI |
 | LEG-01 | Creator licence wording and permissions | Content rights/licensing activation |
 | LEG-02 | Retention periods by category | Retention/deletion scheduling and production policy |
 | LEG-03 | Age eligibility/minor protections | Registration eligibility and public launch |
@@ -2307,6 +2377,10 @@ Company approval and legal review are separate from product-owner architecture a
 **Resolved owner decisions:** APP-04 — Clerk approved for Release 1 on 2026-11-29. On 2026-11-30, SPEC-19 session values, SPEC-21 mandatory staff MFA policy, SPEC-26 permission-governance principles, and private application-enforced Vercel Blob anchors for R1 were approved. SPEC-26's seven-role permission matrix remains open. Audit signing-key management, checkpoint cadence, retention and independent-verification operations remain open implementation gates. Migration target is recorded as development, but migration execution still requires separate explicit authorization.
 
 ---
+
+### 25.1 Decisions spanning multiple existing IDs
+
+For the affected phase review, resolve the open questions in the [audit register](docs/release-1-audit.md#carry-forward-register). Record decision authority, date, owning phase, affected contracts, acceptance examples and remaining restrictions. Keep approved provider selection separate from production configuration. Unassigned work stays open until the proposed allocation is accepted.
 
 ## 26. Requirement traceability
 
@@ -2356,7 +2430,7 @@ Use this table during implementation. Do not mark a phase complete on the basis 
 | 1 | Audited 2026-11-29 | Complete | Frozen install, TypeScript, Biome, 17 unit tests, production build, 5 E2E tests | Yes | Responsive shell and approved design references verified at desktop and mobile sizes |
 | 2 | Audited 2026-11-29 | Complete | TypeScript, lint, unit tests, production build | Yes | Server-only env access, Zod validation, safe errors, request context and logging implemented; composition root deferred until concrete services exist |
 | 3 | Audited 2026-11-29 | Complete | Historical audit: frozen install, TypeScript, Biome, production build, 20 unit tests, 4 live MongoDB tests; current review: retry test, TypeScript, Biome | Yes | Client lifecycle, separate-handle queueing coverage and isolated test database; live suite not rerun (MONGODB_URI unavailable); module-owned repository remains deferred until its first collection |
-| 4 | APP-04 (Clerk), session/MFA policy values, permission-governance principles and private Blob anchor approach approved 2026-11-30 | Complete — foundation | Historical audit: frozen install, TypeScript, Biome, 31 unit tests, production build and agent-browser sign-in/responsive/redirect checks; Playwright E2E blocked (missing Chromium). Current review: 60 unit tests, TypeScript and Biome pass | Yes — foundation criteria | Phase 14 owns approved-factor enforcement, full session controls, role matrix, Blob anchor/checkpoint operations and independent verification; owner decisions remain gates before those implementations. Development migration remains unauthorized and was not run. |
+| 4 | APP-04 (Clerk), session/MFA policy values, permission-governance principles and private Blob anchor approach approved 2026-11-30 | Complete — foundation | Historical audit: frozen install, TypeScript, Biome, 31 unit tests, production build and agent-browser sign-in/responsive/redirect checks; Playwright E2E blocked (missing Chromium). Current review: 60 unit tests, TypeScript and Biome pass | Yes — foundation criteria | Phase 14A owns approved-factor enforcement, full session controls, role matrix, Blob anchor/checkpoint operations and independent verification; owner decisions remain gates before those implementations. Development migration remains unauthorized and was not run. |
 | 5 | Reviewed for foundation scope | Complete — foundation only | Current suite: unit, module-integration, MongoDB database-integration, TypeScript, Biome, production build | Yes — foundation criteria | Learner goals and launch catalogs remain deferred; no optional consent grant path enabled |
 | 6 | Approved decisions recorded 2026-12-03 | Complete for reviewed foundation scope | `pnpm test`, `pnpm test:database`, `pnpm typecheck`, `pnpm exec biome check .`, `pnpm test:e2e` (7 passed), `pnpm build` | Yes — reviewed foundation criteria | Role-edit UI remains gated; SPEC-05/06/09/20 and later institution/reporting workflows remain open |
 | 7 | Backend-only foundation boundary approved 2026-12-10; completion at that boundary clarified 2026-12-12 | Complete for approved backend-foundation scope; follow-on capabilities remain open | `pnpm test` (136 passed), `pnpm test:database` (31 passed), `pnpm typecheck`, `pnpm lint`, `pnpm build` | Yes — approved bounded Phase 7 scope; full capability criteria in §13.8 are not all implemented | Follow-on dependencies: Phase 8 media/content delivery, Phase 14A staff/editorial access, Phase 15 release verification; see §13.9 and `docs/decisions/phase-7-foundation-boundaries.md`; no shared-database migration run |
@@ -2366,7 +2440,8 @@ Use this table during implementation. Do not mark a phase complete on the basis 
 | 11 | Pending | — | — | — | |
 | 12 | Pending | — | — | — | |
 | 13 | Pending | — | — | — | |
-| 14 | Pending | — | — | — | |
+| 14A | Pending | — | — | — | Staff operations and governance |
+| 14B | Pending | — | — | — | Integrations and remaining journeys |
 | 15 | Pending | — | — | — | |
 
 **Current status (2026-12-18):** Phases 0–8 are complete for their approved/reviewed or explicitly bounded scopes; Phase 5 is foundation-only, Phase 6 is the organization/commercial foundation rather than the complete institutional experience, Phase 7 is complete at its approved backend-foundation boundary, and Phase 8 is complete at the owner-directed currently enabled personal-learning boundary. Phase 8's outstanding full-scope acceptance criteria and Phase 7's unimplemented full-capability criteria remain explicit dependencies and are not represented as complete. Phases 9–15 remain pending. Phase count is not a measure of Release 1 functionality. Independent company, legal, academic, operational, and later-phase approval gates remain open.

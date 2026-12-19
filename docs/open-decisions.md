@@ -69,7 +69,7 @@ SPEC-05, SPEC-13 and SPEC-14 remain in `scope.md` as later-release or conditiona
 
 ## Status
 
-Only explicitly approved decisions above are resolved. Phase 4 is recorded complete as the identity, authorization-policy and append-only audit-chain foundation; this does not mean the operational controls below are implemented or launch-ready. Phase 14 explicitly owns the seven-role matrix, approved-factor enforcement and Clerk configuration, session-limit/activity/warning/revocation controls, Vercel Blob anchors, signed checkpoints and independent audit verification. Audit key custody, checkpoint cadence, retention, verification/failure operations, and the expiry-warning lead time remain owner-decision gates before the dependent Phase 14 work. The development migration remains unauthorized and was not run; documentation or passing tests do not constitute migration authorization.
+Only explicitly approved decisions above are resolved. Phase 4 is recorded complete as the identity, authorization-policy and append-only audit-chain foundation; this does not mean the operational controls below are implemented or launch-ready. Phase 14A explicitly owns the seven-role matrix, approved-factor enforcement and Clerk configuration, session-limit/activity/warning/revocation controls, Vercel Blob anchors, signed checkpoints and independent audit verification. Audit key custody, checkpoint cadence, retention, verification/failure operations, and the expiry-warning lead time remain owner-decision gates before the dependent Phase 14A work. The development migration remains unauthorized and was not run; documentation or passing tests do not constitute migration authorization.
 
 ## Phase 7 bounded foundation (2026-12-10)
 
@@ -84,3 +84,7 @@ On 2026-12-12, the product owner clarified that Phase 7 is complete at its appro
 ## Phase 5 foundation-only scope decision (2026-12-02)
 
 The product owner confirmed Phase 5 is complete for a narrowed foundation-only scope: profile/preferences, consent-history and canonical reference-data infrastructure, with no approved catalog values and no goal creation/management. SPEC-01 through SPEC-04 remain open for a later reviewed phase; they no longer block this Phase 5 milestone. No optional consent grants/toggles are enabled because no specific purpose, data category, notice and available service have been approved. The implementation boundary and route choice are recorded in [`decisions/phase-5-foundation-only.md`](decisions/phase-5-foundation-only.md). The product owner conditionally authorized the Phase 5 migration against development after target verification, duplicate-data preflight and documented backup/recovery. Those prerequisites have not been established, so the migration remains unrun and separately gated.
+
+## Phase 8 closure and Phase 9 review
+
+The [December 18 decision](decisions/phase-8-learning-delivery.md) closes enabled personal learning only. Use [R01–R14](release-1-audit.md#carry-forward-register) alongside the scope IDs. Resolve R09 and R13 before relying on activity completion as evidence and R03 before goal-specific paths. R10 is a separate curriculum decision. Phase 13 supplies assignment integration, Phase 14A supplies editorial controls and Phase 15 verifies release behavior. None of those dates supplies missing owner approvals. Phase 9 is pending.

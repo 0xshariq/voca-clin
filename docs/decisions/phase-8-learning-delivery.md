@@ -40,3 +40,7 @@ Phase 8 was ready to begin, but the roadmap and route inventory differed on the 
 - Phase 9 implementation has not started. Competency identity work may be technically separable, but §1.3 requires phase review/approval and the roadmap orders Phase 9 after Phase 8. Evidence intake and learning-path work depend on Phase 8 activity/attempt contracts; evaluation/placement evidence is later-owned by Phase 11. See `scope.md` §14.6 for the prerequisite assessment.
 - Phase 8 migrations include the existing Phase 6 and 7 migrations plus learning indexes. Applying them to a shared database is an operational action; test-only migration runs do not authorize deployment.
 - The Phase 8 implementation checkpoint and open-gate register are maintained in `scope.md` §14.6. Passing unit/database/typecheck/lint/build checks verifies the currently enabled personal flow, but does not close missing policies, approved launch content, media approvals, browser acceptance, or operational/release gates.
+
+## December 19 audit note
+
+The [implementation audit](../release-1-audit.md) records a domain-level completion check with unavailable playback, missing authenticated browser specs and open producer responsibilities. Preserve the December 18 boundary. Apply §14.7 during Phase 9 review. The proposed follow-ups remain subject to owner review.
