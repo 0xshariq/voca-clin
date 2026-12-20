@@ -14,6 +14,18 @@ type ActivityState = Readonly<{
   idempotencyKey: string;
 }>;
 
+function MediaUnavailableAlert() {
+  return (
+    <p
+      role="alert"
+      className="mb-4 rounded-lg border border-destructive/30 bg-destructive/5 px-4 py-3 text-sm text-destructive"
+    >
+      This attempt stays open until the required media or participation
+      verification is available.
+    </p>
+  );
+}
+
 export function CourseLessonScreen({
   courseId,
   curriculumVersion,
@@ -26,6 +38,7 @@ export function CourseLessonScreen({
   nextLesson,
   activities,
   error,
+  mediaUnavailable,
   completed,
 }: Readonly<{
   courseId: string;
@@ -39,6 +52,7 @@ export function CourseLessonScreen({
   nextLesson: Readonly<{ id: string; label: string }> | null;
   activities: readonly ActivityState[];
   error: boolean;
+  mediaUnavailable: boolean;
   completed: boolean;
 }>) {
   const returnTo = `/learn/courses/${encodeURIComponent(courseId)}/lessons/${encodeURIComponent(lessonId)}?version=${curriculumVersion}`;
@@ -59,12 +73,14 @@ export function CourseLessonScreen({
           {lessonLabel}
         </h1>
       </div>
-      {error ? (
+      {mediaUnavailable ? (
+        <MediaUnavailableAlert />
+      ) : error ? (
         <p className="mb-4 rounded-lg border border-destructive/30 bg-destructive/5 px-4 py-3 text-sm text-destructive">
           The activity could not be updated. Reload the lesson and try again.
         </p>
       ) : null}
-      {completed ? (
+      {completed && !mediaUnavailable ? (
         <p className="mb-4 rounded-lg border border-brand-teal/20 bg-soft-teal/40 px-4 py-3 text-sm">
           Activity completion was recorded.
         </p>
@@ -137,8 +153,10 @@ export function PracticeActivityScreen({
   feedback,
   idempotencyKey,
   error,
+  mediaUnavailable,
   completed,
-}: ActivityState & Readonly<{ error: boolean; completed: boolean }>) {
+}: ActivityState &
+  Readonly<{ error: boolean; mediaUnavailable: boolean; completed: boolean }>) {
   const returnTo = `/learn/practice/${encodeURIComponent(activity.id)}?versionId=${encodeURIComponent(publishedVersionId)}`;
   return (
     <LearnerLearningShell activePath="/learn/practice">
@@ -149,12 +167,14 @@ export function PracticeActivityScreen({
         <ArrowLeft aria-hidden="true" className="size-4" />
         All practice
       </a>
-      {error ? (
+      {mediaUnavailable ? (
+        <MediaUnavailableAlert />
+      ) : error ? (
         <p className="mb-4 rounded-lg border border-destructive/30 bg-destructive/5 px-4 py-3 text-sm text-destructive">
           The activity could not be updated. Reload and try again.
         </p>
       ) : null}
-      {completed ? (
+      {completed && !mediaUnavailable ? (
         <p className="mb-4 rounded-lg border border-brand-teal/20 bg-soft-teal/40 px-4 py-3 text-sm">
           Activity completion was recorded.
         </p>

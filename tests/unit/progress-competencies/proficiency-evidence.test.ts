@@ -1,4 +1,8 @@
 import { describe, expect, it } from "vitest";
+import {
+  formatEvidenceLabel,
+  formatHistoricalEvidenceLabel,
+} from "@/features/progress/evidence-label";
 import { evidenceMappingSchema } from "@/server/modules/progress-competencies/domain/evidence/evidence-mapping";
 import { progressEvidenceSchema } from "@/server/modules/progress-competencies/domain/evidence/progress-evidence";
 
@@ -65,4 +69,18 @@ describe("progress evidence constraints", () => {
       }),
     ).toThrow("This activity type is not approved for performance evidence.");
   });
+});
+
+it("distinguishes same-part evidence in goal options, progress and historical links", () => {
+  const item = { ...mapping, itemId: "part-a", outcome: "correct" as const };
+  const other = { ...item, id: "another-record" };
+  for (const includeOutcome of [true, false]) {
+    expect(formatEvidenceLabel(item, includeOutcome)).not.toEqual(
+      formatEvidenceLabel(other, includeOutcome),
+    );
+    expect(formatEvidenceLabel(item, includeOutcome)).toContain("part-a");
+  }
+  expect(formatHistoricalEvidenceLabel(item.id)).not.toEqual(
+    formatHistoricalEvidenceLabel(other.id),
+  );
 });

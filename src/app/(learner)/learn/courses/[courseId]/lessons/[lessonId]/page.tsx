@@ -110,6 +110,7 @@ export default async function LearnerCourseLessonPage({
   return (
     <CourseLessonScreen
       activities={activities}
+      mediaUnavailable={query.error === "media-unavailable"}
       completed={query.completed === "1"}
       courseId={curriculum.id}
       curriculumVersion={curriculum.version}

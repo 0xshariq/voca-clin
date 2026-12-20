@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { createCompetency } from "@/server/modules/progress-competencies/application/competencies/create-competency";
 import { ingestLearningEvidenceBatch } from "@/server/modules/progress-competencies/application/evidence/ingest-learning-evidence";
 import type { CompetencyDefinition } from "@/server/modules/progress-competencies/domain/competency/competency";
 import type { EvidenceMapping } from "@/server/modules/progress-competencies/domain/evidence/evidence-mapping";
@@ -235,4 +236,25 @@ describe("learning evidence ingestion", () => {
       reason: "source_version_unavailable",
     });
   });
+});
+
+it("reports a missing parent version as a possible competency creation failure", async () => {
+  await expect(
+    createCompetency(
+      {
+        ...competencyTemplate,
+        parentCompetencyId: mappings[0].competencyId,
+        parentCompetencyVersion: 2,
+      },
+      {
+        competencies: {
+          createFirstVersion: async () => false,
+          appendVersion: vi.fn(),
+          findVersion: vi.fn(),
+          findCurrent: vi.fn(),
+          listCurrent: vi.fn(),
+        },
+      },
+    ),
+  ).rejects.toThrow(/duplicate.*missing parent competency version/);
 });

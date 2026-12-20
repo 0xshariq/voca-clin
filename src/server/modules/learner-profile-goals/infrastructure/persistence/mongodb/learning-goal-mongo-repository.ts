@@ -41,7 +41,10 @@ export class LearningGoalMongoRepository implements LearningGoalRepository {
     goalId: string;
     learnerUserId: string;
   }): Promise<LearningGoal | null> {
-    const document = await this.collection.findOne(input);
+    const document = await this.collection.findOne({
+      id: input.goalId,
+      learnerUserId: input.learnerUserId,
+    });
     return document ? toLearningGoal(document) : null;
   }
 

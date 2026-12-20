@@ -64,11 +64,15 @@ export async function ingestLearningEvidenceBatch(
     for (const source of page.sources) {
       if (source.status !== "completed") continue;
       try {
-        const result = await processSource(source, dependencies);
+        const result = await processSource(
+          source,
+          dependencies,
+          checkpoint.revision,
+        );
         counts[result]++;
       } catch {
         counts.failed++;
-        await recordState(dependencies.evidence, {
+        await recordState(dependencies.evidence, checkpoint.revision, {
           learnerUserId: input.learnerUserId,
           sourceAttemptId: source.id,
           state: "failed",
@@ -135,10 +139,11 @@ async function processSource(
     now?: () => Date;
     createId?: () => string;
   }>,
+  generation: number,
 ): Promise<"processed" | "excluded" | "unresolved"> {
   const at = dependencies.now?.() ?? new Date();
   if (!source.completedAt || !source.sourceVersionVerified) {
-    await recordState(dependencies.evidence, {
+    await recordState(dependencies.evidence, generation, {
       learnerUserId: source.learnerUserId,
       sourceAttemptId: source.id,
       state: "excluded",
@@ -153,7 +158,7 @@ async function processSource(
       source.activityType === "speaking_practice") &&
     !source.participationEligible
   ) {
-    await recordState(dependencies.evidence, {
+    await recordState(dependencies.evidence, generation, {
       learnerUserId: source.learnerUserId,
       sourceAttemptId: source.id,
       state: "excluded",
@@ -173,7 +178,7 @@ async function processSource(
     mappingApplies(mapping, source.completedAt as Date),
   );
   if (applicableMappings.length === 0) {
-    await recordState(dependencies.evidence, {
+    await recordState(dependencies.evidence, generation, {
       learnerUserId: source.learnerUserId,
       sourceAttemptId: source.id,
       state: "unresolved",
@@ -190,7 +195,7 @@ async function processSource(
       version: mapping.competencyVersion,
     });
     if (!competency) {
-      await recordState(dependencies.evidence, {
+      await recordState(dependencies.evidence, generation, {
         learnerUserId: source.learnerUserId,
         sourceAttemptId: source.id,
         state: "unresolved",
@@ -203,7 +208,7 @@ async function processSource(
       competency.domain === "medical_knowledge" ||
       (mapping.skill !== null && !source.activitySkills.includes(mapping.skill))
     ) {
-      await recordState(dependencies.evidence, {
+      await recordState(dependencies.evidence, generation, {
         learnerUserId: source.learnerUserId,
         sourceAttemptId: source.id,
         state: "excluded",
@@ -224,7 +229,7 @@ async function processSource(
       await dependencies.evidence.createOrGet(evidence);
     }
   }
-  await recordState(dependencies.evidence, {
+  await recordState(dependencies.evidence, generation, {
     learnerUserId: source.learnerUserId,
     sourceAttemptId: source.id,
     state: generated > 0 ? "recorded" : "excluded",
@@ -289,7 +294,8 @@ function mappingApplies(mapping: EvidenceMapping, completedAt: Date): boolean {
 
 function recordState(
   repository: ProgressEvidenceRepository,
+  generation: number,
   state: EvidenceProcessingState,
 ): Promise<void> {
-  return repository.upsertProcessingState(state);
+  return repository.upsertProcessingState(state, generation);
 }

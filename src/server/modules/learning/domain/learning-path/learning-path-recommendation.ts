@@ -12,7 +12,7 @@ export const learningPathCandidateSchema = z
     curriculumVersion: z.number().int().positive(),
     nodeId: identifierSchema,
     curriculumOrder: z.number().int().nonnegative(),
-    prerequisites: z.array(identifierSchema).max(100),
+    prerequisites: z.array(identifierSchema),
     completed: z.boolean(),
     eligible: z.boolean(),
   })
@@ -59,9 +59,15 @@ export function generateLearningPathRecommendations(
     if (prerequisiteCandidates.some((prerequisite) => !prerequisite)) continue;
     const unmet = prerequisiteCandidates.filter(
       (prerequisite): prerequisite is LearningPathCandidate =>
-        prerequisite !== undefined && !prerequisite.completed,
+        prerequisite !== undefined &&
+        (!prerequisite.completed || !prerequisite.eligible),
     );
     if (unmet.length === 0) {
+      if (
+        recommendations.get(candidate.id)?.reason === "required_prerequisite"
+      ) {
+        continue;
+      }
       recommendations.set(
         candidate.id,
         Object.freeze({
@@ -149,7 +155,8 @@ function collectReadyPrerequisites(
   if (prerequisites.some((prerequisite) => !prerequisite)) return;
   const unmet = prerequisites.filter(
     (prerequisite): prerequisite is LearningPathCandidate =>
-      prerequisite !== undefined && !prerequisite.completed,
+      prerequisite !== undefined &&
+      (!prerequisite.completed || !prerequisite.eligible),
   );
   if (unmet.length === 0) {
     recommendations.set(

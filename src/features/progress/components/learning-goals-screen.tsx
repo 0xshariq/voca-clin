@@ -21,6 +21,10 @@ import type {
   LearningGoal,
 } from "@/server/modules/learner-profile-goals";
 import type { ProgressEvidence } from "@/server/modules/progress-competencies";
+import {
+  formatEvidenceLabel,
+  formatHistoricalEvidenceLabel,
+} from "../evidence-label";
 
 type EnrolmentOption = Readonly<{
   id: string;
@@ -253,7 +257,9 @@ export function LearningGoalsScreen({
                               className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border p-3"
                               key={association.id}
                             >
-                              <span className="text-sm">{label}</span>
+                              <span className="wrap-anywhere text-sm">
+                                {label}
+                              </span>
                               <div className="flex items-center gap-2">
                                 {association.revokedAt ? (
                                   <Badge variant="outline">Unlinked</Badge>
@@ -308,7 +314,7 @@ export function LearningGoalsScreen({
                         label="Link learning evidence"
                         options={activeEvidence.map((item) => ({
                           id: item.id,
-                          label: evidenceLabel(item),
+                          label: formatEvidenceLabel(item),
                         }))}
                         recordType="progress_evidence"
                       />
@@ -369,7 +375,7 @@ function AssociationForm({
       <label className="grid gap-2 text-sm font-medium">
         {label}
         <select
-          className="min-h-11 rounded-lg border border-input bg-background px-3"
+          className="min-h-11 w-full min-w-0 rounded-lg border border-input bg-background px-3"
           defaultValue=""
           name="recordId"
           required
@@ -420,12 +426,6 @@ function StatusForm({
   );
 }
 
-function evidenceLabel(evidence: ProgressEvidence): string {
-  const skill = evidence.skill ? ` · ${evidence.skill}` : "";
-  const outcome = evidence.outcome ? ` · ${evidence.outcome}` : "";
-  return `${evidence.activityType}${skill} · ${evidence.classification}${outcome}`;
-}
-
 function associationLabel(
   association: GoalLearningAssociation,
   enrolments: readonly EnrolmentOption[],
@@ -440,5 +440,7 @@ function associationLabel(
       : "Course enrolment (historical)";
   }
   const item = evidence.find(({ id }) => id === association.resourceId);
-  return item ? evidenceLabel(item) : "Learning evidence (historical)";
+  return item
+    ? formatEvidenceLabel(item)
+    : formatHistoricalEvidenceLabel(association.resourceId);
 }

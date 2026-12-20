@@ -67,7 +67,25 @@ export async function getLearningDeliveryRuntime() {
     return isContentVersionPublished(reference, governanceRuntime);
   };
 
-  const isDeliverableCurriculum = async (curriculum: Curriculum) => {
+  const resolveReference = async (reference: PublishedContentReference) => {
+    const [published, activity] = await Promise.all([
+      isPublishedReference(reference),
+      activityRepository.findByPublishedVersion({
+        activityId: reference.contentId,
+        publishedVersionId: reference.versionId,
+      }),
+    ]);
+    return published &&
+      activity?.activity.content.id === reference.contentId &&
+      activity.publishedVersionId === reference.versionId
+      ? activity
+      : null;
+  };
+
+  const isDeliverableCurriculum = async (
+    curriculum: Curriculum,
+    resolve = resolveReference,
+  ) => {
     const references = curriculum.nodes.flatMap((node) => node.content);
     if (
       curriculum.status !== "published" ||
@@ -78,35 +96,21 @@ export async function getLearningDeliveryRuntime() {
     ) {
       return false;
     }
-    const referenceStatuses = await Promise.all(
-      references.map(async (reference) => {
-        const [published, activity] = await Promise.all([
-          isPublishedReference(reference),
-          activityRepository.findByPublishedVersion({
-            activityId: reference.contentId,
-            publishedVersionId: reference.versionId,
-          }),
-        ]);
-        return (
-          published && activity?.activity.content.id === reference.contentId
-        );
-      }),
-    );
-    return (
-      referenceStatuses.length === references.length &&
-      referenceStatuses.every(Boolean)
-    );
+    return (await Promise.all(references.map(resolve))).every(Boolean);
   };
 
-  const getDeliverableCurriculum = async (input: {
-    curriculumId: string;
-    curriculumVersion: number;
-  }) => {
+  const getDeliverableCurriculum = async (
+    input: {
+      curriculumId: string;
+      curriculumVersion: number;
+    },
+    resolve = resolveReference,
+  ) => {
     const curriculum = await getPublishedCurriculumVersion(
       { id: input.curriculumId, version: input.curriculumVersion },
       { repository: curriculumRuntime.curricula },
     );
-    return curriculum && (await isDeliverableCurriculum(curriculum))
+    return curriculum && (await isDeliverableCurriculum(curriculum, resolve))
       ? curriculum
       : null;
   };
@@ -337,6 +341,20 @@ export async function getLearningDeliveryRuntime() {
       ) {
         return [];
       }
+      // Only share publication reads within this learner's path request.
+      const activities = new Map<string, ReturnType<typeof resolveReference>>();
+      const resolveOnce = (reference: PublishedContentReference) => {
+        const key = JSON.stringify([reference.contentId, reference.versionId]);
+        const existing = activities.get(key);
+        if (existing) return existing;
+        const pending = resolveReference(reference);
+        activities.set(key, pending);
+        return pending;
+      };
+      const curricula = new Map<
+        string,
+        ReturnType<typeof getDeliverableCurriculum>
+      >();
       const selectedEnrolments = await Promise.all(
         [...new Set(input.enrolmentIds)].map(async (enrolmentId) => {
           const enrolment = await enrolments.findByIdForLearner({
@@ -350,10 +368,16 @@ export async function getLearningDeliveryRuntime() {
           ) {
             return null;
           }
-          const curriculum = await getDeliverableCurriculum({
-            curriculumId: enrolment.curriculumId,
-            curriculumVersion: enrolment.curriculumVersion,
-          });
+          const { curriculumId, curriculumVersion } = enrolment;
+          const key = JSON.stringify([curriculumId, curriculumVersion]);
+          const pending =
+            curricula.get(key) ??
+            getDeliverableCurriculum(
+              { curriculumId, curriculumVersion },
+              resolveOnce,
+            );
+          curricula.set(key, pending);
+          const curriculum = await pending;
           return curriculum ? { enrolment, curriculum } : null;
         }),
       );
@@ -375,19 +399,16 @@ export async function getLearningDeliveryRuntime() {
         );
         const candidateIdsByNode = new Map<string, string[]>();
         const nodeCandidates: Array<{
-          nodeId: string;
-          candidate: LearningPathCandidate;
+          prerequisiteNodeIds: readonly string[];
+          candidate: Omit<LearningPathCandidate, "completed" | "prerequisites">;
+          completed: Promise<boolean>;
         }> = [];
+        const completions = new Map<string, Promise<boolean>>();
         for (const node of nodes) {
+          const seen = new Set<string>();
           for (const reference of node.content) {
-            if (reference.module !== LEARNING_CONTENT_MODULE) continue;
-            const exact = await authorizedActivities.getForLearner({
-              learnerUserId: input.learnerUserId,
-              activityId: reference.contentId,
-              publishedVersionId: reference.versionId,
-              learningEnrolmentId: enrolment.id,
-              organizationAssignmentId: null,
-            });
+            // Membership and publication were checked for every reference above.
+            const exact = await resolveOnce(reference);
             if (!exact) continue;
             const content = exact.activity.content;
             const candidateSourceId = [
@@ -401,15 +422,26 @@ export async function getLearningDeliveryRuntime() {
             const candidateId = `path_${createHash("sha256")
               .update(candidateSourceId)
               .digest("hex")}`;
-            const latestAttempt = await attempts.findLatestForActivity({
-              learnerUserId: input.learnerUserId,
-              activityId: content.id,
-              activityVersion: content.version,
-              publishedVersionId: exact.publishedVersionId,
-              learningEnrolmentId: enrolment.id,
-              organizationAssignmentId: null,
-            });
-            const candidate: LearningPathCandidate = {
+            if (seen.has(candidateId)) continue;
+            seen.add(candidateId);
+            const activityKey = JSON.stringify([
+              content.id,
+              exact.publishedVersionId,
+            ]);
+            const completed =
+              completions.get(activityKey) ??
+              attempts
+                .findLatestForActivity({
+                  learnerUserId: input.learnerUserId,
+                  activityId: content.id,
+                  activityVersion: content.version,
+                  publishedVersionId: exact.publishedVersionId,
+                  learningEnrolmentId: enrolment.id,
+                  organizationAssignmentId: null,
+                })
+                .then((attempt) => attempt?.status === "completed");
+            completions.set(activityKey, completed);
+            const candidate = {
               id: candidateId,
               activityId: content.id,
               publishedVersionId: exact.publishedVersionId,
@@ -418,8 +450,6 @@ export async function getLearningDeliveryRuntime() {
               curriculumVersion: curriculum.version,
               nodeId: node.id,
               curriculumOrder,
-              prerequisites: [],
-              completed: latestAttempt?.status === "completed",
               eligible:
                 content.type !== "listening" &&
                 content.type !== "video" &&
@@ -428,21 +458,27 @@ export async function getLearningDeliveryRuntime() {
             const nodeIds = candidateIdsByNode.get(node.id) ?? [];
             nodeIds.push(candidateId);
             candidateIdsByNode.set(node.id, nodeIds);
-            nodeCandidates.push({ nodeId: node.id, candidate });
+            nodeCandidates.push({
+              prerequisiteNodeIds: node.prerequisiteNodeIds,
+              candidate,
+              completed,
+            });
             curriculumOrder += 1;
           }
         }
-        for (const { nodeId, candidate } of nodeCandidates) {
-          const node = nodes.find((item) => item.id === nodeId);
-          const prerequisites =
-            node?.prerequisiteNodeIds.flatMap(
-              (prerequisiteNodeId) =>
-                candidateIdsByNode.get(prerequisiteNodeId) ?? [
-                  `unavailable-prerequisite:${prerequisiteNodeId}`,
-                ],
-            ) ?? [];
-          candidates.push({ ...candidate, prerequisites });
-        }
+        const resolved = await Promise.all(
+          nodeCandidates.map(
+            async ({ prerequisiteNodeIds, candidate, completed }) => ({
+              ...candidate,
+              completed: await completed,
+              prerequisites: prerequisiteNodeIds.flatMap(
+                (id) =>
+                  candidateIdsByNode.get(id) ?? ["unavailable-prerequisite"],
+              ),
+            }),
+          ),
+        );
+        candidates.push(...resolved);
       }
       return candidates;
     },

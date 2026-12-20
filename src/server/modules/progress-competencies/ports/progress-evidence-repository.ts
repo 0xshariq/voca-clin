@@ -35,7 +35,10 @@ export interface ProgressEvidenceRepository {
     before?: Readonly<{ occurredAt: Date; id: string }>;
     limit: number;
   }): Promise<readonly ProgressEvidence[]>;
-  upsertProcessingState(state: EvidenceProcessingState): Promise<void>;
+  upsertProcessingState(
+    state: EvidenceProcessingState,
+    generation: number,
+  ): Promise<void>;
   listProcessingStates(input: {
     learnerUserId: string;
     state?: EvidenceProcessingState["state"];

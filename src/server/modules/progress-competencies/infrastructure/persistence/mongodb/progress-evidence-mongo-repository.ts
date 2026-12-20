@@ -116,13 +116,32 @@ export class ProgressEvidenceMongoRepository
     return documents.map(toEvidence);
   }
 
-  async upsertProcessingState(state: EvidenceProcessingState): Promise<void> {
+  async upsertProcessingState(
+    state: EvidenceProcessingState,
+    generation: number,
+  ): Promise<void> {
     await this.processing.updateOne(
       {
         learnerUserId: state.learnerUserId,
         sourceAttemptId: state.sourceAttemptId,
       },
-      { $set: state, $setOnInsert: { _id: new ObjectId() } },
+      // Match the unique source even for stale writers so they cannot trigger an insert.
+      [
+        {
+          $replaceWith: {
+            $cond: [
+              { $lte: [{ $ifNull: ["$generation", 0] }, generation] },
+              {
+                $mergeObjects: [
+                  "$$ROOT",
+                  { $literal: { ...state, generation } },
+                ],
+              },
+              "$$ROOT",
+            ],
+          },
+        },
+      ],
       { upsert: true },
     );
   }
@@ -175,8 +194,9 @@ export class ProgressEvidenceMongoRepository
           $setOnInsert: {
             _id: new ObjectId(),
             cursor: null,
-            revision: 0,
           },
+          // Expired leases can be replaced without advancing the cursor.
+          $inc: { revision: 1 },
         },
         { upsert: true, returnDocument: "after" },
       );

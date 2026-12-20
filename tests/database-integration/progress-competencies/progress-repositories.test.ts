@@ -69,6 +69,17 @@ describe("Phase 9 progress repositories", () => {
       at,
     });
     await goals.create(goal);
+    const lookup = { goalId: goal.id, learnerUserId };
+    const mutation = {
+      ...lookup,
+      expectedRevision: goal.revision,
+      title: "Edited title",
+    };
+    expect(await goals.findByIdForLearner(lookup)).toEqual(goal);
+    expect(await goals.findByIdForLearner(mutation)).toEqual(goal);
+    expect(
+      await goals.findByIdForLearner({ ...mutation, learnerUserId: "other" }),
+    ).toBeNull();
 
     const item = createEvidence();
     expect(await evidence.createOrGet(item)).toBe(true);
@@ -147,5 +158,45 @@ describe("Phase 9 progress repositories", () => {
     expect(
       await evidence.listForLearner({ learnerUserId, limit: 10 }),
     ).toHaveLength(2);
+  });
+
+  it("allows a retry to repair a failure and ignores late writes from the expired lease", async () => {
+    if (!testDatabase) throw new Error("The isolated database is unavailable.");
+    const evidence = new ProgressEvidenceMongoRepository(testDatabase.database);
+    const acquire = (token: string, time: Date) =>
+      evidence.acquireCheckpointLease({
+        learnerUserId,
+        token,
+        at: time,
+        expiresAt: new Date(time.getTime() + 1000),
+      });
+    const first = await acquire("first", at);
+    if (!first) throw new Error("Expected first lease");
+    const failure = {
+      learnerUserId,
+      sourceAttemptId: "attempt",
+      state: "failed",
+      reason: "processing_error",
+      updatedAt: at,
+    } as const;
+    await evidence.upsertProcessingState(failure, first.revision);
+    const later = new Date(at.getTime() + 1100);
+    const retry = await acquire("retry", later);
+    if (!retry) throw new Error("Expected replacement lease");
+    expect(retry.revision).toBeGreaterThan(first.revision);
+    const success = {
+      ...failure,
+      state: "recorded",
+      reason: null,
+      updatedAt: later,
+    } as const;
+    await evidence.upsertProcessingState(success, retry.revision);
+    await evidence.upsertProcessingState(
+      { ...failure, updatedAt: new Date(later.getTime() + 500) },
+      first.revision,
+    );
+    expect(
+      await evidence.listProcessingStates({ learnerUserId, limit: 10 }),
+    ).toEqual([success]);
   });
 });

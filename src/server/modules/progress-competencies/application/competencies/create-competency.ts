@@ -23,7 +23,7 @@ export async function createCompetency(
   });
   if (!(await dependencies.competencies.createFirstVersion(definition))) {
     throw new Error(
-      "A competency with this identifier or code already exists.",
+      "Check for a duplicate competency identifier or code, or a missing parent competency version.",
     );
   }
   return definition;

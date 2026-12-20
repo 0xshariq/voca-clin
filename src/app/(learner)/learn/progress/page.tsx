@@ -122,7 +122,7 @@ function makeSyncStatus(
     const hasMore = query.more === "1";
     if (processed === null || excluded === null || unresolved === null)
       return null;
-    return `Batch complete: ${processed} evidence records added, ${excluded} sources excluded, ${unresolved} unresolved.${hasMore ? " More sources remain; check again to continue." : ""}`;
+    return `Batch complete: ${processed} sources processed, ${excluded} sources excluded, ${unresolved} unresolved.${hasMore ? " More sources remain; check again to continue." : ""}`;
   }
   return null;
 }

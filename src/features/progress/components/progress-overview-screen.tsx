@@ -16,6 +16,7 @@ import type {
   EvidenceProcessingState,
   ProgressEvidence,
 } from "@/server/modules/progress-competencies";
+import { formatEvidenceLabel } from "../evidence-label";
 
 export function ProgressOverviewScreen({
   evidence,
@@ -100,7 +101,9 @@ export function ProgressOverviewScreen({
                   <Card>
                     <CardContent className="grid gap-3 pt-5 sm:grid-cols-[1fr_auto] sm:items-start">
                       <div>
-                        <p className="font-semibold">{evidenceTitle(item)}</p>
+                        <p className="wrap-anywhere font-semibold">
+                          {formatEvidenceLabel(item, false)}
+                        </p>
                         <p className="mt-1 text-sm text-muted-foreground">
                           Completed{" "}
                           <time dateTime={item.occurredAt.toISOString()}>
@@ -235,12 +238,6 @@ export function ProgressOverviewScreen({
       </section>
     </LearnerLearningShell>
   );
-}
-
-function evidenceTitle(evidence: ProgressEvidence): string {
-  const skill = evidence.skill ? ` · ${evidence.skill}` : "";
-  const part = evidence.itemId ? " · activity part" : "";
-  return `${evidence.activityType}${skill}${part}`;
 }
 
 function processingReason(reason: EvidenceProcessingState["reason"]): string {

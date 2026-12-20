@@ -2,6 +2,8 @@
 
 19 December 2026 · Supplied snapshot · [Scope](../scope.md) · [Decision register](open-decisions.md)
 
+> **Historical snapshot.** The [Phase 9 decision](decisions/phase-9-learning-progress.md) supersedes the implementation hold below for generic goals, factual evidence and prerequisite-aware paths. The current completion record is in [scope §27](../scope.md#27-phase-completion-record). The original findings remain here for traceability.
+
 ## Decision for review
 
 Keep the recorded milestone decisions in §27. **Review Phase 9 now, hold implementation until approved.** Canonical competency identity and hierarchy are the smallest separable review. Do not connect evidence intake simply because an attempt has a completion timestamp. Resolve qualifying events, versioned mappings and retry behavior first. Goal-specific paths need an actual goal owner. Assignment and staff work can follow the existing order if dependent capabilities remain unavailable in the meantime.

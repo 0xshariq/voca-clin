@@ -3,7 +3,7 @@
 **Document type:** Internal engineering implementation roadmap  
 **Project:** VocaClin  
 **Scope:** Release 1  
-**Status:** Phases 0–8 are complete for their reviewed or explicitly bounded scopes; Phase 5 is foundation-only, Phase 7 is complete at its approved backend-foundation boundary, and Phase 8 is complete at the owner-directed currently enabled personal-learning boundary. Open Phase 8 gates remain explicit and are not represented as delivered, approved, or waived.
+**Status:** Phases 0–9 are complete for their reviewed or explicitly bounded scopes; Phase 5 is foundation-only, Phase 7 is complete at its approved backend-foundation boundary, and Phase 8 is complete at the owner-directed currently enabled personal-learning boundary. Phase 9 covers generic learner goals, factual evidence and prerequisite-aware paths only. Independent gates remain open.
 **Stack direction:** One Next.js App Router application, TypeScript, Node.js, MongoDB and a separately executable Node.js worker
 
 ---
@@ -1418,6 +1418,7 @@ Do not create a generic recommendation engine or a persisted `learningPaths` col
 - `tests/unit/progress-competencies/proficiency-evidence.test.ts`
 - `tests/module-integration/progress-competencies/learning-evidence-ingestion.test.ts`
 - `tests/module-integration/learning/learning-path-generation.test.ts`
+- `tests/module-integration/learning/path-candidates.test.ts`
 - `tests/database-integration/progress-competencies/progress-repositories.test.ts`
 - `tests/e2e/learner/progress-and-learning-path.spec.ts`
 
@@ -1434,7 +1435,7 @@ Do not create a generic recommendation engine or a persisted `learningPaths` col
 
 ## 15.8 Bounded implementation record
 
-**Status:** Bounded logic implemented; test and verification results are recorded after the implementation review in [`docs/decisions/phase-9-learning-progress.md`](docs/decisions/phase-9-learning-progress.md). This is not a claim that every original Phase 9 exit criterion or independent Release 1 gate is satisfied.
+**Status:** Complete at the approved boundary on 2026-12-20. See the verification results and remaining gates in [`docs/decisions/phase-9-learning-progress.md`](docs/decisions/phase-9-learning-progress.md). This is not a claim that every original Phase 9 exit criterion or independent Release 1 gate is satisfied.
 
 - `learner-profile-goals` now owns generic learner goals, optimistic revisions, lifecycle operations, owner-scoped persistence and explicit many-to-many enrollment/evidence associations. Association revocation is retained as history. Goal completion is not exposed.
 - `progress-competencies` owns versioned hierarchical competency definitions, exact-source evidence mappings, per-source processing state, factual evidence and replayable checkpoint persistence. No production competencies or mappings are seeded, and no public mapping-authoring action is provided.
@@ -1442,7 +1443,7 @@ Do not create a generic recommendation engine or a persisted `learningPaths` col
 - The evidence consumer uses stable learner/source/competency/item identity, supports multiple mapping targets, bounded batches and retry/concurrency leases. Unverified or ineligible sources are excluded; absent exact mappings or competency definitions are surfaced as unresolved source checks. The user-triggered sync processes at most 50 source attempts per action and may be repeated.
 - Curriculum nodes support explicit prerequisite IDs with validation for duplicate, missing, self and cyclic references. Learning-path generation considers active personal enrollments linked to an active goal, exact published curriculum/activity versions, completion state and those explicit prerequisites. It does not use sort order or hierarchy as a prerequisite, and every returned item has a reason.
 - `/learn/goals` supports the generic goal lifecycle and explicit link/unlink of active personal enrollments and learner-owned evidence. `/learn/progress` shows factual evidence and processing states without score/proficiency claims. `/learn/learning-path` requires an owned active goal with linked learning and reports unavailable dependencies rather than inventing recommendations.
-- The routes use the existing responsive learner shell and design system. Dedicated UX Pilot images were not supplied; no placeholder page or unapproved sample content is used.
+- The responsive learner shell follows the [design inventory](docs/design-inventory.md). Both `designs/desktop/learner/` and `designs/mobile/learner/` include `learning-goals.png` and `progress.png`. The mockups’ templates, goal completion metrics, proficiency charts and achievements remain outside this milestone. Only `/learn/learning-path` has no dedicated reference.
 - `pnpm db:migrate:phase9` composes prior required migrations with goal and progress indexes. The command was added but not run against any shared database; migration execution remains an operational action requiring its own target verification and authorization.
 
 **Not implemented or still gated:** production academic definitions/mappings and their approval/permission workflow; evidence from listening, video, speaking, evaluation or placement sources; proficiency thresholds, estimates/confidence, evidence-backed state transitions or credentials; goal/curriculum completion criteria; institutional progress/reporting; media delivery, AI, and any unapproved catalog or launch content. SPEC-01–04, SPEC-07/08, SPEC-26, LEG-01 and the relevant content/media approvals retain their existing scope.
@@ -2451,7 +2452,7 @@ Use this table during implementation. Do not mark a phase complete on the basis 
 | 6 | Approved decisions recorded 2026-12-03 | Complete for reviewed foundation scope | `pnpm test`, `pnpm test:database`, `pnpm typecheck`, `pnpm exec biome check .`, `pnpm test:e2e` (7 passed), `pnpm build` | Yes — reviewed foundation criteria | Role-edit UI remains gated; SPEC-05/06/09/20 and later institution/reporting workflows remain open |
 | 7 | Backend-only foundation boundary approved 2026-12-10; completion at that boundary clarified 2026-12-12 | Complete for approved backend-foundation scope; follow-on capabilities remain open | `pnpm test` (136 passed), `pnpm test:database` (31 passed), `pnpm typecheck`, `pnpm lint`, `pnpm build` | Yes — approved bounded Phase 7 scope; full capability criteria in §13.8 are not all implemented | Follow-on dependencies: Phase 8 media/content delivery, Phase 14A staff/editorial access, Phase 15 release verification; see §13.9 and `docs/decisions/phase-7-foundation-boundaries.md`; no shared-database migration run |
 | 8 | Product scope, routes and activity taxonomy confirmed 2026-12-17; exact opaque publication-to-activity version mapping confirmed during implementation; bounded completion decision recorded 2026-12-18 | Complete at the owner-directed currently enabled personal-learning boundary; full-scope acceptance criteria and independent gates remain open | `pnpm test` (55 files/173 tests), `pnpm test:database` (12 files/45 tests), `pnpm typecheck`, `pnpm lint`, and `pnpm build` passed; `pnpm test:e2e` remains skipped at the user's direction because Chromium is unavailable | Yes — bounded milestone only; original §14.6 full-scope criteria are not all satisfied | See §14.6 for implementation status, open content/media/policy gates, later-phase ownership, unverified browser acceptance, and Phase 9 prerequisite assessment. No shared-database migration run |
-| 9 | Pending | — | — | — | |
+| 9 | Bounded scope approved 2026-12-19 and reviewed 2026-12-20 | Complete for generic goals, exact-source evidence and deterministic paths | 191 unit/module, 47 MongoDB and 8 Chromium tests passed, plus typecheck, lint and production build | Yes for the approved milestone only | See §15.8 and the [verification record](docs/decisions/phase-9-learning-progress.md). Authenticated browser journeys, mapping policy, academic interpretation and independent gates remain open. |
 | 10 | Pending | — | — | — | |
 | 11 | Pending | — | — | — | |
 | 12 | Pending | — | — | — | |
@@ -2460,4 +2461,4 @@ Use this table during implementation. Do not mark a phase complete on the basis 
 | 14B | Pending | — | — | — | Integrations and remaining journeys |
 | 15 | Pending | — | — | — | |
 
-**Current status (2026-12-18):** Phases 0–8 are complete for their approved/reviewed or explicitly bounded scopes; Phase 5 is foundation-only, Phase 6 is the organization/commercial foundation rather than the complete institutional experience, Phase 7 is complete at its approved backend-foundation boundary, and Phase 8 is complete at the owner-directed currently enabled personal-learning boundary. Phase 8's outstanding full-scope acceptance criteria and Phase 7's unimplemented full-capability criteria remain explicit dependencies and are not represented as complete. Phases 9–15 remain pending. Phase count is not a measure of Release 1 functionality. Independent company, legal, academic, operational, and later-phase approval gates remain open.
+**Current status (2026-12-20):** Phases 0–9 are complete for their approved/reviewed or explicitly bounded scopes; Phase 5 is foundation-only, Phase 6 is the organization/commercial foundation rather than the complete institutional experience, Phase 7 is complete at its approved backend-foundation boundary, and Phase 8 is complete at the owner-directed currently enabled personal-learning boundary. Phase 8's outstanding full-scope acceptance criteria and Phase 7's unimplemented full-capability criteria remain explicit dependencies and are not represented as complete. Phase 9 is complete within §15.8. Phases 10–15 remain pending. Phase count is not a measure of Release 1 functionality. Independent company, legal, academic, operational, and later-phase approval gates remain open.
