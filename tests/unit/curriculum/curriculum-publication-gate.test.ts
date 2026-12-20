@@ -117,6 +117,7 @@ describe("governance curriculum publication gate", () => {
           parentId: null,
           label: "Communication",
           sortOrder: 0,
+          prerequisiteNodeIds: [],
           content: [
             {
               module: "learning",
@@ -160,6 +161,7 @@ describe("governance curriculum publication gate", () => {
           parentId: null,
           label: "Communication",
           sortOrder: 0,
+          prerequisiteNodeIds: [],
           content: [
             {
               module: "learning",

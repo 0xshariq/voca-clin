@@ -66,6 +66,7 @@ export default async function LearnerPracticeActivityPage({
       activity={activity}
       attempt={resumed?.attempt ?? null}
       publishedVersionId={publishedVersionId}
+      mediaUnavailable={query.error === "media-unavailable"}
       completed={query.completed === "1"}
       error={
         query.error === "access" ||

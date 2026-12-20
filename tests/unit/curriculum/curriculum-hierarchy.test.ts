@@ -99,6 +99,48 @@ describe("curriculum hierarchy", () => {
     ).toThrow(CurriculumInvariantError);
   });
 
+  it("validates explicit prerequisite references independently of hierarchy", () => {
+    expect(() =>
+      createCurriculum({
+        id: "curriculum-prereq-missing",
+        name: "Missing prerequisite",
+        createdByUserId: "staff-1",
+        createdAt: at,
+        nodes: [
+          createCurriculumNode({
+            id: "lesson-1",
+            label: "One",
+            sortOrder: 0,
+            prerequisiteNodeIds: ["missing"],
+          }),
+        ],
+      }),
+    ).toThrow(CurriculumInvariantError);
+
+    expect(() =>
+      createCurriculum({
+        id: "curriculum-prereq-cycle",
+        name: "Prerequisite cycle",
+        createdByUserId: "staff-1",
+        createdAt: at,
+        nodes: [
+          createCurriculumNode({
+            id: "lesson-1",
+            label: "One",
+            sortOrder: 0,
+            prerequisiteNodeIds: ["lesson-2"],
+          }),
+          createCurriculumNode({
+            id: "lesson-2",
+            label: "Two",
+            sortOrder: 1,
+            prerequisiteNodeIds: ["lesson-1"],
+          }),
+        ],
+      }),
+    ).toThrow("Curriculum prerequisites cannot contain cycles.");
+  });
+
   it("creates a new draft version instead of modifying a published curriculum", () => {
     const draft = createCurriculum({
       id: "curriculum-1",

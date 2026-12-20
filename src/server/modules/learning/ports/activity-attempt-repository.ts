@@ -17,6 +17,17 @@ export interface ActivityAttemptRepository {
     learnerUserId: string;
     idempotencyKey: string;
   }): Promise<ActivityAttempt | null>;
+  listByLearnerPage(input: {
+    learnerUserId: string;
+    afterAttemptId: string | null;
+    limit: number;
+  }): Promise<
+    Readonly<{
+      attempts: readonly ActivityAttempt[];
+      nextCursor: string | null;
+      hasMore: boolean;
+    }>
+  >;
   createOrGet(
     attempt: ActivityAttempt,
   ): Promise<Readonly<{ attempt: ActivityAttempt; created: boolean }>>;

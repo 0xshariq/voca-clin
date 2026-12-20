@@ -8,6 +8,7 @@ export type CurriculumNode = Readonly<{
   parentId: string | null;
   label: string;
   sortOrder: number;
+  prerequisiteNodeIds: readonly string[];
   content: readonly PublishedContentReference[];
 }>;
 
@@ -24,12 +25,16 @@ export function createCurriculumNode(
     parentId?: string | null;
     label: string;
     sortOrder: number;
+    prerequisiteNodeIds?: readonly string[];
     content?: readonly PublishedContentReference[];
   }>,
 ): CurriculumNode {
   const id = input.id.trim();
   const parentId = input.parentId?.trim() || null;
   const label = input.label.trim();
+  const prerequisiteNodeIds = (input.prerequisiteNodeIds ?? []).map((value) =>
+    value.trim(),
+  );
 
   if (!id || (parentId !== null && parentId === id) || !label) {
     throw new CurriculumNodeInvariantError(
@@ -41,6 +46,14 @@ export function createCurriculumNode(
       "Curriculum node sort order must be a non-negative integer.",
     );
   }
+  if (
+    prerequisiteNodeIds.some((value) => !value || value === id) ||
+    new Set(prerequisiteNodeIds).size !== prerequisiteNodeIds.length
+  ) {
+    throw new CurriculumNodeInvariantError(
+      "Curriculum prerequisite node IDs must be unique valid references.",
+    );
+  }
 
   const content = (input.content ?? []).map(createPublishedContentReference);
   return Object.freeze({
@@ -48,6 +61,7 @@ export function createCurriculumNode(
     parentId,
     label,
     sortOrder: input.sortOrder,
+    prerequisiteNodeIds: Object.freeze(prerequisiteNodeIds),
     content: Object.freeze(content),
   });
 }

@@ -1,5 +1,6 @@
 import "server-only";
 
+import { createHash } from "node:crypto";
 import { getCurriculumRuntime } from "@/server/application/composition/curriculum";
 import { getGovernanceRuntime } from "@/server/application/composition/governance";
 import { getDatabase } from "@/server/infrastructure/persistence/mongodb";
@@ -12,6 +13,10 @@ import {
 import type { Curriculum } from "@/server/modules/curriculum/domain/curriculum/curriculum";
 import type { PublishedContentReference } from "@/server/modules/curriculum/domain/curriculum/published-content-reference";
 import { isContentVersionPublished } from "@/server/modules/governance";
+import type {
+  LearningPathCandidate,
+  LearningPathCandidates,
+} from "@/server/modules/learning";
 import {
   ActivityAttemptMongoRepository,
   completeActivityAttempt,
@@ -19,6 +24,7 @@ import {
   getLearningContent,
   LearningActivityMongoRepository,
   LearningEnrolmentMongoRepository,
+  listLearningEvidenceSources,
   resumeActivityAttempt,
   saveActivityResponse,
   startActivityAttempt,
@@ -64,7 +70,25 @@ export async function getLearningDeliveryRuntime() {
     return isContentVersionPublished(reference, governanceRuntime);
   };
 
-  const isDeliverableCurriculum = async (curriculum: Curriculum) => {
+  const resolveReference = async (reference: PublishedContentReference) => {
+    const [published, activity] = await Promise.all([
+      isPublishedReference(reference),
+      activityRepository.findByPublishedVersion({
+        activityId: reference.contentId,
+        publishedVersionId: reference.versionId,
+      }),
+    ]);
+    return published &&
+      activity?.activity.content.id === reference.contentId &&
+      activity.publishedVersionId === reference.versionId
+      ? activity
+      : null;
+  };
+
+  const isDeliverableCurriculum = async (
+    curriculum: Curriculum,
+    resolve = resolveReference,
+  ) => {
     const references = curriculum.nodes.flatMap((node) => node.content);
     if (
       curriculum.status !== "published" ||
@@ -75,35 +99,21 @@ export async function getLearningDeliveryRuntime() {
     ) {
       return false;
     }
-    const referenceStatuses = await Promise.all(
-      references.map(async (reference) => {
-        const [published, activity] = await Promise.all([
-          isPublishedReference(reference),
-          activityRepository.findByPublishedVersion({
-            activityId: reference.contentId,
-            publishedVersionId: reference.versionId,
-          }),
-        ]);
-        return (
-          published && activity?.activity.content.id === reference.contentId
-        );
-      }),
-    );
-    return (
-      referenceStatuses.length === references.length &&
-      referenceStatuses.every(Boolean)
-    );
+    return (await Promise.all(references.map(resolve))).every(Boolean);
   };
 
-  const getDeliverableCurriculum = async (input: {
-    curriculumId: string;
-    curriculumVersion: number;
-  }) => {
+  const getDeliverableCurriculum = async (
+    input: {
+      curriculumId: string;
+      curriculumVersion: number;
+    },
+    resolve = resolveReference,
+  ) => {
     const curriculum = await getPublishedCurriculumVersion(
       { id: input.curriculumId, version: input.curriculumVersion },
       { repository: curriculumRuntime.curricula },
     );
-    return curriculum && (await isDeliverableCurriculum(curriculum))
+    return curriculum && (await isDeliverableCurriculum(curriculum, resolve))
       ? curriculum
       : null;
   };
@@ -286,6 +296,199 @@ export async function getLearningDeliveryRuntime() {
         nextCursor: hasMore
           ? (activities[activities.length - 1]?.activity.content.id ?? null)
           : null,
+      };
+    },
+    async listEvidenceSources(input: {
+      learnerUserId: string;
+      afterSourceId: string | null;
+      limit: number;
+    }) {
+      return listLearningEvidenceSources(
+        {
+          learnerUserId: input.learnerUserId,
+          afterAttemptId: input.afterSourceId,
+          limit: input.limit,
+        },
+        { attempts, activities: activityRepository },
+      );
+    },
+    async listActivePersonalEnrolments(learnerUserId: string) {
+      const active = await enrolments.listActiveForLearner(learnerUserId);
+      const personal = active.filter(
+        (enrolment) => enrolment.context.kind === "personal",
+      );
+      return Promise.all(
+        personal.map(async (enrolment) => {
+          const curriculum = await getDeliverableCurriculum({
+            curriculumId: enrolment.curriculumId,
+            curriculumVersion: enrolment.curriculumVersion,
+          });
+          return curriculum
+            ? {
+                id: enrolment.id,
+                curriculumId: curriculum.id,
+                curriculumVersion: curriculum.version,
+                curriculumName: curriculum.name,
+              }
+            : null;
+        }),
+      ).then((items) => items.filter((item) => item !== null));
+    },
+    async listPathCandidates(input: {
+      learnerUserId: string;
+      enrolmentIds: readonly string[];
+    }): Promise<LearningPathCandidates> {
+      if (
+        input.enrolmentIds.length === 0 ||
+        !(await hasPersonalLearningAccess(input.learnerUserId))
+      ) {
+        return {
+          candidates: [],
+          hasUnavailableLearning: input.enrolmentIds.length > 0,
+        };
+      }
+      // Only share publication reads within this learner's path request.
+      const activities = new Map<string, ReturnType<typeof resolveReference>>();
+      const resolveOnce = (reference: PublishedContentReference) => {
+        const key = JSON.stringify([reference.contentId, reference.versionId]);
+        const existing = activities.get(key);
+        if (existing) return existing;
+        const pending = resolveReference(reference);
+        activities.set(key, pending);
+        return pending;
+      };
+      const curricula = new Map<
+        string,
+        ReturnType<typeof getDeliverableCurriculum>
+      >();
+      const selectedEnrolments = await Promise.all(
+        [...new Set(input.enrolmentIds)].map(async (enrolmentId) => {
+          const enrolment = await enrolments.findByIdForLearner({
+            enrolmentId,
+            learnerUserId: input.learnerUserId,
+          });
+          if (
+            !enrolment ||
+            enrolment.status !== "active" ||
+            enrolment.context.kind !== "personal"
+          ) {
+            return null;
+          }
+          const { curriculumId, curriculumVersion } = enrolment;
+          const key = JSON.stringify([curriculumId, curriculumVersion]);
+          const pending =
+            curricula.get(key) ??
+            getDeliverableCurriculum(
+              { curriculumId, curriculumVersion },
+              resolveOnce,
+            );
+          curricula.set(key, pending);
+          const curriculum = await pending;
+          return curriculum ? { enrolment, curriculum } : null;
+        }),
+      );
+      const contexts = selectedEnrolments
+        .filter((context) => context !== null)
+        .sort(
+          (first, second) =>
+            first.curriculum.id.localeCompare(second.curriculum.id) ||
+            first.curriculum.version - second.curriculum.version ||
+            first.enrolment.id.localeCompare(second.enrolment.id),
+        );
+      const candidates: LearningPathCandidate[] = [];
+      let curriculumOrder = 0;
+      for (const { enrolment, curriculum } of contexts) {
+        const nodes = [...curriculum.nodes].sort(
+          (first, second) =>
+            first.sortOrder - second.sortOrder ||
+            first.id.localeCompare(second.id),
+        );
+        const candidateIdsByNode = new Map<string, string[]>();
+        const nodeCandidates: Array<{
+          prerequisiteNodeIds: readonly string[];
+          candidate: Omit<LearningPathCandidate, "completed" | "prerequisites">;
+          completed: Promise<boolean>;
+        }> = [];
+        const completions = new Map<string, Promise<boolean>>();
+        for (const node of nodes) {
+          const seen = new Set<string>();
+          for (const reference of node.content) {
+            // Membership and publication were checked for every reference above.
+            const exact = await resolveOnce(reference);
+            if (!exact) continue;
+            const content = exact.activity.content;
+            const candidateSourceId = [
+              enrolment.id,
+              curriculum.id,
+              curriculum.version,
+              node.id,
+              content.id,
+              exact.publishedVersionId,
+            ].join("\u0000");
+            const candidateId = `path_${createHash("sha256")
+              .update(candidateSourceId)
+              .digest("hex")}`;
+            if (seen.has(candidateId)) continue;
+            seen.add(candidateId);
+            const activityKey = JSON.stringify([
+              content.id,
+              exact.publishedVersionId,
+            ]);
+            const completed =
+              completions.get(activityKey) ??
+              attempts.hasCompletedActivity({
+                learnerUserId: input.learnerUserId,
+                activityId: content.id,
+                activityVersion: content.version,
+                publishedVersionId: exact.publishedVersionId,
+                learningEnrolmentId: enrolment.id,
+                organizationAssignmentId: null,
+              });
+            completions.set(activityKey, completed);
+            const candidate = {
+              id: candidateId,
+              activityId: content.id,
+              publishedVersionId: exact.publishedVersionId,
+              title:
+                content.title.trim().slice(0, 500).trimEnd() ||
+                "Untitled activity",
+              curriculumId: curriculum.id,
+              curriculumVersion: curriculum.version,
+              nodeId: node.id,
+              curriculumOrder,
+              eligible:
+                content.type !== "listening" &&
+                content.type !== "video" &&
+                content.type !== "speaking_practice",
+            };
+            const nodeIds = candidateIdsByNode.get(node.id) ?? [];
+            nodeIds.push(candidateId);
+            candidateIdsByNode.set(node.id, nodeIds);
+            nodeCandidates.push({
+              prerequisiteNodeIds: node.prerequisiteNodeIds,
+              candidate,
+              completed,
+            });
+            curriculumOrder += 1;
+          }
+        }
+        const resolved = await Promise.all(
+          nodeCandidates.map(
+            async ({ prerequisiteNodeIds, candidate, completed }) => ({
+              ...candidate,
+              completed: await completed,
+              prerequisites: prerequisiteNodeIds.flatMap(
+                (id) =>
+                  candidateIdsByNode.get(id) ?? ["unavailable-prerequisite"],
+              ),
+            }),
+          ),
+        );
+        candidates.push(...resolved);
+      }
+      return {
+        candidates,
+        hasUnavailableLearning: contexts.length !== selectedEnrolments.length,
       };
     },
     async enrol(input: {

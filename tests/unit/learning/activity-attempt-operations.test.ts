@@ -75,6 +75,11 @@ function createDependencies(
     ),
   };
   const attempts = {
+    listByLearnerPage: vi.fn(async () => ({
+      attempts: [],
+      nextCursor: null,
+      hasMore: false,
+    })),
     findByIdForLearner: vi
       .fn(async () => attempt)
       .mockResolvedValueOnce(attempt)
@@ -299,4 +304,33 @@ describe("activity attempt application operations", () => {
     ).rejects.toMatchObject({ code: "CONFLICT" });
     expect(draftRace.activities.getForLearner).toHaveBeenCalledTimes(2);
   });
+});
+
+it("keeps a media attempt open when completion verification is unavailable", async () => {
+  const attempt = { ...createAttempt(), activityType: "listening" as const };
+  const activity = createLearningActivity({
+    content: {
+      ...content,
+      type: "listening",
+      payload: {
+        audio: { mediaId: "audio-1", version: 1 },
+        instructions: "Listen carefully.",
+      },
+    },
+  });
+  const dependencies = createDependencies({
+    attempt,
+    activity: { activity, publishedVersionId },
+  });
+  await expect(
+    completeAttempt(
+      {
+        attemptId: attempt.id,
+        learnerUserId: attempt.learnerUserId,
+        expectedRevision: attempt.revision,
+      },
+      dependencies,
+    ),
+  ).rejects.toMatchObject({ code: "UNAVAILABLE" });
+  expect(dependencies.attempts.updateIfRevision).not.toHaveBeenCalled();
 });

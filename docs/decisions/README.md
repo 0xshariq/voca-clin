@@ -39,6 +39,10 @@ Do not mark a technical choice accepted merely because it appears in a proposal.
 
 [Personal learning milestone](phase-8-learning-delivery.md). See [audit and unresolved handoffs](../release-1-audit.md) before reviewing Phase 9.
 
+## Phase 9
+
+[Learning goals, factual evidence and prerequisite-aware paths](phase-9-learning-progress.md) records the approved scope and remaining gates.
+
 ## Decision register
 
 The working register and gates are in [`open-decisions.md`](../open-decisions.md). Phase 0 documentation is a review package, not evidence that every proposed architecture choice or release phase has been approved.

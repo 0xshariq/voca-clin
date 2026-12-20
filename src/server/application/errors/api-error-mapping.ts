@@ -28,6 +28,10 @@ const publicErrors: Record<
     status: 409,
     message: "The request conflicts with the current resource state.",
   },
+  [applicationErrorCodes.unavailable]: {
+    status: 503,
+    message: "The requested capability is not currently available.",
+  },
   [applicationErrorCodes.internal]: {
     status: 500,
     message: "An unexpected error occurred.",

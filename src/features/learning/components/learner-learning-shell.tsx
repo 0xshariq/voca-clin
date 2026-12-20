@@ -1,9 +1,12 @@
 import {
   BookOpen,
+  ChartNoAxesColumnIncreasing,
   ClipboardList,
   LockKeyhole,
   Menu,
+  Milestone,
   Settings2,
+  Target,
 } from "lucide-react";
 import type { ReactNode } from "react";
 import { AppBrand } from "@/components/shell/app-brand";
@@ -12,6 +15,13 @@ import { Card, CardContent } from "@/components/ui/card";
 const links = [
   { href: "/learn/courses", label: "Courses", icon: BookOpen },
   { href: "/learn/practice", label: "Practice", icon: ClipboardList },
+  { href: "/learn/goals", label: "Goals", icon: Target },
+  { href: "/learn/learning-path", label: "Learning path", icon: Milestone },
+  {
+    href: "/learn/progress",
+    label: "Progress",
+    icon: ChartNoAxesColumnIncreasing,
+  },
   { href: "/learn/settings", label: "Profile & Settings", icon: Settings2 },
 ] as const;
 

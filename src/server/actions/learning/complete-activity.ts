@@ -49,7 +49,12 @@ export async function completeLearningActivityAction(
     if (!(caught instanceof ApplicationError)) throw caught;
     error = caught;
   }
-  const result = error ? "error=complete" : "completed=1";
+  const result =
+    error?.code === "UNAVAILABLE"
+      ? "error=media-unavailable"
+      : error
+        ? "error=complete"
+        : "completed=1";
   redirect(
     `${input.data.returnTo}${input.data.returnTo.includes("?") ? "&" : "?"}${result}`,
   );

@@ -5,6 +5,9 @@ export { startActivityAttempt } from "./application/activity/start-activity-atte
 export { getLearningContent } from "./application/delivery/get-learning-content";
 export { enrolInLearningResource } from "./application/enrolment/enrol-in-learning-resource";
 export { withdrawLearningEnrolment } from "./application/enrolment/withdraw-learning-enrolment";
+export { listLearningEvidenceSources } from "./application/evidence/list-evidence-sources";
+export { explainLearningRecommendation } from "./application/learning-path/explain-learning-recommendation";
+export { generateLearningPath } from "./application/learning-path/generate-learning-path";
 export {
   type ActivityAttempt,
   ActivityAttemptConflictError,
@@ -56,6 +59,11 @@ export {
   type LearningEnrolmentStatus,
   withdrawLearningEnrolment as withdrawLearningEnrolmentDomain,
 } from "./domain/enrolment/learning-enrolment";
+export {
+  generateLearningPathRecommendations,
+  type LearningPathCandidate,
+  type LearningPathRecommendation,
+} from "./domain/learning-path/learning-path-recommendation";
 export { ActivityAttemptMongoRepository } from "./infrastructure/persistence/mongodb/activity-attempt-mongo-repository";
 export { LearningActivityMongoRepository } from "./infrastructure/persistence/mongodb/learning-activity-mongo-repository";
 export { LearningEnrolmentMongoRepository } from "./infrastructure/persistence/mongodb/learning-enrolment-mongo-repository";
@@ -69,6 +77,12 @@ export type {
   LearningActivityVersion,
 } from "./ports/learning-activity-repository";
 export type { LearningGoalReader } from "./ports/learning-goal-reader";
+export type {
+  GoalLearningPathContext,
+  LearningPathCandidateReader,
+  LearningPathCandidates,
+  LearningPathGoalReader,
+} from "./ports/learning-path-readers";
 export type {
   LearningEnrolmentIdentity,
   LearningRepository,
