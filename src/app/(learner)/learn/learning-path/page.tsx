@@ -39,6 +39,7 @@ export default async function LearnerLearningPathPage({
   return (
     <LearningPathView
       available={path?.available ?? false}
+      hasUnavailableLearning={path?.hasUnavailableLearning ?? false}
       goals={goals}
       reason={path?.reason ?? null}
       recommendations={path?.recommendations ?? []}

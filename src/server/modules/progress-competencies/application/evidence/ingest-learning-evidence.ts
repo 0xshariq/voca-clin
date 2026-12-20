@@ -68,6 +68,7 @@ export async function ingestLearningEvidenceBatch(
           source,
           dependencies,
           checkpoint.revision,
+          token,
         );
         counts[result]++;
       } catch {
@@ -140,6 +141,7 @@ async function processSource(
     createId?: () => string;
   }>,
   generation: number,
+  token: string,
 ): Promise<"processed" | "excluded" | "unresolved"> {
   const at = dependencies.now?.() ?? new Date();
   if (!source.completedAt || !source.sourceVersionVerified) {
@@ -226,7 +228,7 @@ async function processSource(
     if (evidenceRecords.length === 0) continue;
     generated += evidenceRecords.length;
     for (const evidence of evidenceRecords) {
-      await dependencies.evidence.createOrGet(evidence);
+      await dependencies.evidence.createOrGet(evidence, { token, generation });
     }
   }
   await recordState(dependencies.evidence, generation, {

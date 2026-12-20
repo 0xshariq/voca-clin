@@ -126,6 +126,31 @@ describe("activity attempt persistence", () => {
         expectedRevision: 0,
       }),
     ).toBe(false);
+    const later = createAttempt("retry", new Date(at.getTime() + 3000));
+    await repository.createOrGet(later);
+    const context = {
+      learnerUserId: initial.learnerUserId,
+      activityId: initial.activityId,
+      activityVersion: initial.activityVersion,
+      publishedVersionId: initial.publishedVersionId,
+      learningEnrolmentId: initial.learningEnrolmentId,
+      organizationAssignmentId: null,
+    };
+    expect((await repository.findLatestForActivity(context))?.id).toBe(
+      later.id,
+    );
+    expect(await repository.hasCompletedActivity(context)).toBe(true);
+    for (const mismatch of [
+      { learnerUserId: "other" },
+      { learningEnrolmentId: "other" },
+      { publishedVersionId: "other" },
+      { activityVersion: 2 },
+      { organizationAssignmentId: "other" },
+    ]) {
+      expect(
+        await repository.hasCompletedActivity({ ...context, ...mismatch }),
+      ).toBe(false);
+    }
   });
 
   it("does not expose attempts to another learner", async () => {

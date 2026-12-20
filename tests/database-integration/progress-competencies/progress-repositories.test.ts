@@ -2,7 +2,11 @@ import { randomUUID } from "node:crypto";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { phase9Migrations } from "@/server/application/composition/phase-9-migrations";
 import { runMigrations } from "@/server/infrastructure/persistence/mongodb/migration-runner";
-import { createLearningGoal } from "@/server/modules/learner-profile-goals/domain/goals/learning-goal";
+import { associateLearningRecordWithGoal } from "@/server/modules/learner-profile-goals/application/goals/associate-learning-record-with-goal";
+import {
+  archiveLearningGoal,
+  createLearningGoal,
+} from "@/server/modules/learner-profile-goals/domain/goals/learning-goal";
 import {
   GoalLearningAssociationMongoRepository,
   LearningGoalMongoRepository,
@@ -81,18 +85,26 @@ describe("Phase 9 progress repositories", () => {
       await goals.findByIdForLearner({ ...mutation, learnerUserId: "other" }),
     ).toBeNull();
 
+    const checkpoint = await evidence.acquireCheckpointLease({
+      learnerUserId,
+      token: "initial",
+      at: new Date(),
+      expiresAt: new Date(Date.now() + 60000),
+    });
+    if (!checkpoint) throw new Error("Expected a lease");
+    const lease = { token: "initial", generation: checkpoint.revision };
     const item = createEvidence();
-    expect(await evidence.createOrGet(item)).toBe(true);
-    expect(await evidence.createOrGet({ ...item, id: randomUUID() })).toBe(
-      false,
-    );
+    expect(await evidence.createOrGet(item, lease)).toBe(true);
+    expect(
+      await evidence.createOrGet({ ...item, id: randomUUID() }, lease),
+    ).toBe(false);
     const newerItem = {
       ...createEvidence(),
       sourceAttemptId: "attempt-phase9-2",
       occurredAt: new Date(at.getTime() + 2_000),
       recordedAt: new Date(at.getTime() + 2_000),
     };
-    expect(await evidence.createOrGet(newerItem)).toBe(true);
+    expect(await evidence.createOrGet(newerItem, lease)).toBe(true);
     expect(
       await evidence.findByIdForLearner({
         evidenceId: item.id,
@@ -198,5 +210,92 @@ describe("Phase 9 progress repositories", () => {
     expect(
       await evidence.listProcessingStates({ learnerUserId, limit: 10 }),
     ).toEqual([success]);
+  });
+
+  it("rejects publication after lease handoff even when the successor failed", async () => {
+    if (!testDatabase) throw new Error("The isolated database is unavailable.");
+    const evidence = new ProgressEvidenceMongoRepository(testDatabase.database);
+    const item = createEvidence();
+    const now = new Date();
+    const first = await evidence.acquireCheckpointLease({
+      learnerUserId,
+      token: "old",
+      at: new Date(now.getTime() - 60000),
+      expiresAt: new Date(now.getTime() - 1000),
+    });
+    if (!first) throw new Error("Expected original lease");
+    const stale = { token: "old", generation: first.revision };
+    await expect(evidence.createOrGet(item, stale)).rejects.toThrow(/lease/);
+    const second = await evidence.acquireCheckpointLease({
+      learnerUserId,
+      token: "new",
+      at: now,
+      expiresAt: new Date(now.getTime() + 60000),
+    });
+    if (!second) throw new Error("Expected replacement lease");
+    await evidence.upsertProcessingState(
+      {
+        learnerUserId,
+        sourceAttemptId: item.sourceAttemptId,
+        state: "failed",
+        reason: "processing_error",
+        updatedAt: now,
+      },
+      second.revision,
+    );
+    await expect(evidence.createOrGet(item, stale)).rejects.toThrow(/lease/);
+    await expect(
+      evidence.createOrGet(item, { token: "new", generation: first.revision }),
+    ).rejects.toThrow(/lease/);
+    await expect(
+      evidence.createOrGet(item, { token: "old", generation: second.revision }),
+    ).rejects.toThrow(/lease/);
+    expect(await evidence.listForLearner({ learnerUserId, limit: 10 })).toEqual(
+      [],
+    );
+    expect(
+      await evidence.findByIdForLearner({ learnerUserId, evidenceId: item.id }),
+    ).toBeNull();
+  });
+
+  it("rejects a link when the goal is archived during record authorization", async () => {
+    if (!testDatabase) throw new Error("The isolated database is unavailable.");
+    const goals = new LearningGoalMongoRepository(testDatabase.database);
+    const associations = new GoalLearningAssociationMongoRepository(
+      testDatabase.database,
+    );
+    const goal = createLearningGoal({
+      id: randomUUID(),
+      learnerUserId,
+      title: "Reading",
+      at,
+    });
+    await goals.create(goal);
+    const owner = { learnerUserId, goalId: goal.id };
+    await expect(
+      associateLearningRecordWithGoal(
+        { ...owner, record: { type: "enrolment", id: "course" } },
+        {
+          goals,
+          associations,
+          authorizer: {
+            async canAssociate() {
+              expect(
+                await goals.updateIfRevision({
+                  goal: archiveLearningGoal(
+                    goal,
+                    goal.revision,
+                    new Date(at.getTime() + 1),
+                  ),
+                  expectedRevision: goal.revision,
+                }),
+              ).toBe(true);
+              return true;
+            },
+          },
+        },
+      ),
+    ).rejects.toMatchObject({ code: "NOT_FOUND" });
+    expect(await associations.listForGoal(owner)).toEqual([]);
   });
 });

@@ -49,7 +49,10 @@ describe("learning path generation", () => {
         },
         candidates: {
           async listForGoal() {
-            return [first, second];
+            return {
+              candidates: [first, second],
+              hasUnavailableLearning: false,
+            };
           },
         },
       },
@@ -119,7 +122,10 @@ describe("learning path generation", () => {
         },
         candidates: {
           async listForGoal() {
-            return [{ ...root, prerequisites: ["missing-candidate"] }];
+            return {
+              candidates: [{ ...root, prerequisites: ["missing-candidate"] }],
+              hasUnavailableLearning: false,
+            };
           },
         },
       },
@@ -130,6 +136,58 @@ describe("learning path generation", () => {
       reason: "no_eligible_next_activity",
       recommendations: [],
     });
+  });
+
+  it("retains verified recommendations alongside a generic unavailable indication", async () => {
+    const result = await generateLearningPath(
+      { learnerUserId: "owner", goalId: "goal" },
+      {
+        goals: {
+          async findForLearner() {
+            return {
+              id: "goal",
+              status: "active",
+              enrollmentIds: ["verified", "unavailable"],
+            };
+          },
+        },
+        candidates: {
+          async listForGoal() {
+            return { candidates: [root], hasUnavailableLearning: true };
+          },
+        },
+      },
+    );
+    expect(result).toMatchObject({
+      available: true,
+      hasUnavailableLearning: true,
+      recommendations: [{ candidate: root }],
+    });
+    expect(JSON.stringify(result)).not.toContain('"unavailable"');
+  });
+
+  it("preserves long node IDs and checks ancestors even through completed activities", () => {
+    const middle = { ...next, completed: true };
+    const last = {
+      ...next,
+      id: "final",
+      nodeId: "long-node".repeat(40),
+      prerequisites: [middle.id],
+    };
+    const path = (ancestors: LearningPathCandidate[]) =>
+      generateLearningPathRecommendations([last, middle, ...ancestors]);
+    expect(path([])).toEqual([]);
+    expect(path([{ ...root, eligible: false, completed: true }])).toEqual([]);
+    expect(path([root])).toMatchObject([
+      {
+        candidate: root,
+        reason: "required_prerequisite",
+        prerequisiteFor: last.id,
+      },
+    ]);
+    expect(path([{ ...root, completed: true }])).toMatchObject([
+      { candidate: last },
+    ]);
   });
 
   it("does not produce paths for paused goals", async () => {

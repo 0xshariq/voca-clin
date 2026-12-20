@@ -80,6 +80,7 @@ export type { LearningGoalReader } from "./ports/learning-goal-reader";
 export type {
   GoalLearningPathContext,
   LearningPathCandidateReader,
+  LearningPathCandidates,
   LearningPathGoalReader,
 } from "./ports/learning-path-readers";
 export type {

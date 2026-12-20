@@ -46,28 +46,47 @@ export class ProgressEvidenceMongoRepository
   private readonly processing: Collection<ProcessingDocument>;
   private readonly checkpoints: Collection<CheckpointDocument>;
 
-  constructor(database: Db) {
+  constructor(private readonly database: Db) {
     this.evidence = database.collection(progressEvidenceCollectionName);
     this.processing = database.collection(evidenceProcessingCollectionName);
     this.checkpoints = database.collection(evidenceCheckpointCollectionName);
   }
 
-  async createOrGet(evidence: ProgressEvidence): Promise<boolean> {
-    try {
-      await this.evidence.insertOne({ _id: new ObjectId(), ...evidence });
-      return true;
-    } catch (error) {
-      if (!isDuplicateKeyError(error)) throw error;
-      const existing = await this.evidence.findOne({
-        learnerUserId: evidence.learnerUserId,
-        sourceAttemptId: evidence.sourceAttemptId,
-        competencyId: evidence.competencyId,
-        itemId: evidence.itemId,
-        classification: evidence.classification,
-      });
-      if (!existing) throw error;
-      return false;
-    }
+  async createOrGet(
+    evidence: ProgressEvidence,
+    lease: { token: string; generation: number },
+  ): Promise<boolean> {
+    return this.database.client.withSession((session) =>
+      session.withTransaction(async () => {
+        // Serialize publication with lease replacement on the same checkpoint document.
+        const guard = await this.checkpoints.updateOne(
+          {
+            learnerUserId: evidence.learnerUserId,
+            leaseToken: lease.token,
+            revision: lease.generation,
+            $expr: { $gt: ["$leaseExpiresAt", "$$NOW"] },
+          },
+          { $inc: { publicationRevision: 1 } },
+          { session },
+        );
+        if (!guard.matchedCount)
+          throw new Error(
+            "The evidence processing lease is no longer current.",
+          );
+        const result = await this.evidence.updateOne(
+          {
+            learnerUserId: evidence.learnerUserId,
+            sourceAttemptId: evidence.sourceAttemptId,
+            competencyId: evidence.competencyId,
+            itemId: evidence.itemId,
+            classification: evidence.classification,
+          },
+          { $setOnInsert: { _id: new ObjectId(), ...evidence } },
+          { session, upsert: true },
+        );
+        return result.upsertedCount === 1;
+      }),
+    );
   }
 
   async findByIdForLearner(input: {

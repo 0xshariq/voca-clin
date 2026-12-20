@@ -25,7 +25,10 @@ export type EvidenceCheckpoint = Readonly<{
 }>;
 
 export interface ProgressEvidenceRepository {
-  createOrGet(evidence: ProgressEvidence): Promise<boolean>;
+  createOrGet(
+    evidence: ProgressEvidence,
+    lease: { token: string; generation: number },
+  ): Promise<boolean>;
   findByIdForLearner(input: {
     evidenceId: string;
     learnerUserId: string;

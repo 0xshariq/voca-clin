@@ -18,6 +18,7 @@ export async function generateLearningPath(
 ): Promise<
   Readonly<{
     available: boolean;
+    hasUnavailableLearning: boolean;
     reason:
       | "goal_unavailable"
       | "goal_not_active"
@@ -37,6 +38,7 @@ export async function generateLearningPath(
   if (goal.status !== "active") {
     return Object.freeze({
       available: false,
+      hasUnavailableLearning: false,
       reason: "goal_not_active",
       recommendations: Object.freeze([]),
     });
@@ -44,17 +46,20 @@ export async function generateLearningPath(
   if (goal.enrollmentIds.length === 0) {
     return Object.freeze({
       available: false,
+      hasUnavailableLearning: false,
       reason: "no_linked_learning",
       recommendations: Object.freeze([]),
     });
   }
-  const candidates = await dependencies.candidates.listForGoal({
-    ...input,
-    goal,
-  });
+  const { candidates, hasUnavailableLearning } =
+    await dependencies.candidates.listForGoal({
+      ...input,
+      goal,
+    });
   const recommendations = generateLearningPathRecommendations(candidates);
   return Object.freeze({
     available: recommendations.length > 0,
+    hasUnavailableLearning,
     reason: recommendations.length === 0 ? "no_eligible_next_activity" : null,
     recommendations,
   });

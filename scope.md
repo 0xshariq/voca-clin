@@ -1419,6 +1419,8 @@ Do not create a generic recommendation engine or a persisted `learningPaths` col
 - `tests/module-integration/progress-competencies/learning-evidence-ingestion.test.ts`
 - `tests/module-integration/learning/learning-path-generation.test.ts`
 - `tests/module-integration/learning/path-candidates.test.ts`
+- `tests/module-integration/learner-profile-goals/goal-association-retry.test.ts`
+- `tests/database-integration/learning/activity-attempt-repository.test.ts`
 - `tests/database-integration/progress-competencies/progress-repositories.test.ts`
 - `tests/e2e/learner/progress-and-learning-path.spec.ts`
 
@@ -1434,6 +1436,8 @@ Do not create a generic recommendation engine or a persisted `learningPaths` col
 - Every recommendation has an understandable reason and respects applicable prerequisites.
 
 ## 15.8 Bounded implementation record
+
+**Full-review follow-up.** On `phase-9-implementation`, evidence publication and goal link writes now check ownership in MongoDB transactions. Paths retain exact historical completion, validate the entire prerequisite chain and disclose unavailable linked learning alongside verified suggestions. See the [Phase 9 record](docs/decisions/phase-9-learning-progress.md) for implementation details. The follow-up passed all checks recorded in §27.
 
 **Status:** Complete at the approved boundary on 2026-12-20. See the verification results and remaining gates in [`docs/decisions/phase-9-learning-progress.md`](docs/decisions/phase-9-learning-progress.md). This is not a claim that every original Phase 9 exit criterion or independent Release 1 gate is satisfied.
 
@@ -2452,7 +2456,7 @@ Use this table during implementation. Do not mark a phase complete on the basis 
 | 6 | Approved decisions recorded 2026-12-03 | Complete for reviewed foundation scope | `pnpm test`, `pnpm test:database`, `pnpm typecheck`, `pnpm exec biome check .`, `pnpm test:e2e` (7 passed), `pnpm build` | Yes — reviewed foundation criteria | Role-edit UI remains gated; SPEC-05/06/09/20 and later institution/reporting workflows remain open |
 | 7 | Backend-only foundation boundary approved 2026-12-10; completion at that boundary clarified 2026-12-12 | Complete for approved backend-foundation scope; follow-on capabilities remain open | `pnpm test` (136 passed), `pnpm test:database` (31 passed), `pnpm typecheck`, `pnpm lint`, `pnpm build` | Yes — approved bounded Phase 7 scope; full capability criteria in §13.8 are not all implemented | Follow-on dependencies: Phase 8 media/content delivery, Phase 14A staff/editorial access, Phase 15 release verification; see §13.9 and `docs/decisions/phase-7-foundation-boundaries.md`; no shared-database migration run |
 | 8 | Product scope, routes and activity taxonomy confirmed 2026-12-17; exact opaque publication-to-activity version mapping confirmed during implementation; bounded completion decision recorded 2026-12-18 | Complete at the owner-directed currently enabled personal-learning boundary; full-scope acceptance criteria and independent gates remain open | `pnpm test` (55 files/173 tests), `pnpm test:database` (12 files/45 tests), `pnpm typecheck`, `pnpm lint`, and `pnpm build` passed; `pnpm test:e2e` remains skipped at the user's direction because Chromium is unavailable | Yes — bounded milestone only; original §14.6 full-scope criteria are not all satisfied | See §14.6 for implementation status, open content/media/policy gates, later-phase ownership, unverified browser acceptance, and Phase 9 prerequisite assessment. No shared-database migration run |
-| 9 | Bounded scope approved 2026-12-19 and reviewed 2026-12-20 | Complete for generic goals, exact-source evidence and deterministic paths | 191 unit/module, 47 MongoDB and 8 Chromium tests passed, plus typecheck, lint and production build | Yes for the approved milestone only | See §15.8 and the [verification record](docs/decisions/phase-9-learning-progress.md). Authenticated browser journeys, mapping policy, academic interpretation and independent gates remain open. |
+| 9 | Bounded scope approved 2026-12-19 and reviewed 2026-12-20 | Complete for generic goals, exact-source evidence and deterministic paths | 195 unit/module, 49 MongoDB and 8 Chromium tests passed, plus typecheck, lint and production build | Yes for the approved milestone only | See §15.8 and the [verification record](docs/decisions/phase-9-learning-progress.md). Authenticated browser journeys, mapping policy, academic interpretation and independent gates remain open. |
 | 10 | Pending | — | — | — | |
 | 11 | Pending | — | — | — | |
 | 12 | Pending | — | — | — | |

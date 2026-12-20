@@ -17,12 +17,14 @@ export function LearningPathView({
   goals,
   selectedGoalId,
   available,
+  hasUnavailableLearning,
   reason,
   recommendations,
 }: Readonly<{
   goals: readonly LearningGoal[];
   selectedGoalId: string | null;
   available: boolean;
+  hasUnavailableLearning: boolean;
   reason: string | null;
   recommendations: readonly LearningPathRecommendation[];
 }>) {
@@ -65,6 +67,13 @@ export function LearningPathView({
           Show path
         </Button>
       </form>
+
+      {hasUnavailableLearning && (
+        <p className="mb-4 rounded-lg border border-border bg-muted p-4 text-sm">
+          Some linked learning could not be verified. Only verified activities
+          can appear in this path.
+        </p>
+      )}
 
       {!selectedGoalId ? (
         <Card>

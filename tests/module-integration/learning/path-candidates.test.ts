@@ -43,7 +43,7 @@ vi.mock("@/server/modules/governance", () => ({
 }));
 vi.mock("@/server/modules/learning", () => ({
   ActivityAttemptMongoRepository: class {
-    findLatestForActivity = reads.attempt;
+    hasCompletedActivity = reads.attempt;
   },
   LearningActivityMongoRepository: class {
     findByPublishedVersion = reads.activity;
@@ -86,18 +86,21 @@ it("shares exact publication reads while preserving node and enrolment identitie
         id: "activity",
         version: 1,
         type: "reading",
-        title: "Reading",
+        title: "   ",
       },
     },
   });
-  reads.attempt.mockImplementation(async ({ learningEnrolmentId }) =>
-    learningEnrolmentId === "a" ? { status: "completed" } : null,
+  reads.attempt.mockImplementation(
+    async ({ learningEnrolmentId }) => learningEnrolmentId === "a",
   );
   const input = {
     learnerUserId: "learner",
     enrolmentIds: ["a", "b", "a", "closed"],
   };
-  const items = await runtime.listPathCandidates(input);
+  const { candidates: items, hasUnavailableLearning } =
+    await runtime.listPathCandidates(input);
+  expect(hasUnavailableLearning).toBe(true);
+  expect(items[0].title).toBe("Untitled activity");
   expect(new Set(items.map((item) => item.id)).size).toBe(4);
   expect(items.map((item) => item.completed)).toEqual([
     true,
@@ -115,10 +118,30 @@ it("shares exact publication reads while preserving node and enrolment identitie
   expect(reads.activity).toHaveBeenCalledTimes(1);
   expect(reads.publication).toHaveBeenCalledTimes(1);
   expect(reads.attempt).toHaveBeenCalledTimes(2);
+  reads.activity.mockResolvedValue({
+    publishedVersionId: "published",
+    activity: {
+      content: {
+        id: "activity",
+        version: 1,
+        type: "reading",
+        title: "  Reading  ",
+      },
+    },
+  });
+  const verified = await runtime.listPathCandidates({
+    ...input,
+    enrolmentIds: ["a"],
+  });
+  expect(verified.hasUnavailableLearning).toBe(false);
+  expect(verified.candidates[0].title).toBe("Reading");
   reads.publication.mockResolvedValue(false);
-  expect(await runtime.listPathCandidates(input)).toEqual([]);
+  expect(await runtime.listPathCandidates(input)).toEqual({
+    candidates: [],
+    hasUnavailableLearning: true,
+  });
   expect(
     await runtime.listPathCandidates({ ...input, learnerUserId: "other" }),
-  ).toEqual([]);
-  expect(reads.enrolment).toHaveBeenCalledTimes(6);
+  ).toEqual({ candidates: [], hasUnavailableLearning: true });
+  expect(reads.enrolment).toHaveBeenCalledTimes(7);
 });

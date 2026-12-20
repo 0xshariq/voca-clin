@@ -13,7 +13,10 @@ import {
 import type { Curriculum } from "@/server/modules/curriculum/domain/curriculum/curriculum";
 import type { PublishedContentReference } from "@/server/modules/curriculum/domain/curriculum/published-content-reference";
 import { isContentVersionPublished } from "@/server/modules/governance";
-import type { LearningPathCandidate } from "@/server/modules/learning";
+import type {
+  LearningPathCandidate,
+  LearningPathCandidates,
+} from "@/server/modules/learning";
 import {
   ActivityAttemptMongoRepository,
   completeActivityAttempt,
@@ -334,12 +337,15 @@ export async function getLearningDeliveryRuntime() {
     async listPathCandidates(input: {
       learnerUserId: string;
       enrolmentIds: readonly string[];
-    }): Promise<readonly LearningPathCandidate[]> {
+    }): Promise<LearningPathCandidates> {
       if (
         input.enrolmentIds.length === 0 ||
         !(await hasPersonalLearningAccess(input.learnerUserId))
       ) {
-        return [];
+        return {
+          candidates: [],
+          hasUnavailableLearning: input.enrolmentIds.length > 0,
+        };
       }
       // Only share publication reads within this learner's path request.
       const activities = new Map<string, ReturnType<typeof resolveReference>>();
@@ -430,22 +436,22 @@ export async function getLearningDeliveryRuntime() {
             ]);
             const completed =
               completions.get(activityKey) ??
-              attempts
-                .findLatestForActivity({
-                  learnerUserId: input.learnerUserId,
-                  activityId: content.id,
-                  activityVersion: content.version,
-                  publishedVersionId: exact.publishedVersionId,
-                  learningEnrolmentId: enrolment.id,
-                  organizationAssignmentId: null,
-                })
-                .then((attempt) => attempt?.status === "completed");
+              attempts.hasCompletedActivity({
+                learnerUserId: input.learnerUserId,
+                activityId: content.id,
+                activityVersion: content.version,
+                publishedVersionId: exact.publishedVersionId,
+                learningEnrolmentId: enrolment.id,
+                organizationAssignmentId: null,
+              });
             completions.set(activityKey, completed);
             const candidate = {
               id: candidateId,
               activityId: content.id,
               publishedVersionId: exact.publishedVersionId,
-              title: content.title,
+              title:
+                content.title.trim().slice(0, 500).trimEnd() ||
+                "Untitled activity",
               curriculumId: curriculum.id,
               curriculumVersion: curriculum.version,
               nodeId: node.id,
@@ -480,7 +486,10 @@ export async function getLearningDeliveryRuntime() {
         );
         candidates.push(...resolved);
       }
-      return candidates;
+      return {
+        candidates,
+        hasUnavailableLearning: contexts.length !== selectedEnrolments.length,
+      };
     },
     async enrol(input: {
       learnerUserId: string;

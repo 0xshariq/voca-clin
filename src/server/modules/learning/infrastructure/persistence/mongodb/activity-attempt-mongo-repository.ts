@@ -62,6 +62,17 @@ export class ActivityAttemptMongoRepository
     return document ? toActivityAttempt(document) : null;
   }
 
+  async hasCompletedActivity(
+    input: Parameters<ActivityAttemptRepository["findLatestForActivity"]>[0],
+  ): Promise<boolean> {
+    return (
+      (await this.collection.findOne(
+        { ...input, status: "completed" },
+        { projection: { _id: 1 } },
+      )) !== null
+    );
+  }
+
   async findLatestForActivity(input: {
     learnerUserId: string;
     activityId: string;

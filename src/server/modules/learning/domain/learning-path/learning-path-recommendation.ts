@@ -10,7 +10,7 @@ export const learningPathCandidateSchema = z
     title: z.string().trim().min(1).max(500),
     curriculumId: identifierSchema,
     curriculumVersion: z.number().int().positive(),
-    nodeId: identifierSchema,
+    nodeId: z.string().trim().min(1),
     curriculumOrder: z.number().int().nonnegative(),
     prerequisites: z.array(identifierSchema),
     completed: z.boolean(),
@@ -48,7 +48,7 @@ export function generateLearningPathRecommendations(
       "Learning path candidate identities must be unique.",
     );
   }
-  assertAcyclicPrerequisites(parsed, byId);
+  const satisfied = collectSatisfiedPrerequisites(parsed, byId);
 
   const recommendations = new Map<string, LearningPathRecommendation>();
   for (const candidate of parsed) {
@@ -59,8 +59,7 @@ export function generateLearningPathRecommendations(
     if (prerequisiteCandidates.some((prerequisite) => !prerequisite)) continue;
     const unmet = prerequisiteCandidates.filter(
       (prerequisite): prerequisite is LearningPathCandidate =>
-        prerequisite !== undefined &&
-        (!prerequisite.completed || !prerequisite.eligible),
+        prerequisite !== undefined && !satisfied.has(prerequisite.id),
     );
     if (unmet.length === 0) {
       if (
@@ -84,6 +83,7 @@ export function generateLearningPathRecommendations(
         prerequisite,
         candidate.id,
         byId,
+        satisfied,
         recommendations,
         new Set(),
       );
@@ -100,10 +100,11 @@ export function generateLearningPathRecommendations(
   );
 }
 
-function assertAcyclicPrerequisites(
+function collectSatisfiedPrerequisites(
   candidates: readonly LearningPathCandidate[],
   byId: ReadonlyMap<string, LearningPathCandidate>,
-): void {
+): ReadonlySet<string> {
+  const satisfied = new Set<string>();
   const visited = new Set<string>();
   const visiting = new Set<string>();
   const visit = (candidateId: string) => {
@@ -118,10 +119,19 @@ function assertAcyclicPrerequisites(
     for (const prerequisiteId of candidate?.prerequisites ?? []) {
       if (byId.has(prerequisiteId)) visit(prerequisiteId);
     }
+    // Lesson completion does not certify that earlier activities were completed.
+    if (
+      candidate?.eligible &&
+      candidate.completed &&
+      candidate.prerequisites.every((id) => satisfied.has(id))
+    ) {
+      satisfied.add(candidateId);
+    }
     visiting.delete(candidateId);
     visited.add(candidateId);
   };
   for (const candidate of candidates) visit(candidate.id);
+  return satisfied;
 }
 
 function recommendationPriority(
@@ -141,11 +151,12 @@ function collectReadyPrerequisites(
   candidate: LearningPathCandidate,
   prerequisiteFor: string,
   byId: ReadonlyMap<string, LearningPathCandidate>,
+  satisfied: ReadonlySet<string>,
   recommendations: Map<string, LearningPathRecommendation>,
   visiting: Set<string>,
 ): void {
   if (
-    candidate.completed ||
+    satisfied.has(candidate.id) ||
     !candidate.eligible ||
     visiting.has(candidate.id)
   ) {
@@ -155,10 +166,10 @@ function collectReadyPrerequisites(
   if (prerequisites.some((prerequisite) => !prerequisite)) return;
   const unmet = prerequisites.filter(
     (prerequisite): prerequisite is LearningPathCandidate =>
-      prerequisite !== undefined &&
-      (!prerequisite.completed || !prerequisite.eligible),
+      prerequisite !== undefined && !satisfied.has(prerequisite.id),
   );
   if (unmet.length === 0) {
+    if (candidate.completed) return;
     recommendations.set(
       candidate.id,
       Object.freeze({
@@ -175,6 +186,7 @@ function collectReadyPrerequisites(
       prerequisite,
       prerequisiteFor,
       byId,
+      satisfied,
       recommendations,
       visiting,
     );

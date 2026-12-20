@@ -13,9 +13,14 @@ export interface LearningPathGoalReader {
   }): Promise<GoalLearningPathContext | null>;
 }
 
+export type LearningPathCandidates = Readonly<{
+  candidates: readonly LearningPathCandidate[];
+  hasUnavailableLearning: boolean;
+}>;
+
 export interface LearningPathCandidateReader {
   listForGoal(input: {
     learnerUserId: string;
     goal: GoalLearningPathContext;
-  }): Promise<readonly LearningPathCandidate[]>;
+  }): Promise<LearningPathCandidates>;
 }
