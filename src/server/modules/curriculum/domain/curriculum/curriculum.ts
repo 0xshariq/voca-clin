@@ -138,6 +138,7 @@ function normalizeNodes(
       parentId: node.parentId,
       label: node.label,
       sortOrder: node.sortOrder,
+      prerequisiteNodeIds: node.prerequisiteNodeIds,
       content: node.content,
     }),
   );
@@ -188,8 +189,16 @@ function validateHierarchy(nodes: readonly CurriculumNode[]): void {
         `Curriculum parent ${node.parentId} does not exist.`,
       );
     }
+    for (const prerequisiteId of node.prerequisiteNodeIds) {
+      if (!nodesById.has(prerequisiteId)) {
+        throw new CurriculumInvariantError(
+          `Curriculum prerequisite ${prerequisiteId} does not exist.`,
+        );
+      }
+    }
   }
 
+  validatePrerequisiteAcyclic(nodesById);
   const checked = new Set<string>();
   const visiting = new Set<string>();
   for (const node of nodes) {
@@ -209,5 +218,28 @@ function validateHierarchy(nodes: readonly CurriculumNode[]): void {
       visiting.delete(checkedId);
       checked.add(checkedId);
     }
+  }
+
+  function validatePrerequisiteAcyclic(
+    nodesById: ReadonlyMap<string, CurriculumNode>,
+  ): void {
+    const visited = new Set<string>();
+    const visiting = new Set<string>();
+    const visit = (nodeId: string) => {
+      if (visiting.has(nodeId)) {
+        throw new CurriculumInvariantError(
+          "Curriculum prerequisites cannot contain cycles.",
+        );
+      }
+      if (visited.has(nodeId)) return;
+      visiting.add(nodeId);
+      for (const prerequisiteId of nodesById.get(nodeId)?.prerequisiteNodeIds ??
+        []) {
+        visit(prerequisiteId);
+      }
+      visiting.delete(nodeId);
+      visited.add(nodeId);
+    };
+    for (const nodeId of nodesById.keys()) visit(nodeId);
   }
 }

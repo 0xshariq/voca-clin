@@ -75,6 +75,11 @@ function createDependencies(
     ),
   };
   const attempts = {
+    listByLearnerPage: vi.fn(async () => ({
+      attempts: [],
+      nextCursor: null,
+      hasMore: false,
+    })),
     findByIdForLearner: vi
       .fn(async () => attempt)
       .mockResolvedValueOnce(attempt)

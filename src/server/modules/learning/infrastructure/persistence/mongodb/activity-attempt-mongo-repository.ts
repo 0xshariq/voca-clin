@@ -84,6 +84,46 @@ export class ActivityAttemptMongoRepository
     return document ? toActivityAttempt(document) : null;
   }
 
+  async listByLearnerPage(input: {
+    learnerUserId: string;
+    afterAttemptId: string | null;
+    limit: number;
+  }): Promise<
+    Readonly<{
+      attempts: readonly ActivityAttempt[];
+      nextCursor: string | null;
+      hasMore: boolean;
+    }>
+  > {
+    if (
+      !input.learnerUserId.trim() ||
+      !Number.isSafeInteger(input.limit) ||
+      input.limit < 1 ||
+      input.limit > 100 ||
+      (input.afterAttemptId !== null && !ObjectId.isValid(input.afterAttemptId))
+    ) {
+      throw new Error("The learning evidence page request is invalid.");
+    }
+    const filter = {
+      learnerUserId: input.learnerUserId,
+      ...(input.afterAttemptId
+        ? { _id: { $gt: new ObjectId(input.afterAttemptId) } }
+        : {}),
+    };
+    const documents = await this.collection
+      .find(filter)
+      .sort({ _id: 1 })
+      .limit(input.limit + 1)
+      .toArray();
+    const hasMore = documents.length > input.limit;
+    const page = documents.slice(0, input.limit).map(toActivityAttempt);
+    return Object.freeze({
+      attempts: Object.freeze(page),
+      nextCursor: hasMore ? (page.at(-1)?.id ?? null) : null,
+      hasMore,
+    });
+  }
+
   async createOrGet(
     attempt: ActivityAttempt,
   ): Promise<Readonly<{ attempt: ActivityAttempt; created: boolean }>> {

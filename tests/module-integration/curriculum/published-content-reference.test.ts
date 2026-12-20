@@ -26,6 +26,7 @@ const curriculum = createCurriculum({
       parentId: null,
       label: "Communication",
       sortOrder: 0,
+      prerequisiteNodeIds: [],
       content: [
         {
           module: "learning",

@@ -1319,21 +1319,22 @@ Phase 7 is complete only at its bounded backend-foundation scope (§13.9). That 
 
 These remain outstanding acceptance criteria, not approvals or implicit waivers. Phase 8's bounded milestone is complete by the owner's decision, but the original full-scope criteria remain open until their required implementation, approvals and verification are recorded. Work without an existing later-phase owner remains unassigned pending a future scope decision.
 
-#### Phase 9 prerequisite assessment
+#### Phase 9 prerequisite assessment — resolved at bounded scope
 
-Phase 9 is **not approved or started**. Under §1.3, each phase requires review and approval before implementation, and the roadmap orders Phase 9 after Phase 8. Completion of Phase 8 at its bounded milestone does not approve or start Phase 9.
+The product owner approved the bounded Phase 9 scope recorded in [`docs/decisions/phase-9-learning-progress.md`](docs/decisions/phase-9-learning-progress.md). This approval follows Phase 8's owner-directed milestone and covers generic goals, exact-source factual evidence and deterministic prerequisite-aware paths only. It does not imply that Phase 8's independent media, curriculum-completion, content, institutional or browser-acceptance gates are closed.
 
-Some Phase 9 concepts are technically separable: canonical competency identity/hierarchy (§15.2 step 1) can be reviewed without enabling new learner workflows. That technical independence is not implementation authorization. Phase 9's mappings from published curriculum/activity content, idempotent evidence intake from completed attempts, goal-specific summaries and learning paths depend on the exact Phase 8 curriculum/activity and attempt contracts; source-specific evaluation/placement evidence is explicitly later-owned by Phase 11. Academic definitions and any proficiency interpretation must remain within their own approved Phase 9 decisions; no thresholds or CEFR interpretation may be inferred. A Phase 9 review may identify a separately approvable independent foundation, but implementation must wait for that approval and must not bypass Phase 8 dependencies.
+The implementation consumes exact Phase 8 activity and attempt contracts. Learning owns the replayable source reader, and progress owns idempotent evidence intake; goal attribution is explicit through owner-scoped associations. Academic definitions, mappings and proficiency interpretation remain bounded by the recorded decisions: no production seeds, inferred thresholds or CEFR claims. Evaluation/placement evidence remains Phase 11-owned. See §15.8 for the implementation and remaining acceptance gates.
 
 ## 14.7 Phase 8 to 9 contract review
 
-These steps refine the review order. They preserve the December 18 milestone and require approval before implementation.
+The review was completed in the bounded Phase 9 decision record. The following decisions preserve the December 18 Phase 8 milestone and govern the current implementation.
 
-1. **Source identity.** Learning owns the persisted completed attempt. Preserve learner, attempt ID, opaque publication ID, numeric activity revision, activity type, completion time and applicable enrollment/assignment references. Resolve the historical mapping, never the latest mapping. A retry may return the same completed attempt.
-2. **Eligibility decision.** Agree per activity type which event is participation, performance evidence or ineligible. Listening/video currently accept a null response while playback is unavailable. Speaking practice has no recording proof. A completion alone proves neither assessed skill nor curriculum completion. Keep unapproved sources out of evidence.
-3. **Delivery decision.** Review how committed completions reach progress, including interruptions after commit, duplicate requests, concurrent processing, historical attempts and subsequent mapping changes. Use stable source identity and approved mapping cardinality. Verify one logical effect per eligible source and target on replay. Keep source payloads with learning. No queue choice is implied.
-4. **Goal decision.** Resolve the Phase 5 goal deferral, including ownership, lifecycle, catalog dependencies and whether one enrollment can contribute to multiple goals. A nullable goal on enrollment does not settle attribution. Test independent goals and goal-free history before enabling summaries.
-5. **Return checks.** Add the missing §14.5 learner journeys and a composed publication-to-attempt test. Verify an unavailable or withdrawn source cannot become fresh evidence by retry. Decide separately how previously earned evidence survives retirement. Phase 11 adds evaluation/placement sources after Phase 9 contracts exist.
+1. **Source identity.** Learning owns the persisted completed attempt. Preserve learner, attempt ID, opaque publication ID, numeric activity revision, activity type, completion time and applicable enrollment/assignment references. Resolve the exact historical mapping, never the latest mapping. A retry may return the same completed attempt.
+2. **Eligibility decision.** Reading can contribute participation only. Deterministic supported activities may contribute server-evaluated per-part outcomes. Listening/video/speaking-practice evidence remains excluded until verified media/participation exists. A completion alone proves neither proficiency nor curriculum completion.
+3. **Delivery decision.** Use a replayable learning-owned completion reader and bounded idempotent consumer with per-learner checkpoint leases. A source may map to multiple competencies; use logical source/target identity. Keep raw source payloads with learning. No queue choice is implied.
+4. **Goal decision.** Generic learner-authored goals are independent of academic catalogs. Support create/list/edit/pause/resume/archive and explicit many-to-many links to owned enrollment/evidence records. Keep goal completion gated; a nullable enrollment goal field does not establish attribution.
+5. **Historical and later sources.** Backfill only historically verifiable attempts. Preserve earned evidence through ordinary content retirement. Phase 11 adds evaluation/placement sources after its own approved contracts exist.
+6. **Path decision.** Use deterministic, explainable recommendations from exact authorized learning, completion and explicit curriculum prerequisites. Do not infer prerequisites from hierarchy/order; return unavailable where dependencies cannot be verified.
 
 # 15. Phase 9: Competencies, evidence and learning paths
 
@@ -1430,6 +1431,21 @@ Do not create a generic recommendation engine or a persisted `learningPaths` col
 - Medical-knowledge evidence is kept separate from healthcare-language proficiency/communication competency.
 - Multiple goals retain independent evidence, progress and path context.
 - Every recommendation has an understandable reason and respects applicable prerequisites.
+
+## 15.8 Bounded implementation record
+
+**Status:** Bounded logic implemented; test and verification results are recorded after the implementation review in [`docs/decisions/phase-9-learning-progress.md`](docs/decisions/phase-9-learning-progress.md). This is not a claim that every original Phase 9 exit criterion or independent Release 1 gate is satisfied.
+
+- `learner-profile-goals` now owns generic learner goals, optimistic revisions, lifecycle operations, owner-scoped persistence and explicit many-to-many enrollment/evidence associations. Association revocation is retained as history. Goal completion is not exposed.
+- `progress-competencies` owns versioned hierarchical competency definitions, exact-source evidence mappings, per-source processing state, factual evidence and replayable checkpoint persistence. No production competencies or mappings are seeded, and no public mapping-authoring action is provided.
+- `learning` projects exact-version attempt records into a reduced evidence-source contract. It computes deterministic part outcomes from Learning-owned response/evaluation data; raw responses, answer keys and media payloads are not copied into evidence.
+- The evidence consumer uses stable learner/source/competency/item identity, supports multiple mapping targets, bounded batches and retry/concurrency leases. Unverified or ineligible sources are excluded; absent exact mappings or competency definitions are surfaced as unresolved source checks. The user-triggered sync processes at most 50 source attempts per action and may be repeated.
+- Curriculum nodes support explicit prerequisite IDs with validation for duplicate, missing, self and cyclic references. Learning-path generation considers active personal enrollments linked to an active goal, exact published curriculum/activity versions, completion state and those explicit prerequisites. It does not use sort order or hierarchy as a prerequisite, and every returned item has a reason.
+- `/learn/goals` supports the generic goal lifecycle and explicit link/unlink of active personal enrollments and learner-owned evidence. `/learn/progress` shows factual evidence and processing states without score/proficiency claims. `/learn/learning-path` requires an owned active goal with linked learning and reports unavailable dependencies rather than inventing recommendations.
+- The routes use the existing responsive learner shell and design system. Dedicated UX Pilot images were not supplied; no placeholder page or unapproved sample content is used.
+- `pnpm db:migrate:phase9` composes prior required migrations with goal and progress indexes. The command was added but not run against any shared database; migration execution remains an operational action requiring its own target verification and authorization.
+
+**Not implemented or still gated:** production academic definitions/mappings and their approval/permission workflow; evidence from listening, video, speaking, evaluation or placement sources; proficiency thresholds, estimates/confidence, evidence-backed state transitions or credentials; goal/curriculum completion criteria; institutional progress/reporting; media delivery, AI, and any unapproved catalog or launch content. SPEC-01–04, SPEC-07/08, SPEC-26, LEG-01 and the relevant content/media approvals retain their existing scope.
 
 ---
 

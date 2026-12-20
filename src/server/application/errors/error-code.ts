@@ -4,6 +4,7 @@ export const applicationErrorCodes = {
   forbidden: "FORBIDDEN",
   notFound: "NOT_FOUND",
   conflict: "CONFLICT",
+  unavailable: "UNAVAILABLE",
   internal: "INTERNAL_ERROR",
 } as const;
 

@@ -57,6 +57,16 @@ export async function completeActivityAttempt(
     );
   }
   if (attempt.status === "completed") return toLearnerActivityAttempt(attempt);
+  if (
+    activity.activity.content.type === "listening" ||
+    activity.activity.content.type === "video" ||
+    activity.activity.content.type === "speaking_practice"
+  ) {
+    throw new ApplicationError(
+      applicationErrorCodes.unavailable,
+      "This activity cannot be completed until its required media or participation verification is available.",
+    );
+  }
 
   let completed: ActivityAttempt;
   try {

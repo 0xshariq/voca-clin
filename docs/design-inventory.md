@@ -41,6 +41,8 @@ Routes below are proposed URL targets (route-group names do not appear in URLs),
 
 **Phase 8 route decision (2026-12-17):** Learning discovery uses `/learn/courses`; the learning screen is `/learn/courses/[courseId]`, lesson delivery is `/learn/courses/[courseId]/lessons/[lessonId]`, and practice uses `/learn/practice` with activity interactions at `/learn/practice/[activityId]`. These routes use the approved inventory paths; this decision does not approve any unlisted learner routes.
 
+**Phase 9 route decision (2026-12-19):** The product owner approved `/learn/goals`, `/learn/progress` and `/learn/learning-path` for generic learner-authored goals, factual source evidence and explainable prerequisite-aware paths. These pages use the learner shell and design system; no matching dedicated UX Pilot images were supplied. This approval does not authorize catalog values, proficiency claims, goal completion, media-derived evidence, institutional reporting or any deferred capability. See [the Phase 9 decision record](./decisions/phase-9-learning-progress.md).
+
 ## Later-release or conditional concepts
 
 These six contributor screens are present in both device folders, but the R1 scope explicitly excludes public contributor registration, verification, profiles, public discovery and general publishing. Do not implement them as a public contributor portal in R1. R1 includes only narrow administrator-side handling of contributor-submitted examination material; the intake mechanism and eligibility remain open. Whether any staff-only workflow can reuse part of a contributor design requires product review.

@@ -16,7 +16,8 @@
     "db:migrate:phase5": "node --conditions=react-server --import tsx scripts/migrate-phase5.ts",
     "db:migrate:phase6": "node --conditions=react-server --import tsx scripts/migrate-phase6.ts",
     "db:migrate:phase7": "node --conditions=react-server --import tsx scripts/migrate-phase7.ts",
-    "db:migrate:phase8": "node --conditions=react-server --import tsx scripts/migrate-phase8.ts"
+    "db:migrate:phase8": "node --conditions=react-server --import tsx scripts/migrate-phase8.ts",
+    "db:migrate:phase9": "node --conditions=react-server --import tsx scripts/migrate-phase9.ts"
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",
