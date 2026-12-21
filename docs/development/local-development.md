@@ -35,3 +35,7 @@ Run `pnpm test:database` with `MONGODB_URI` pointed at a development Atlas deplo
 - Product-owner review gates for proposed feature routes and R1/later-release mappings remain open; the public homepage was explicitly authorized as a Phase 1 presentation surface.
 - Production database hosting/environment strategy, production authentication configuration (Clerk selection approved under APP-04), production hosting, worker/queue hosting and CI remain later-phase decision gates in `scope.md`.
 - Phase 8 content, organization-policy, completion-criteria, learner-screen and media-delivery gates are tracked in `scope.md` §14.6 and `docs/decisions/phase-8-learning-delivery.md`.
+
+## Phase 10
+
+See [the examination operations record](../decisions/phase-10-examinations.md#operations) before any authorized use of the migration or one-batch worker commands. Both write to MongoDB. Automated database checks use disposable test databases. Production scheduling and eligibility issuance are not configured.

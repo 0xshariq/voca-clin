@@ -88,3 +88,7 @@ The product owner confirmed Phase 5 is complete for a narrowed foundation-only s
 ## Phase 8 and Phase 9 milestones
 
 The [December 18 decision](decisions/phase-8-learning-delivery.md) closes enabled personal learning only. Use [R01–R14](release-1-audit.md#carry-forward-register) alongside the scope IDs. The product owner subsequently approved a bounded Phase 9 implementation recorded in [the Phase 9 decision](decisions/phase-9-learning-progress.md): generic goals, exact-source factual evidence, and prerequisite-aware learning paths. This does not resolve R09 media participation, R10 curriculum completion, academic/catalog gates, mapping authorization, or institutional reporting. Phase 9 closed at that boundary on 20 December 2026. Before overlapping revisions of one evidence mapping are introduced, the owner must decide whether revisions supersede each other and how existing evidence is treated.
+
+## Phase 10 owner decisions, 21 December 2026
+
+See [Phase 10](decisions/phase-10-examinations.md) for the approved personal authoring and delivery scope, dedicated examinations capability, separate exact-version eligibility, deadline precedence, private answer keys and personal evaluation intent. Eligibility issuance, staff permissions, institutional delivery, media infrastructure, production scheduling, migrations and evaluation remain independently gated.

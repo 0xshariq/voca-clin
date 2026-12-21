@@ -15,6 +15,8 @@ import { Card, CardContent } from "@/components/ui/card";
 const links = [
   { href: "/learn/courses", label: "Courses", icon: BookOpen },
   { href: "/learn/practice", label: "Practice", icon: ClipboardList },
+  { href: "/learn/assessments", label: "Assessments", icon: ClipboardList },
+  { href: "/learn/question-banks", label: "Question banks", icon: BookOpen },
   { href: "/learn/goals", label: "Goals", icon: Target },
   { href: "/learn/learning-path", label: "Learning path", icon: Milestone },
   {

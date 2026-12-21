@@ -1,4 +1,5 @@
 import "server-only";
+import type { Db } from "mongodb";
 
 import { getDatabase } from "@/server/infrastructure/persistence/mongodb";
 import {
@@ -9,8 +10,8 @@ import {
   PublicationDecisionMongoRepository,
 } from "@/server/modules/governance/infrastructure/persistence/mongodb";
 
-export async function getGovernanceRuntime() {
-  const database = await getDatabase();
+export async function getGovernanceRuntime(db?: Db) {
+  const database = db ?? (await getDatabase());
   return {
     content: new ContentRegistryMongoRepository(database),
     reviews: new ContentReviewMongoRepository(database),

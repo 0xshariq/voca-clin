@@ -3,7 +3,7 @@
 **Document type:** Internal engineering implementation roadmap  
 **Project:** VocaClin  
 **Scope:** Release 1  
-**Status:** Phases 0–9 are complete for their reviewed or explicitly bounded scopes; Phase 5 is foundation-only, Phase 7 is complete at its approved backend-foundation boundary, and Phase 8 is complete at the owner-directed currently enabled personal-learning boundary. Phase 9 covers generic learner goals, factual evidence and prerequisite-aware paths only. Independent gates remain open.
+**Status:** Phases 0–10 are complete for their reviewed or explicitly bounded scopes; Phase 5 is foundation-only, Phase 7 is complete at its approved backend-foundation boundary, and Phase 8 is complete at the owner-directed currently enabled personal-learning boundary. Phase 9 covers generic learner goals, factual evidence and prerequisite-aware paths only. Independent gates remain open.
 **Stack direction:** One Next.js App Router application, TypeScript, Node.js, MongoDB and a separately executable Node.js worker
 
 ---
@@ -1618,6 +1618,12 @@ Institution examination creation and assignment UI is completed in Phase 13 afte
 - Unpublished answer keys are never exposed.
 - Historical attempts remain tied to their original examination and question versions.
 
+## 16.8 Approved milestone and implementation handoff
+
+**Review follow-up (2026-12-21).** See `docs/decisions/phase-10-examinations.md` for autosave replay, ID-bound private key rendering, effective-time access checks and bounded worker retries. Migration `2026-12-21-examination-002` adds retry and idle-bucket TTL indexes. The owner approved 30 starts/resumes and 60 authoring writes per learner per rolling minute, independently. Sustained storage growth remains open under SPEC-09. Review verification passed 215 unit/module, 58 database, 10 serial browser and one isolated learner check. Repository lint flags the unrelated Greptile configuration. See the phase record for reruns and handoff.
+
+On 21 December 2026 the owner approved the shared engine, personal authoring and eight learner routes, with the amended eligibility, deadline, key protection and evaluation-intent rules in [the Phase 10 record](docs/decisions/phase-10-examinations.md). That record maps the consolidated domain, persistence, action and UI files to §16.2–16.7. Administrative routes are reservations only. Institutional delivery, issuance, evaluation, media services and guaranteed unattended production scheduling remain gated. The approved local milestone was verified on 21 December 2026. See the Phase 10 record for test coverage and operational limits.
+
 # 17. Phase 11: Evaluation and placement
 
 **Handoff for review.** Consume Phase 10 submissions and approved evaluator permissions. Connect evaluated and placement sources back to Phase 9 with retry tests. Require owned goals and SPEC-07 before placement claims.
@@ -2457,7 +2463,7 @@ Use this table during implementation. Do not mark a phase complete on the basis 
 | 7 | Backend-only foundation boundary approved 2026-12-10; completion at that boundary clarified 2026-12-12 | Complete for approved backend-foundation scope; follow-on capabilities remain open | `pnpm test` (136 passed), `pnpm test:database` (31 passed), `pnpm typecheck`, `pnpm lint`, `pnpm build` | Yes — approved bounded Phase 7 scope; full capability criteria in §13.8 are not all implemented | Follow-on dependencies: Phase 8 media/content delivery, Phase 14A staff/editorial access, Phase 15 release verification; see §13.9 and `docs/decisions/phase-7-foundation-boundaries.md`; no shared-database migration run |
 | 8 | Product scope, routes and activity taxonomy confirmed 2026-12-17; exact opaque publication-to-activity version mapping confirmed during implementation; bounded completion decision recorded 2026-12-18 | Complete at the owner-directed currently enabled personal-learning boundary; full-scope acceptance criteria and independent gates remain open | `pnpm test` (55 files/173 tests), `pnpm test:database` (12 files/45 tests), `pnpm typecheck`, `pnpm lint`, and `pnpm build` passed; `pnpm test:e2e` remains skipped at the user's direction because Chromium is unavailable | Yes — bounded milestone only; original §14.6 full-scope criteria are not all satisfied | See §14.6 for implementation status, open content/media/policy gates, later-phase ownership, unverified browser acceptance, and Phase 9 prerequisite assessment. No shared-database migration run |
 | 9 | Bounded scope approved 2026-12-19 and reviewed 2026-12-20 | Complete for generic goals, exact-source evidence and deterministic paths | 195 unit/module, 49 MongoDB and 8 Chromium tests passed, plus typecheck, lint and production build | Yes for the approved milestone only | See §15.8 and the [verification record](docs/decisions/phase-9-learning-progress.md). Authenticated browser journeys, mapping policy, academic interpretation and independent gates remain open. |
-| 10 | Pending | — | — | — | |
+| 10 | Approved 2026-12-21 with amendments | Complete within §16.8 | 212 unit/module, 53 MongoDB, 10 Chromium checks and one synthetic learner journey, lint, typecheck and build | Yes for the approved local milestone | [Verification and deferred integrations](docs/decisions/phase-10-examinations.md) |
 | 11 | Pending | — | — | — | |
 | 12 | Pending | — | — | — | |
 | 13 | Pending | — | — | — | |
@@ -2465,4 +2471,4 @@ Use this table during implementation. Do not mark a phase complete on the basis 
 | 14B | Pending | — | — | — | Integrations and remaining journeys |
 | 15 | Pending | — | — | — | |
 
-**Current status (2026-12-20):** Phases 0–9 are complete for their approved/reviewed or explicitly bounded scopes; Phase 5 is foundation-only, Phase 6 is the organization/commercial foundation rather than the complete institutional experience, Phase 7 is complete at its approved backend-foundation boundary, and Phase 8 is complete at the owner-directed currently enabled personal-learning boundary. Phase 8's outstanding full-scope acceptance criteria and Phase 7's unimplemented full-capability criteria remain explicit dependencies and are not represented as complete. Phase 9 is complete within §15.8. Phases 10–15 remain pending. Phase count is not a measure of Release 1 functionality. Independent company, legal, academic, operational, and later-phase approval gates remain open.
+**Current status (2026-12-21):** Phases 0–10 are complete for their approved/reviewed or explicitly bounded scopes; Phase 5 is foundation-only, Phase 6 is the organization/commercial foundation rather than the complete institutional experience, Phase 7 is complete at its approved backend-foundation boundary, and Phase 8 is complete at the owner-directed currently enabled personal-learning boundary. Phase 8's outstanding full-scope acceptance criteria and Phase 7's unimplemented full-capability criteria remain explicit dependencies and are not represented as complete. Phase 9 is complete within §15.8. Phase 10 is complete within §16.8. Phase 11 awaits review. Phases 12–15 remain pending. Phase count is not a measure of Release 1 functionality. Independent company, legal, academic, operational, and later-phase approval gates remain open.
