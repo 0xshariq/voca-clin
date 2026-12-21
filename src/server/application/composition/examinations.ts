@@ -81,9 +81,9 @@ export async function assessmentPolicy(db: Db): Promise<Access> {
     author: async () => false,
     framework: async () => false,
     publish: approved,
-    async eligible(v, userId) {
+    async eligible(v, userId, effective = Date.now()) {
       if (v.owner.kind !== "platform" || !(await approved(v))) return false;
-      const at = new Date();
+      const at = new Date(effective);
       if (
         !eligibleAt(
           await eligibilityHistory(db, userId, v.id, v.version),

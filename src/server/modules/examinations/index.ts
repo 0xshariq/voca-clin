@@ -6,3 +6,4 @@ export * from "./domain/eligibility";
 export * from "./domain/examination";
 export * from "./infrastructure/persistence/mongodb/eligibility";
 export * from "./infrastructure/persistence/mongodb/examinations";
+export * from "./infrastructure/persistence/mongodb/rate-limit";

@@ -6,6 +6,8 @@ import {
 import { runMigrations } from "@/server/infrastructure/persistence/mongodb";
 import { auditOversightMigrations } from "@/server/modules/audit-oversight";
 import {
+  assessmentRetryAfter,
+  coverage,
   engine,
   examinationMigrations,
   examStore,
@@ -303,7 +305,9 @@ it("retirement blocks fresh starts while an existing attempt can race the expiry
   expect(automatic.status).toBe("fulfilled");
   const terminal = await runtime.repo.attempt("learner", id, active);
   expect(terminal?.status).toBe(
-    manual.status === "fulfilled" ? "submitted" : "expired",
+    manual.status === "fulfilled" && typeof manual.value !== "string"
+      ? "submitted"
+      : "expired",
   );
   expect(terminal?.revision).toBe(1);
   expect(
@@ -315,4 +319,157 @@ it("retirement blocks fresh starts while an existing attempt can race the expiry
   expect(
     (await runtime.repo.history("learner")).filter((a) => a.examId === id),
   ).toHaveLength(1);
+}, 60000);
+
+it("backs off a failed deadline, drains later work and allows learner settlement after parking", async () => {
+  const one = await setup(),
+    two = await setup();
+  const a = await one.run((r) => r.service.begin(one.id, uuid()));
+  await two.run((r) =>
+    engine(r.repo, "learner", two.policy, () => 1001).begin(two.id, uuid()),
+  );
+  const batch = (at: number) =>
+    runDeadlineBatch(
+      one.db,
+      async (item) => {
+        if (item.id === a) throw new Error("loss read unavailable");
+        return null;
+      },
+      () => at,
+      1,
+    );
+  expect((await batch(65000)).failed).toEqual([a]);
+  expect(await batch(65000)).toMatchObject({ checked: 1, failed: [] });
+  expect((await batch(69999)).checked).toBe(0);
+  for (const at of [70000, 80000, 100000])
+    expect((await batch(at)).failed).toEqual([a]);
+  expect((await batch(140000)).parked).toEqual([a]);
+  expect((await batch(250000)).checked).toBe(0);
+  expect(
+    await one.run((r) =>
+      engine(r.repo, "learner", one.policy, () => 250000).mutate(
+        one.id,
+        a,
+        fixture().change,
+      ),
+    ),
+  ).toBe("expired");
+  expect(await one.runtime.repo.attempt("learner", one.id, a)).toMatchObject({
+    status: "expired",
+    submitted: 61000,
+  });
+}, 90000);
+
+it.each([
+  0, 1,
+])("settles a %i ms coverage gap inside the submit transaction", async (gap) => {
+  const { run, policy, id, runtime } = await setup();
+  const attempt = await run((r) => r.service.begin(id, uuid()));
+  const intervals = [
+    {
+      id: "old",
+      startsAt: new Date(0),
+      endsAt: new Date(2000),
+      revokedAt: null,
+    },
+    {
+      id: "new",
+      startsAt: new Date(2000 + gap),
+      endsAt: null,
+      revokedAt: null,
+    },
+  ];
+  const result = await run((r) =>
+    engine(
+      r.repo,
+      "learner",
+      {
+        ...policy,
+        loss: async (a, through) =>
+          coverage(intervals, a.started, through, "grant"),
+      },
+      () => 3000,
+    ).mutate(id, attempt, { ...fixture().change, submit: true }),
+  );
+  const stored = await runtime.repo.attempt("learner", id, attempt);
+  if (gap) {
+    expect(result).toBe("frozen");
+    expect(stored).toMatchObject({
+      status: "frozen",
+      loss: { effective: 2000 },
+      submitted: null,
+      state: { answers: [[]] },
+    });
+  } else expect(stored).toMatchObject({ status: "submitted", submitted: 3000 });
+}, 60000);
+
+it("atomically limits independent learner buckets across clients and recovers before TTL cleanup", async () => {
+  const { MongoClient } = await import("mongodb");
+  const peer = new MongoClient(process.env.MONGODB_URI ?? "");
+  const db = test.database;
+  const buckets = db.collection<{ _id: string; recent: Date[] }>(
+    "examination_rate_limits",
+  );
+  const learner = uuid();
+  try {
+    const other = peer.db(test.databaseName);
+    const start = `start:${learner}`;
+    const author = `author:${learner}`;
+    await buckets.insertMany([
+      { _id: start, recent: Array(29).fill(new Date()) },
+      { _id: author, recent: Array(59).fill(new Date()) },
+    ]);
+    for (const category of ["start", "author"] as const) {
+      const replies = await Promise.all(
+        [db, other, db, other].map((client) =>
+          assessmentRetryAfter(client, learner, category),
+        ),
+      );
+      expect(replies.filter((v) => v === 0)).toHaveLength(1);
+      expect(replies.filter((v) => v > 0 && v <= 60)).toHaveLength(3);
+    }
+    expect(await assessmentRetryAfter(other, uuid(), "start")).toBe(0);
+    expect((await buckets.findOne({ _id: start }))?.recent).toHaveLength(30);
+    expect((await buckets.findOne({ _id: author }))?.recent).toHaveLength(60);
+    await buckets.updateOne(
+      { _id: start },
+      { $set: { recent: Array(30).fill(new Date(1)) } },
+    );
+    expect(await assessmentRetryAfter(db, learner, "start")).toBe(0);
+    expect((await buckets.findOne({ _id: start }))?.recent).toHaveLength(1);
+    expect(await buckets.indexes()).toContainEqual(
+      expect.objectContaining({ expireAfterSeconds: 0 }),
+    );
+  } finally {
+    await peer.close();
+  }
+}, 60000);
+
+it("does not amplify authoring retries or unchanged immutable versions", async () => {
+  const { run, id, bankId, q, input, exam, db } = await setup();
+  const key = uuid();
+  for (let i = 0; i < 2; i++) {
+    expect(await run((r) => r.banks.saveBank("Retry", undefined, key))).toBe(
+      key,
+    );
+    await run((r) => r.banks.save(bankId, input, q));
+    await run((r) =>
+      r.service.edit(
+        r.owner,
+        exam.draft,
+        { id, revision: 1 },
+        "activate",
+        r.banks.resolve,
+      ),
+    );
+  }
+  expect(
+    await db.collection("question_banks").countDocuments({ id: key }),
+  ).toBe(1);
+  expect(
+    await db.collection("question_versions").countDocuments({ id: q.id }),
+  ).toBe(1);
+  expect(
+    await db.collection("examination_versions").countDocuments({ id }),
+  ).toBe(1);
 }, 60000);

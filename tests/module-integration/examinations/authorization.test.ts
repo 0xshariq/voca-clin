@@ -4,6 +4,12 @@ import {
   createEntitlementGrant,
   resolveEntitlement,
 } from "@/server/modules/commercial";
+import {
+  type Attempt,
+  coverage,
+  engine,
+  examStore,
+} from "@/server/modules/examinations";
 import { fixture } from "../../fixtures/examination";
 
 it.each([
@@ -44,4 +50,47 @@ it("does not authorize tenant delivery through a personal capability", async () 
       "learner",
     ),
   ).toBe(false);
+});
+
+it("uses the authorized instant when a grant expires during asynchronous start reads", async () => {
+  const { exam, version } = fixture();
+  exam.owner = version.owner = { kind: "platform", id: "platform" };
+  const db = { collection: () => ({}) } as unknown as import("mongodb").Db;
+  let now = 1000;
+  const grant = {
+    id: "a",
+    startsAt: new Date(1),
+    endsAt: new Date(1500),
+    revokedAt: null,
+  };
+  const inserted: Attempt[] = [];
+  const service = engine(
+    {
+      ...examStore(db),
+      get: async () => exam,
+      version: async () => version,
+      replay: async () => null,
+      active: async () => null,
+      count: async () => 0,
+      insert: async (a) => {
+        inserted.push(a);
+      },
+      remember: async () => {},
+    },
+    "learner",
+    {
+      ...(await assessmentPolicy(db)),
+      eligible: async (_v, _user, at) => {
+        await Promise.resolve();
+        now = 2000;
+        return at === 1000;
+      },
+    },
+    () => now,
+  );
+  await service.begin(exam.id, crypto.randomUUID());
+  expect(inserted[0].started).toBe(1000);
+  expect(coverage([grant], inserted[0].started, now, "grant")).toMatchObject({
+    effective: 1500,
+  });
 });

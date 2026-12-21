@@ -1,5 +1,5 @@
 "use client";
-import { useState, useSyncExternalStore } from "react";
+import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -13,21 +13,12 @@ import { readAuthorQuestion } from "@/server/actions/examinations/assessment";
 import type { PrivateKey } from "@/shared/contracts/question-bank/authoring";
 import type { QuestionVersion } from "@/shared/contracts/question-bank/question";
 
-const subscribe = () => () => {};
-function useEditorReady() {
-  return useSyncExternalStore(
-    subscribe,
-    () => true,
-    () => false,
-  );
-}
 export function BankEditor({
   bank,
 }: {
   bank?: { id: string; title: string; revision: number };
 }) {
   const { send, busy, message } = useCommand();
-  const ready = useEditorReady();
   return (
     <form
       method="post"
@@ -55,7 +46,7 @@ export function BankEditor({
         />
       </Label>
       {message}
-      <Button disabled={!ready || busy} type="submit">
+      <Button disabled={busy} type="submit">
         {bank ? "Rename bank" : "Create bank"}
       </Button>
     </form>
@@ -74,7 +65,11 @@ const types = [
   "extended_response",
   "spoken_response",
 ] as const;
-function keyText(key: PrivateKey | null | undefined, choices: Choice[]) {
+export function keyText(
+  key: PrivateKey | null | undefined,
+  choices: Choice[],
+  right: Choice[],
+) {
   if (!key) return "";
   const name = (id: string) => choices.find((c) => c.id === id)?.label ?? "";
   switch (key.type) {
@@ -85,11 +80,22 @@ function keyText(key: PrivateKey | null | undefined, choices: Choice[]) {
     case "true_false":
       return String(key.value);
     case "matching":
-      return key.pairs.map((p) => name(p.right)).join("\n");
+      return choices
+        .map((left) => {
+          const pair = key.pairs.find((p) => p.left === left.id);
+          return right.find((option) => option.id === pair?.right)?.label ?? "";
+        })
+        .join("\n");
     case "ordering":
       return key.sequence.map(name).join("\n");
     case "fill_in_the_blank":
-      return key.blanks.map((b) => b.alternatives.join("|")).join("\n");
+      return choices
+        .map(
+          (field) =>
+            key.blanks.find((b) => b.id === field.id)?.alternatives.join("|") ??
+            "",
+        )
+        .join("\n");
     default:
       return key.reference;
   }
@@ -102,7 +108,6 @@ export function QuestionEditor({
   previous?: Author;
 }) {
   const { send, busy, message } = useCommand();
-  const ready = useEditorReady();
   const original = previous?.content,
     f = original?.fields;
   const [type, setType] = useState<(typeof types)[number]>(
@@ -298,7 +303,7 @@ export function QuestionEditor({
                   autoComplete="off"
                   defaultValue={
                     f?.type === type
-                      ? keyText(previous?.key, right.length ? right : choices)
+                      ? keyText(previous?.key, choices, right)
                       : ""
                   }
                 />
@@ -307,7 +312,7 @@ export function QuestionEditor({
           </div>
           {message}
           <div className="flex flex-wrap gap-3">
-            <Button disabled={!ready || busy} type="submit">
+            <Button disabled={busy} type="submit">
               {previous ? "Save new version" : "Save question"}
             </Button>
             {previous && (

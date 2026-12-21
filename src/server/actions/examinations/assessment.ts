@@ -3,69 +3,37 @@ import { z } from "zod";
 import { getCurrentLearner } from "@/server/application/auth/current-learner";
 import { assessments } from "@/server/application/composition/examinations";
 import { change, ExamError, requireExam } from "@/server/modules/examinations";
-import { draft } from "@/shared/contracts/examinations/examination";
-import { authorQuestion } from "@/shared/contracts/question-bank/authoring";
-import {
-  id,
-  label,
-  reference,
-} from "@/shared/contracts/question-bank/question";
+import { id } from "@/shared/contracts/question-bank/question";
 
-const existing = z
-  .strictObject({ id, revision: z.int().positive() })
-  .optional();
 const examId = z.union([id, z.string().regex(/^[a-f0-9]{24}$/)]);
-const command = z.discriminatedUnion("op", [
-  z.strictObject({ op: z.literal("bank"), title: label, existing }),
-  z.strictObject({
-    op: z.literal("question"),
-    bankId: id,
-    content: authorQuestion,
-    previous: reference.optional(),
-    retire: z.boolean(),
-  }),
-  z.strictObject({
-    op: z.literal("exam"),
-    existing,
-    content: draft,
-    action: z.enum(["draft", "activate", "retire"]),
-  }),
-  z.strictObject({ op: z.literal("start"), id: examId, request: id }),
-  z.strictObject({ op: z.literal("change"), id: examId, attempt: id, change }),
-]);
+const command = z.strictObject({
+  op: z.literal("change"),
+  id: examId,
+  attempt: id,
+  change,
+});
 export async function assessmentAction(input: unknown) {
   try {
     const c = command.parse(input);
     const learner = await getCurrentLearner();
     requireExam(learner, "Sign in again to continue.");
     const runtime = await assessments(learner.actor.userId);
-    if (c.op === "start" || c.op === "change") await runtime.reconcile(c.id);
-    return await runtime.transaction(async ({ banks, service, owner }) => {
-      switch (c.op) {
-        case "bank":
-          return { id: await banks.saveBank(c.title, c.existing) };
-        case "question":
-          return {
-            id: await banks.save(c.bankId, c.content, c.previous, c.retire),
-          };
-        case "exam":
-          return {
-            id: await service.edit(
-              owner,
-              c.content,
-              c.existing,
-              c.action,
-              banks.resolve,
-            ),
-          };
-        case "start":
-          return { id: await service.begin(c.id, c.request) };
-        case "change":
-          return { delivery: await service.mutate(c.id, c.attempt, c.change) };
-      }
+    return await runtime.transaction(async ({ service }) => {
+      const result = await service.mutate(c.id, c.attempt, c.change);
+      if (result === "frozen")
+        return {
+          error:
+            "Access ended. Your attempt has been frozen without submission.",
+        };
+      if (result === "expired")
+        return {
+          error: "Time expired. Your previously saved answers were submitted.",
+        };
+      return { delivery: result };
     });
   } catch (error) {
     return {
+      uncertain: !(error instanceof ExamError || error instanceof z.ZodError),
       error:
         error instanceof ExamError
           ? error.message

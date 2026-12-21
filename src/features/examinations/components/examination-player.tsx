@@ -165,7 +165,18 @@ export function Player({ initial }: { initial: Delivery }) {
   );
   const lock = useRef(false);
   const [transitioning, setTransitioning] = useState(false);
-  const retry = useRef<{ key: string; signature: string } | null>(null);
+  const retry = useRef<{
+    change: {
+      revision: number;
+      answer: string[];
+      flag: boolean;
+      next: number;
+      submit: boolean;
+      mutation: string;
+    };
+    showReview: boolean;
+    moving: boolean;
+  } | null>(null);
   const pos = a.state.position,
     item = a.items[pos],
     s = a.settings;
@@ -174,7 +185,7 @@ export function Player({ initial }: { initial: Delivery }) {
   useEffect(() => {
     const sync = () => {
       setOffline(!navigator.onLine);
-      if (navigator.onLine) setError("");
+      if (navigator.onLine && !retry.current) setError("");
     };
     sync();
     window.addEventListener("online", sync);
@@ -214,43 +225,68 @@ export function Player({ initial }: { initial: Delivery }) {
     lock.current = true;
     setBusy(true);
     const moving = next !== pos || showReview || submit || review;
-    setTransitioning(moving);
+    setTransitioning(moving || !!retry.current?.moving);
     setError("");
-    const payload = { revision: a.revision, answer, flag, next, submit };
-    const signature = JSON.stringify(payload);
-    if (retry.current?.signature !== signature)
-      retry.current = { signature, key: crypto.randomUUID() };
     try {
-      const r = await assessmentAction({
-        op: "change",
-        id: a.examId,
-        attempt: a.id,
-        change: { ...payload, mutation: retry.current.key },
-      });
-      if (!("delivery" in r) || !r.delivery) {
-        setError(("error" in r && r.error) || "Unable to save. Retry.");
+      let revision = a.revision;
+      // Replay an uncertain write verbatim before issuing a command against its successor.
+      for (;;) {
+        const pending = retry.current ?? {
+          change: {
+            revision,
+            answer,
+            flag,
+            next,
+            submit,
+            mutation: crypto.randomUUID(),
+          },
+          showReview,
+          moving,
+        };
+        retry.current = pending;
+        const r = await assessmentAction({
+          op: "change",
+          id: a.examId,
+          attempt: a.id,
+          change: pending.change,
+        });
+        if (!("delivery" in r) || !r.delivery) {
+          if (!("uncertain" in r && r.uncertain)) retry.current = null;
+          setError(("error" in r && r.error) || "Unable to save. Retry.");
+          return;
+        }
+        retry.current = null;
+        const updated = r.delivery;
+        setAttempt(updated);
+        if (
+          !pending.moving &&
+          updated.status === "active" &&
+          (moving ||
+            pending.change.answer !== answer ||
+            pending.change.flag !== flag)
+        ) {
+          revision = updated.revision;
+          continue;
+        }
+        setReview(pending.showReview);
+        // Keep any edits made while a background acknowledgement was in flight.
+        setAnswer((current) =>
+          pending.moving || current === answer
+            ? updated.state.answers[updated.state.position]
+            : current,
+        );
+        setFlag((current) =>
+          pending.moving || current === flag
+            ? updated.state.flags[updated.state.position]
+            : current,
+        );
         return;
       }
-      const updated = r.delivery;
-      setAttempt(updated);
-      setReview(showReview);
-      // A background acknowledgement must not replace typing that followed the request.
-      setAnswer((current) =>
-        moving || current === answer
-          ? updated.state.answers[updated.state.position]
-          : current,
-      );
-      setFlag((current) =>
-        moving || current === flag
-          ? updated.state.flags[updated.state.position]
-          : current,
-      );
-      retry.current = null;
     } catch {
       setError("Save not confirmed. Check your connection and retry.");
     } finally {
       lock.current = false;
-      setTransitioning(false);
+      setTransitioning(retry.current?.moving ?? false);
       setBusy(false);
     }
   }

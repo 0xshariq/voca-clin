@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useRef, useState, useSyncExternalStore } from "react";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
 import {
@@ -9,7 +9,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { assessmentAction } from "@/server/actions/examinations/assessment";
+
 export function PickValue<T extends string>({
   label,
   value,
@@ -60,14 +60,33 @@ export function Toggle({
     </Label>
   );
 }
+const subscribe = () => () => {};
+function useEditorReady() {
+  return useSyncExternalStore(
+    subscribe,
+    () => true,
+    () => false,
+  );
+}
 export function useCommand() {
+  const ready = useEditorReady();
+  const key = useRef<string | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   async function send(command: unknown, url: (id: string) => string) {
     setBusy(true);
     setError("");
     try {
-      const result = await assessmentAction(command);
+      key.current ??= crypto.randomUUID();
+      const response = await fetch("/learn/assessments/commands", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "Idempotency-Key": key.current,
+        },
+        body: JSON.stringify(command),
+      });
+      const result = await response.json();
       if ("id" in result && result.id) {
         window.location.assign(url(result.id));
         return;
@@ -82,7 +101,7 @@ export function useCommand() {
   }
   return {
     send,
-    busy,
+    busy: !ready || busy,
     message: error ? (
       <p role="alert" className="text-destructive">
         {error}

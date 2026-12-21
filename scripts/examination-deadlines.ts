@@ -8,7 +8,11 @@ async function main() {
   const db = await getDatabase();
   try {
     const result = await examinationDeadlines();
-    console.info({ checked: result.checked, failed: result.failed.length });
+    console.info({
+      checked: result.checked,
+      failed: result.failed.length,
+      parked: result.parked.length,
+    });
     if (result.failed.length) process.exitCode = 1;
   } finally {
     await db.client.close();

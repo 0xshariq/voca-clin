@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from "node:util";
 import type { ClientSession, Db } from "mongodb";
 import {
   label,
@@ -25,8 +26,22 @@ export function bankStore(db: Db, owner: Owner, session?: ClientSession) {
       heads
         .find({ ...scope, ...(bankId ? { bankId } : {}) }, options)
         .toArray(),
-    async saveBank(title: string, existing?: { id: string; revision: number }) {
-      const id = existing?.id ?? crypto.randomUUID();
+    async saveBank(
+      title: string,
+      existing?: { id: string; revision: number },
+      creationId?: string,
+    ) {
+      const id = existing?.id ?? creationId ?? crypto.randomUUID();
+      const current =
+        existing || creationId
+          ? await banks.findOne({ ...scope, _id: id }, options)
+          : null;
+      if (
+        current &&
+        (!existing ||
+          (current.revision === existing.revision && current.title === title))
+      )
+        return id;
       const bank = {
         owner,
         id,
@@ -51,6 +66,7 @@ export function bankStore(db: Db, owner: Owner, session?: ClientSession) {
       input: unknown,
       existing?: Reference,
       retire = false,
+      creationId?: string,
     ) {
       const bank = await banks.findOne({ ...scope, _id: bankId }, options);
       const prev = existing
@@ -67,10 +83,24 @@ export function bankStore(db: Db, owner: Owner, session?: ClientSession) {
         : null;
       if (!bank || (existing && !prev) || (!prev && retire))
         throw new Error("Question unavailable");
+      if (
+        !prev &&
+        creationId &&
+        (await heads.findOne({ ...scope, _id: creationId, bankId }, options))
+      )
+        return creationId;
       const next =
         retire && prev
           ? { ...prev, retired: true, revision: prev.revision + 1 }
           : createVersion(bank, input, prev ?? undefined);
+      if (!prev && creationId) next.id = creationId;
+      if (
+        !retire &&
+        prev &&
+        isDeepStrictEqual(prev.content, next.content) &&
+        isDeepStrictEqual(prev.key, next.key)
+      )
+        return prev.id;
       if (!retire)
         await versions.insertOne({ ...next, _id: next.version }, { session });
       if (!prev) await heads.insertOne({ ...next, _id: next.id }, { session });

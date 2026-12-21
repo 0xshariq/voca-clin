@@ -1620,6 +1620,8 @@ Institution examination creation and assignment UI is completed in Phase 13 afte
 
 ## 16.8 Approved milestone and implementation handoff
 
+**Review follow-up (2026-12-21).** See `docs/decisions/phase-10-examinations.md` for autosave replay, ID-bound private key rendering, effective-time access checks and bounded worker retries. Migration `2026-12-21-examination-002` adds retry and idle-bucket TTL indexes. The owner approved 30 starts/resumes and 60 authoring writes per learner per rolling minute, independently. Sustained storage growth remains open under SPEC-09. Review verification passed 215 unit/module, 58 database, 10 serial browser and one isolated learner check. Repository lint flags the unrelated Greptile configuration. See the phase record for reruns and handoff.
+
 On 21 December 2026 the owner approved the shared engine, personal authoring and eight learner routes, with the amended eligibility, deadline, key protection and evaluation-intent rules in [the Phase 10 record](docs/decisions/phase-10-examinations.md). That record maps the consolidated domain, persistence, action and UI files to §16.2–16.7. Administrative routes are reservations only. Institutional delivery, issuance, evaluation, media services and guaranteed unattended production scheduling remain gated. The approved local milestone was verified on 21 December 2026. See the Phase 10 record for test coverage and operational limits.
 
 # 17. Phase 11: Evaluation and placement

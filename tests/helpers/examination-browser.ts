@@ -117,7 +117,50 @@ async function main() {
           "post",
         );
         await page.getByLabel("Bank name").fill("Test bank");
+        const buckets = test.database.collection<{
+          _id: string;
+          recent: Date[];
+        }>("examination_rate_limits");
+        const fillBucket = async (category: string, count: number) =>
+          buckets.updateOne(
+            { _id: `${category}:isolated-browser-learner` },
+            { $set: { recent: Array(count).fill(new Date()) } },
+            { upsert: true },
+          );
+        await fillBucket("author", 60);
+        const blocked = page.waitForResponse((r) =>
+          r.url().endsWith("/assessments/commands"),
+        );
         await click("Create bank");
+        const limited = await blocked;
+        expect(limited.status()).toBe(429);
+        expect(Number(limited.headers()["retry-after"])).toBeGreaterThan(0);
+        await expect(
+          page.getByRole("alert").filter({ hasText: "Try again in" }),
+        ).toBeVisible();
+        await expect(page.getByLabel("Bank name")).toHaveValue("Test bank");
+        expect(
+          await test.database.collection("question_banks").countDocuments(),
+        ).toBe(0);
+        await buckets.deleteOne({ _id: "author:isolated-browser-learner" });
+        const created = page.waitForResponse((r) =>
+          r.url().endsWith("/assessments/commands"),
+        );
+        await click("Create bank");
+        const creation = await created;
+        expect(creation.status()).toBe(200);
+        const duplicate = await page.request.post(creation.url(), {
+          headers: {
+            origin: baseURL,
+            "content-type": "application/json",
+            "idempotency-key": creation.request().headers()["idempotency-key"],
+          },
+          data: creation.request().postData(),
+        });
+        expect(duplicate.status()).toBe(200);
+        expect(
+          await test.database.collection("question_banks").countDocuments(),
+        ).toBe(1);
         await expect(
           page.getByRole("button", { name: "Save question" }),
         ).toBeEnabled({ timeout: 90000 });
@@ -133,6 +176,9 @@ async function main() {
         ).toBeVisible({ timeout: 90000 });
         await page.getByText("Build an assessment").click();
         await page.waitForLoadState("networkidle");
+        await expect(
+          page.getByRole("button", { name: "Activate privately" }),
+        ).toBeEnabled({ timeout: 90000 });
         await page
           .getByLabel("Title", { exact: true })
           .fill("Practice attempt");
@@ -142,6 +188,9 @@ async function main() {
         await click("Activate privately");
         await page.getByText("Edit private assessment").click();
         await page.waitForLoadState("networkidle");
+        await expect(
+          page.getByRole("button", { name: "Activate privately" }),
+        ).toBeEnabled({ timeout: 90000 });
         await page
           .getByLabel("Title", { exact: true })
           .fill("Edited assessment");
@@ -155,12 +204,54 @@ async function main() {
           timeout: 90000,
         });
         await page.waitForLoadState("networkidle");
+        const starts = test.database.collection("examination_start_requests");
+        const receipt = await starts.findOne();
+        expect(receipt).toBeTruthy();
+        await fillBucket("start", 30);
+        for (const id of [receipt?.examId, crypto.randomUUID()]) {
+          const denied = await page.request.post(creation.url(), {
+            headers: {
+              origin: baseURL,
+              "content-type": "application/json",
+              "idempotency-key": crypto.randomUUID(),
+            },
+            data: { op: "start", id, request: crypto.randomUUID() },
+          });
+          expect(denied.status()).toBe(429);
+        }
+        expect(await starts.countDocuments()).toBe(1);
+        await fillBucket("author", 60);
         await page.getByRole("radio", { name: "Alpha" }).click();
         await expect(page.getByText("Unsaved changes")).toBeVisible();
         await expect(page.getByText("Saved", { exact: true })).toBeVisible({
           timeout: 90000,
         });
         await page.setViewportSize({ width: 390, height: 844 });
+        await page.reload();
+        await expect(page.getByRole("radio", { name: "Alpha" })).toBeChecked();
+        await page.waitForLoadState("networkidle");
+        // Lose only the reply, after the real server has committed the write.
+        await page.evaluate(() => {
+          const original = window.fetch;
+          window.fetch = async (input, init) => {
+            const response = await original(input, init);
+            if (new Headers(init?.headers).has("next-action") && response.ok) {
+              window.fetch = original;
+              await response.arrayBuffer();
+              throw new TypeError("Simulated lost acknowledgement");
+            }
+            return response;
+          };
+        });
+        await page.getByRole("radio", { name: "Beta" }).click();
+        await expect(page.getByText(/Save not confirmed/)).toBeVisible({
+          timeout: 90000,
+        });
+        await page.getByRole("radio", { name: "Alpha" }).click();
+        await click("Retry save");
+        await expect(page.getByText("Saved", { exact: true })).toBeVisible({
+          timeout: 90000,
+        });
         await page.reload();
         await expect(page.getByRole("radio", { name: "Alpha" })).toBeChecked();
         await page.waitForLoadState("networkidle");

@@ -17,9 +17,9 @@ export async function settle(
   if (next !== a) await repo.replace(next);
   return next;
 }
-export async function processDeadlines(
-  candidates: Pick<Attempt, "id" | "learner" | "examId">[],
-  process: (a: (typeof candidates)[number]) => Promise<void>,
+export async function processDeadlines<T extends { id: string }>(
+  candidates: T[],
+  process: (a: T) => Promise<void>,
 ) {
   const failed: string[] = [];
   for (const a of candidates) {

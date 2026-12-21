@@ -46,15 +46,33 @@ export const examinationMigrations: MongoMigration[] = [
       await attempts.createIndex({ learner: 1, started: -1 });
     },
   },
+  {
+    version: "2026-12-21-examination-002",
+    description:
+      "Index examination deadline retries and expire inactive rate buckets",
+    async up(db) {
+      await db
+        .collection("examination_rate_limits")
+        .createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 });
+      await db
+        .collection("examination_attempts")
+        .createIndex({ status: 1, "deadlineRetry.at": 1, deadline: 1, _id: 1 });
+    },
+  },
 ];
+type DeadlineRetry = { failures: number; failedAt: number; at: number | null };
+type Candidate = Pick<Attempt, "id" | "learner" | "examId" | "revision"> & {
+  deadline: number;
+  deadlineRetry?: DeadlineRetry;
+};
 export function examStore(db: Db, session?: ClientSession) {
   const exams = db.collection<Examination & { _id: string }>("examinations");
   const versions = db.collection<Version & { _id: string }>(
     "examination_versions",
   );
-  const attempts = db.collection<Attempt & { _id: string }>(
-    "examination_attempts",
-  );
+  const attempts = db.collection<
+    Attempt & { _id: string; deadlineRetry?: DeadlineRetry }
+  >("examination_attempts");
   const requests = db.collection<{
     learner: string;
     examId: string;
@@ -99,15 +117,69 @@ export function examStore(db: Db, session?: ClientSession) {
         { session },
       );
     },
-    due: (at: number, limit = 50) =>
-      attempts
-        .find(
-          { status: "active", deadline: { $ne: null, $lte: at } },
-          { session, projection: { _id: 0, id: 1, learner: 1, examId: 1 } },
+    async due(at: number, limit = 50) {
+      const size = Math.max(1, Math.min(100, limit));
+      const options = {
+        session,
+        projection: {
+          _id: 0,
+          id: 1,
+          learner: 1,
+          examId: 1,
+          revision: 1,
+          deadline: 1,
+          deadlineRetry: 1,
+        },
+      };
+      const filters = {
+        status: "active" as const,
+        deadline: { $ne: null, $lte: at },
+      };
+      // Merge two bounded queues by the time each item became runnable.
+      const fresh = await attempts
+        .find<Candidate>(
+          {
+            ...filters,
+            deadlineRetry: { $exists: false },
+            "deadlineRetry.at": null,
+          },
+          options,
         )
-        .sort({ deadline: 1 })
-        .limit(Math.max(1, Math.min(100, limit)))
-        .toArray(),
+        .sort({ deadline: 1, _id: 1 })
+        .limit(size)
+        .toArray();
+      const retries = await attempts
+        .find<Candidate>(
+          { ...filters, "deadlineRetry.at": { $ne: null, $lte: at } },
+          options,
+        )
+        .sort({ "deadlineRetry.at": 1, deadline: 1, _id: 1 })
+        .limit(size)
+        .toArray();
+      return [...fresh, ...retries]
+        .sort(
+          (a, b) =>
+            (a.deadlineRetry?.at ?? a.deadline) -
+            (b.deadlineRetry?.at ?? b.deadline),
+        )
+        .slice(0, size);
+    },
+    async deferDeadline(item: Candidate, failedAt: number) {
+      const failures = (item.deadlineRetry?.failures ?? 0) + 1;
+      const at = failures >= 5 ? null : failedAt + 5000 * 2 ** (failures - 1);
+      const result = await attempts.updateOne(
+        {
+          _id: item.id,
+          status: "active",
+          revision: item.revision,
+          "deadlineRetry.failures": item.deadlineRetry?.failures ?? {
+            $exists: false,
+          },
+        },
+        { $set: { deadlineRetry: { failures, failedAt, at } } },
+      );
+      return result.modifiedCount === 1 && at === null;
+    },
     pending: (learner: string, examId?: string) =>
       attempts
         .find(

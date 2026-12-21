@@ -258,3 +258,19 @@ it("retains the original attempt across renewal after a break or loss exactly at
     )?.effective,
   ).toBe(3000);
 });
+
+it("preserves effective access when a revoked grant overlaps uninterrupted coverage", () => {
+  const grant = {
+    id: "a",
+    startsAt: new Date(0),
+    endsAt: new Date(100),
+    revokedAt: new Date(20),
+  };
+  expect(
+    coverage([grant, { ...grant, id: "b", revokedAt: null }], 10, 50, "grant"),
+  ).toBeNull();
+  expect(coverage([grant], 10, 50, "grant")).toMatchObject({
+    kind: "revocation",
+    effective: 20,
+  });
+});

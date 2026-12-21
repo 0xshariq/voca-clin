@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from "node:util";
 import {
   type Owner,
   type StoredQuestion,
@@ -12,6 +13,7 @@ import {
   type Version,
   validateDraft,
 } from "../domain/examination";
+import { settle } from "./deadlines";
 export interface Repository {
   newPlatformId(): string;
   remember(
@@ -36,7 +38,7 @@ export interface Access {
     owner: Owner,
     action: "draft" | "activate" | "retire",
   ): Promise<boolean>;
-  eligible(v: Version, user: string): Promise<boolean>;
+  eligible(v: Version, user: string, at?: number): Promise<boolean>;
   publish(v: Version): Promise<boolean>;
   framework(ref: Reference): Promise<boolean>;
 }
@@ -46,7 +48,7 @@ export function engine(
   policy: Access,
   now = Date.now,
 ) {
-  async function authorized(exam: Examination, version: string) {
+  async function authorized(exam: Examination, version: string, at = now()) {
     const v = await repo.version(exam.id, version);
     requireExam(
       v &&
@@ -57,7 +59,7 @@ export function engine(
     requireExam(
       v.owner.kind === "personal"
         ? v.owner.id === user
-        : await policy.eligible(v, user),
+        : await policy.eligible(v, user, at),
     );
     return v;
   }
@@ -77,12 +79,17 @@ export function engine(
       existing: { id: string; revision: number } | undefined,
       action: "draft" | "activate" | "retire",
       resolve: (refs: Reference[]) => Promise<StoredQuestion[]>,
+      creationId?: string,
     ) {
       requireExam(
         owner.kind === "personal"
           ? owner.id === user
           : await policy.author(owner, action),
       );
+      if (!existing && creationId && owner.kind === "personal") {
+        const replay = await repo.get(creationId);
+        if (replay && sameOwner(replay.owner, owner)) return replay.id;
+      }
       const old = existing ? await repo.get(existing.id) : null;
       if (existing)
         requireExam(
@@ -101,7 +108,7 @@ export function engine(
           old?.id ??
           (owner.kind === "platform"
             ? repo.newPlatformId()
-            : crypto.randomUUID()),
+            : (creationId ?? crypto.randomUUID())),
         revision: (old?.revision ?? 0) + 1,
         owner,
         draft: d,
@@ -125,6 +132,21 @@ export function engine(
           ),
           "Replace unavailable questions before saving.",
         );
+      if (old && owner.kind === "personal" && action !== "retire") {
+        const unchanged = isDeepStrictEqual(old.draft, d);
+        if (action === "draft" && unchanged) return old.id;
+        if (
+          action === "activate" &&
+          old.active &&
+          isDeepStrictEqual(
+            (await repo.version(old.id, old.active))?.definition,
+            d,
+          )
+        ) {
+          if (!unchanged) await repo.write(exam);
+          return old.id;
+        }
+      }
       const v =
         action === "activate" ? freezeVersion(exam, questions) : undefined;
       if (v && owner.kind === "platform") {
@@ -170,13 +192,14 @@ export function engine(
         return previous.id;
       }
       requireExam(!exam.retired && exam.active);
-      const v = await authorized(exam, exam.active);
+      const at = now();
+      const v = await authorized(exam, exam.active, at);
       const limit = v.definition.settings.attemptLimit;
       requireExam(
         limit === null || (await repo.count(user, id, context)) < limit,
         "No attempts remain.",
       );
-      const a = start(v, user, context, request, now());
+      const a = start(v, user, context, request, at);
       await repo.insert(a);
       await repo.remember(user, id, request, a.id);
       return a.id;
@@ -185,8 +208,16 @@ export function engine(
       return delivery(await read(id, attemptId), now());
     },
     async mutate(id: string, attemptId: string, input: unknown) {
-      const old = await read(id, attemptId);
-      const next = update(old, input, now());
+      const exam = await repo.get(id);
+      const old = await repo.attempt(user, id, attemptId);
+      requireExam(exam && old && old.learner === user && old.examId === id);
+      const at = now();
+      // Commit a newly observed loss or timeout even when the requested write is denied.
+      const resolved = await settle(repo, old, policy.loss, at);
+      if (resolved.status === "frozen" || resolved.status === "expired")
+        return resolved.status;
+      await authorized(exam, old.version, at);
+      const next = update(old, input, at);
       if (next !== old) await repo.replace(next);
       return delivery(next, now());
     },
