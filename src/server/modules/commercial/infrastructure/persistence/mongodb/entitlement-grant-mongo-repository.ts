@@ -62,6 +62,23 @@ export class EntitlementGrantMongoRepository {
     }));
   }
 
+  async grantHistory(
+    userId: string,
+    capability: string,
+  ): Promise<EntitlementGrant[]> {
+    const records = await this.collection
+      .find({
+        subjectUserId: userId,
+        capabilities: capability,
+        "source.kind": "personal",
+        "source.userId": userId,
+      })
+      .toArray();
+    return records.map(({ _id, ...record }) => ({
+      ...record,
+      id: String(_id),
+    }));
+  }
   async revoke(
     input: Readonly<{ grantId: string; subjectUserId: string; at: Date }>,
   ): Promise<boolean> {

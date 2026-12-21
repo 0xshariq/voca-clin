@@ -15,7 +15,9 @@ VocaClin is a healthcare-language learning and assessment platform. This reposit
 
 ## Current state
 
-Phases 0–9 have closed only within the boundaries in scope §27. Phase 8 covers enabled personal learning. The [Phase 9 record](docs/decisions/phase-9-learning-progress.md) describes the completed learner milestone, verification and remaining gates. Read the [pre-Phase 9 audit](docs/release-1-audit.md) for open work and verification limits. Protected editorial screens, real media upload/processing, and worker/queue processing remain deferred pending their approval gates. See [`scope.md`](./scope.md), [`docs/decisions/phase-7-foundation-boundaries.md`](./docs/decisions/phase-7-foundation-boundaries.md), and [`docs/decisions/phase-8-learning-delivery.md`](./docs/decisions/phase-8-learning-delivery.md) for authoritative status and boundaries. Do not implement deferred capabilities or infer features solely from a mockup.
+[Phase 10 examinations](docs/decisions/phase-10-examinations.md) covers private authoring, versioned delivery, attempt history and local deadline processing. Production scheduling, eligibility issuance and marking remain gated.
+
+Phases 0–10 have closed only within the boundaries in scope §27. Phase 8 covers enabled personal learning. The [Phase 9 record](docs/decisions/phase-9-learning-progress.md) describes the completed learner milestone, verification and remaining gates. Read the [pre-Phase 9 audit](docs/release-1-audit.md) for open work and verification limits. Protected editorial screens, real media upload/processing, and worker/queue processing remain deferred pending their approval gates. See [`scope.md`](./scope.md), [`docs/decisions/phase-7-foundation-boundaries.md`](./docs/decisions/phase-7-foundation-boundaries.md), and [`docs/decisions/phase-8-learning-delivery.md`](./docs/decisions/phase-8-learning-delivery.md) for authoritative status and boundaries. Do not implement deferred capabilities or infer features solely from a mockup.
 
 ## Local development
 

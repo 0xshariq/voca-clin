@@ -96,3 +96,7 @@ When recording delivery, add the route, experience, reference paths or “design
 Product owner must approve route names, feature mapping, R1/later grouping, scope of additional public workflows and reconciliation of 10 admin designs with eight approved operational areas. Accessibility compliance target and formal legal/academic content approval remain open in `open-decisions.md`. Until approved, this inventory is a Phase 0 proposal, not a screen implementation mandate.
 
 **Phase 7 route decision (2026-12-10):** The product owner approved separate `/admin/content` and `/admin/curriculum` route boundaries for editorial screens. The screens themselves remain deferred until the Platform Operations permission matrix is approved; this route decision does not authorize protected UI or infer staff permissions.
+
+## Phase 10 approved learner workflows, 21 December 2026
+
+Desktop and mobile learner assessment references inform `/learn/assessments` discovery and history. Placement, score examples and sample listings are excluded. The approved detail path is `/learn/assessments/[examinationId]`. Its children are `edit`, `attempts/[attemptId]` for delivery, review and submission, and `history/[attemptId]` for acknowledgement and status. Personal creation uses `/learn/assessments/create`. Private authoring uses `/learn/question-banks` and `/learn/question-banks/[bankId]`. Unillustrated states use the learner shell, design tokens and shadcn controls. Both admin routes are reserved with no placeholder.

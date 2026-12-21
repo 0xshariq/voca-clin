@@ -1,7 +1,8 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  /* config options here */
+  // Server function arguments can contain private assessment keys and responses.
+  logging: { serverFunctions: false },
   experimental: {
     agentFeedback: true,
   },
