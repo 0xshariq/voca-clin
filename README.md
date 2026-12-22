@@ -6,12 +6,12 @@ VocaClin is a healthcare-language learning and assessment platform. This reposit
 
 - [`AGENTS.md`](./AGENTS.md): repository-wide implementation rules and release boundaries.
 - [`scope.md`](./scope.md): authoritative Release 1 implementation plan, phase order, acceptance criteria and open decisions.
-- [`docs/design-inventory.md`](./docs/design-inventory.md): proposed mapping of supplied desktop/mobile screen references; route and release decisions require review.
+- [Design inventory and audit](./docs/design-inventory.md) maps 47 responsive screen pairs to current pages, planned work and deferred concepts. See the [design backlog](./docs/design-inventory.md#design-backlog) for missing views and states.
 - [`docs/open-decisions.md`](./docs/open-decisions.md): owner-dependent implementation and launch gates.
 - [`docs/architecture/`](./docs/architecture/): project structure, module ownership and dependency constraints.
 - [`docs/development/local-development.md`](./docs/development/local-development.md): setup, development and verification commands.
 - [`docs/decisions/README.md`](./docs/decisions/README.md): how durable engineering decisions are recorded.
-- [`designs/design-system.png`](./designs/design-system.png): VocaClin visual source of truth; responsive screen references live under `designs/desktop/` and `designs/mobile/`.
+- [Design system](./designs/design-system.png) defines the visual language. Use the [desktop](./designs/desktop/) and [mobile](./designs/mobile/) references together for each web experience. Follow the inventory for filenames that differ between viewports.
 
 ## Current state
 

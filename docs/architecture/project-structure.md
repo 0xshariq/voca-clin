@@ -4,6 +4,8 @@ This document describes the current repository layout and the intended Release 1
 
 ## Current baseline
 
+The current [design inventory](../design-inventory.md) pairs 47 responsive web screens. Each of `designs/desktop/` and `designs/mobile/` contains four top-level images (homepage, invitation, learning discovery and placement) and four directories (`admin/`, `contributor/`, `institution/` and `learner/`). Shared sign-in and sign-up appear under `learner/`, while the public enquiry appears under `institution/`. Folder names do not determine route ownership. Use the explicit pairs when filenames differ.
+
 Present at Phase 0 review:
 
 - Root: `AGENTS.md`, `README.md`, `scope.md`, `package.json`, `pnpm-lock.yaml`, `pnpm-workspace.yaml`, `tsconfig.json`, `next.config.ts`, `biome.json`.
