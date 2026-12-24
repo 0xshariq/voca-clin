@@ -4,7 +4,7 @@ This document describes the current repository layout and the intended Release 1
 
 ## Current baseline
 
-The current [design inventory](../design-inventory.md) pairs 47 responsive web screens. Each of `designs/desktop/` and `designs/mobile/` contains four top-level images (homepage, invitation, learning discovery and placement) and four directories (`admin/`, `contributor/`, `institution/` and `learner/`). Shared sign-in and sign-up appear under `learner/`, while the public enquiry appears under `institution/`. Folder names do not determine route ownership. Use the explicit pairs when filenames differ.
+The [design inventory](../design-inventory.md) maps existing web pages to the current references. `designs/figma-make/` contains paired desktop and mobile screens, previews, manifest and offline gallery. `designs/desktop/` and `designs/mobile/` hold 20 earlier pairs for layout details only. `designs/design-system.png` governs visual decisions. Folder names do not determine route ownership. The following baseline is historical.
 
 Present at Phase 0 review:
 

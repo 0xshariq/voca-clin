@@ -29,6 +29,8 @@ Phase 8 was ready to begin, but the roadmap and route inventory differed on the 
 - The owner closed the Phase 8 milestone on 2026-12-18 at the currently enabled personal-learning boundary. This does not claim that every original §14.6 criterion is satisfied, assign currently unowned work to a later phase, or waive any approval or release gate; see the open-gate register in `scope.md` §14.6.
 - The supplied `designs/desktop/learning-discovery.png` advertises free-account access and contains unapproved sample course/practice/assessment listings. This conflicts with grant-required enrollment and the no-unapproved-content rule. The supplied desktop/mobile lesson references also contain sample clinical dialogue not approved for launch. Learner routes/screens are implemented with server-side grant checks and must not copy those claims or samples; reconcile the design references before approving or populating launch content. The AI control shown by supplied practice designs is excluded by the approved no-AI decision.
 
+> **Reference update, 23 December 2026.** The paths and artwork observations above describe the Phase 8 snapshot. Use the current [discovery](../../designs/figma-make/desktop/shared/discovery.png), [lesson and practice map](../design-inventory.md) and the original access rules. This changes no Phase 8 decision.
+
 ## Consequences
 
 - Phase 8 can implement activity content, attempts and learner experiences without creating an assessment engine or claiming proficiency.

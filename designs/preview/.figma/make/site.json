@@ -1,0 +1,10 @@
+{
+  "description": "Supports healthcare professionals and students in building practical English communication skills through structured learning, assessments, and evidence-based progress tracking.",
+  "robots": {
+    "index": false
+  },
+  "accessibility": {
+    "addBypassLinks": false,
+    "ignoreReducedMotion": false
+  }
+}

@@ -1,0 +1,51 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap');
+@import 'tailwindcss';
+
+@theme {
+  --font-sans: Inter, sans-serif;
+  --font-heading: 'Plus Jakarta Sans', sans-serif;
+  --color-brand: #0E7C86;
+  --color-soft-teal: #E3F1F0;
+  --color-ink: #0B2E3A;
+  --color-admin: #071C25;
+  --color-amber: #F2B84B;
+  --color-coral: #E0674F;
+  --color-success: #2E9E6B;
+  --color-canvas: #F6F8F7;
+  --color-surface: #FFFFFF;
+  --color-line: #E2E8E6;
+  --color-muted: #5B6F76;
+  --radius-control: 0.5rem;
+  --radius-action: 0.75rem;
+  --radius-panel: 1rem;
+  --container-page: 75rem;
+  --container-phone: 24.375rem;
+  --container-content: 36rem;
+}
+
+@layer base {
+  html {
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  body {
+    @apply bg-canvas font-sans text-sm text-ink;
+  }
+
+  :where(a, button, input, select, textarea, summary, [role='button'], [role='tab']):focus-visible {
+    outline: 2px solid var(--color-brand);
+    outline-offset: 2px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      scroll-behavior: auto !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+}

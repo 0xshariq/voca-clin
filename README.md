@@ -6,12 +6,12 @@ VocaClin is a healthcare-language learning and assessment platform. This reposit
 
 - [`AGENTS.md`](./AGENTS.md): repository-wide implementation rules and release boundaries.
 - [`scope.md`](./scope.md): authoritative Release 1 implementation plan, phase order, acceptance criteria and open decisions.
-- [Design inventory and audit](./docs/design-inventory.md) maps 47 responsive screen pairs to current pages, planned work and deferred concepts. See the [design backlog](./docs/design-inventory.md#design-backlog) for missing views and states.
+- [Design inventory](docs/design-inventory.md) maps the 28 existing web pages and [remaining design work](docs/design-inventory.md#design-backlog). The [comparison guide](docs/design-comparison.md) explains how to replace the old designs folder.
 - [`docs/open-decisions.md`](./docs/open-decisions.md): owner-dependent implementation and launch gates.
 - [`docs/architecture/`](./docs/architecture/): project structure, module ownership and dependency constraints.
 - [`docs/development/local-development.md`](./docs/development/local-development.md): setup, development and verification commands.
 - [`docs/decisions/README.md`](./docs/decisions/README.md): how durable engineering decisions are recorded.
-- [Design system](./designs/design-system.png) defines the visual language. Use the [desktop](./designs/desktop/) and [mobile](./designs/mobile/) references together for each web experience. Follow the inventory for filenames that differ between viewports.
+- [Design system](designs/design-system.png) defines the visual language. Open the [offline gallery](designs/figma-make/index.html) locally or browse the [138 paired views and states](docs/design-catalogue.md). Earlier layouts provide supplementary examples only.
 
 ## Current state
 
@@ -25,4 +25,4 @@ Use pnpm 11.21.0. Install with `pnpm install --frozen-lockfile`, then run `pnpm 
 
 ## Page implementation
 
-UX Pilot covers only part of Release 1. Build all approved pages using the existing design system when a mockup is missing. Future designs are optional. See [scope §3.4.1](scope.md#341-pages-without-complete-ux-pilot-coverage).
+Approved pages can use the design system wherever a state or mockup is missing. See [scope §3.4.1](scope.md#341-pages-without-complete-ux-pilot-coverage).

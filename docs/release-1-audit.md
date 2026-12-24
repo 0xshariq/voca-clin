@@ -4,7 +4,7 @@
 
 > **Historical snapshot.** The [Phase 9 decision](decisions/phase-9-learning-progress.md) supersedes the implementation hold below for generic goals, factual evidence and prerequisite-aware paths. The current completion record is in [scope §27](../scope.md#27-phase-completion-record). The original findings remain here for traceability.
 
-> **Design update, 22 December 2026.** The counts in the Phase 0 row below describe the earlier archive. The [current inventory](design-inventory.md) records 47 desktop/mobile pairs plus the design system. Course overview and lesson viewer now have dedicated references. The assessment list still leaves the exam player and private authoring without dedicated artwork. This update reviews artwork only and preserves the original implementation findings.
+> **Design update, 23 December 2026.** The Phase 0 counts below are historical. The [inventory](design-inventory.md) now distinguishes 138 Make pairs and 20 supplementary pairs. The [gap review](design-inventory.md#design-backlog) supersedes old artwork availability statements. No implementation finding is closed by this update.
 
 ## Decision for review
 
