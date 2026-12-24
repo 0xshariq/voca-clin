@@ -10,6 +10,12 @@ The gallery covers 102 base views and 36 additional states, each at desktop and 
 
 All 28 `src/app/**/page.tsx` entries in the supplied repository are included. Route groups are omitted. Links open desktop PNGs. The [catalogue](design-catalogue.md) pairs them with mobile images using the same filename under `mobile/`. The notes compare reference coverage with the implementation contract. They do not certify the running pages.
 
+### Current visual-alignment pass
+
+- Shared shell brand marks now use the supplied `designs/VocaClin_logo.svg` asset, served from `public/vocaclin-logo.svg`; the existing text wordmark and responsive brand treatment remain intact.
+- This is a design-foundation change only. It does not add preview-only backend states, change route access or complete the phase-by-phase screen comparison. For designs that show backend-dependent states, the next UI pass should use a representative presentation and preserve current behavior until the corresponding logic is ready.
+- Routes and viewports still require review against the prototype and paired desktop/mobile references; verification is pending.
+
 
 ### Public and authentication
 

@@ -218,15 +218,15 @@ h3 {
   width: 36px;
   height: 36px;
   place-items: center;
+  overflow: hidden;
   border-radius: 11px;
   background: var(--brand-teal);
-  color: var(--inverse-foreground);
 }
-.brand-mark svg {
-  width: 17px;
-  height: 17px;
-  fill: currentColor;
-  stroke: var(--brand-teal);
+.brand-mark-image {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: left center;
 }
 .brand-name {
   font-family: var(--font-jakarta), sans-serif;

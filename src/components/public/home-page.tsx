@@ -12,6 +12,7 @@ import {
   Stethoscope,
   UsersRound,
 } from "lucide-react";
+import Image from "next/image";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import {
@@ -218,7 +219,13 @@ function PublicFooter() {
               aria-label="VocaClin home"
             >
               <span aria-hidden="true" className="brand-mark">
-                <MessageCircleMore />
+                <Image
+                  alt=""
+                  className="brand-mark-image"
+                  height={25}
+                  src="/vocaclin-logo.svg"
+                  width={25}
+                />
               </span>
               <span className="brand-name">VocaClin</span>
             </Link>
