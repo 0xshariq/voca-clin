@@ -17,6 +17,7 @@ import { setTimeout as wait } from "node:timers/promises";
 import { chromium, expect } from "@playwright/test";
 import { runMigrations } from "@/server/infrastructure/persistence/mongodb";
 import { auditOversightMigrations } from "@/server/modules/audit-oversight";
+import { evaluationMigrations } from "@/server/modules/evaluation";
 import { examinationMigrations } from "@/server/modules/examinations";
 import { createMongoTestDatabase } from "./mongodb-test-database";
 
@@ -31,6 +32,7 @@ async function main() {
     await runMigrations(test.database, [
       ...auditOversightMigrations,
       ...examinationMigrations,
+      ...evaluationMigrations,
     ]);
     symlinkSync(resolve("node_modules"), join(dir, "node_modules"), "dir");
     for (const path of [
@@ -182,6 +184,8 @@ async function main() {
         await page
           .getByLabel("Title", { exact: true })
           .fill("Practice attempt");
+        await page.getByRole("combobox", { name: "Evaluation intent" }).click();
+        await page.getByRole("option", { name: "evaluated" }).click();
         await click("Add section");
         await page.getByText("Add a question", { exact: true }).click();
         await click("Test bank · Choose a response");
@@ -207,6 +211,19 @@ async function main() {
         const starts = test.database.collection("examination_start_requests");
         const receipt = await starts.findOne();
         expect(receipt).toBeTruthy();
+        await page.goto("/learn/assessments");
+        const activeHistoryLink = page.getByRole("link", {
+          name: /Edited assessment · active/,
+        });
+        const playerHref = await activeHistoryLink.getAttribute("href");
+        if (!playerHref)
+          throw new Error("Active attempt history link is missing.");
+        expect(playerHref).toMatch(
+          new RegExp(`/learn/assessments/${receipt?.examId}/attempts/`),
+        );
+        await activeHistoryLink.click();
+        await expect(page).toHaveURL(new URL(playerHref, baseURL).toString());
+        await expect(page.getByText("Choose a response")).toBeVisible();
         await fillBucket("start", 30);
         for (const id of [receipt?.examId, crypto.randomUUID()]) {
           const denied = await page.request.post(creation.url(), {
@@ -262,13 +279,19 @@ async function main() {
         await click("Review answers");
         page.once("dialog", (dialog) => dialog.accept());
         await click("Submit attempt");
-        await page.getByText("View attempt history").click();
-        await expect(page.getByText(/1 of 1 questions/)).toBeVisible({
+        await page.getByText("View assessment result").click();
+        await expect(
+          page.getByText("Result released", { exact: true }),
+        ).toBeVisible({
           timeout: 90000,
         });
+        await expect(
+          page.getByText(/0 of 1 objective responses were correct/),
+        ).toBeVisible();
+        await expect(page.getByText("Correction history")).toBeVisible();
         expect(leaked).toEqual([]);
         console.log(
-          "PASS private authoring, editing, activation, autosave, mobile reload, connectivity, review and submission history",
+          "PASS private authoring, editing, activation, autosave, mobile reload, connectivity, review, submission and released result detail",
         );
       } finally {
         await browser.close();

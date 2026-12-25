@@ -1,9 +1,12 @@
 import "server-only";
 import { assessments } from "@/server/application/composition/examinations";
+import { evaluateObjectiveResponses } from "@/server/modules/evaluation";
 import { ExamError, requireExam } from "@/server/modules/examinations";
 import { projectQuestion } from "@/server/modules/question-bank";
+import { id } from "@/shared/contracts/question-bank/question";
 export async function assessmentQueries(user: string) {
-  const { repo, owner, banks, service, reconcile } = await assessments(user);
+  const { repo, owner, banks, service, reconcile, transaction } =
+    await assessments(user);
   return {
     reconcile,
     view: service.view,
@@ -93,6 +96,76 @@ export async function assessmentQueries(user: string) {
         limit,
         exhausted,
       };
+    },
+    async result(attemptId: string) {
+      requireExam(id.safeParse(attemptId).success);
+      const history = await repo.history(user);
+      const item = history.find((candidate) => candidate.id === attemptId);
+      requireExam(item && item.status !== "frozen");
+      await reconcile(item.examId);
+
+      return transaction(async ({ repo, evaluations, service }) => {
+        const delivery = await service.view(item.examId, attemptId);
+        const attempt = await repo.attempt(user, item.examId, attemptId);
+        requireExam(attempt && attempt.learner === user);
+        let result = await evaluations.getForLearner(user, attemptId);
+        if (
+          !result &&
+          (attempt.status === "submitted" || attempt.status === "expired")
+        ) {
+          const examination = await repo.version(
+            attempt.examId,
+            attempt.version,
+          );
+          requireExam(examination);
+          const candidate = evaluateObjectiveResponses({
+            attempt,
+            examination,
+          });
+          if (candidate) result = await evaluations.createIfAbsent(candidate);
+        }
+
+        const resultHistory = result
+          ? await evaluations.historyForLearner(user, attemptId)
+          : [];
+        return {
+          attempt: {
+            id: attempt.id,
+            examId: attempt.examId,
+            title: delivery.title,
+            version: attempt.version,
+            status: attempt.status,
+            started: attempt.started,
+            submitted: attempt.submitted,
+            itemCount: attempt.items.length,
+          },
+          result: result
+            ? {
+                status: result.status,
+                method: result.method,
+                rubricVersion: result.rubricVersion,
+                revision: result.revision,
+                correctItems:
+                  result.status === "released" ? result.correctItems : null,
+                evaluatedItems:
+                  result.status === "released" ? result.evaluatedItems : null,
+                pendingItems: result.pendingItems,
+                createdAt: result.createdAt,
+                releasedAt: result.releasedAt,
+                corrected: result.revision > 1,
+              }
+            : null,
+          corrections:
+            result?.status === "released"
+              ? resultHistory.slice(0, -1).map((version) => ({
+                  revision: version.revision,
+                  correctItems: version.correctItems,
+                  evaluatedItems: version.evaluatedItems,
+                  releasedAt: version.releasedAt,
+                }))
+              : [],
+        };
+      });
     },
   };
 }

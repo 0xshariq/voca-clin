@@ -213,11 +213,9 @@ export async function AssessmentScreen({
               <a
                 className="underline"
                 href={
-                  base +
-                  "/" +
-                  a.examId +
-                  (a.status === "active" ? "/attempts/" : "/history/") +
-                  a.id
+                  a.status === "active"
+                    ? `${base}/${a.examId}/attempts/${a.id}`
+                    : `${base}/results/${a.id}`
                 }
               >
                 {a.title} · {a.status} · {new Date(a.started).toUTCString()}
@@ -255,6 +253,9 @@ export async function AssessmentScreen({
             {a.settings.evaluationIntent === "self_practice" && (
               <p>Non-evaluated self-practice</p>
             )}
+            <a className="underline" href={`${base}/results/${a.id}`}>
+              View assessment result
+            </a>
             <a className="underline" href={base}>
               Back to assessments
             </a>

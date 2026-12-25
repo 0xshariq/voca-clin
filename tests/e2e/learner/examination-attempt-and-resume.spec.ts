@@ -13,6 +13,7 @@ test("private assessment and authoring routes require authentication", async ({
     "assessments/sample/edit",
     "assessments/sample/attempts/a",
     "assessments/sample/history/a",
+    "assessments/results/a",
   ]) {
     await page.goto(`/learn/${path}`);
     await expect(page).toHaveURL(/\/sign-in\?redirect_url=/);
