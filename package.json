@@ -19,6 +19,7 @@
     "db:migrate:phase8": "node --conditions=react-server --import tsx scripts/migrate-phase8.ts",
     "worker:examinations": "node --conditions=react-server --import tsx scripts/examination-deadlines.ts",
     "db:migrate:phase10": "node --conditions=react-server --import tsx scripts/migrate-phase10.ts",
+    "db:migrate:phase11": "node --conditions=react-server --import tsx scripts/migrate-phase11.ts",
     "db:migrate:phase9": "node --conditions=react-server --import tsx scripts/migrate-phase9.ts"
   },
   "dependencies": {

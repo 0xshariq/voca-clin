@@ -43,6 +43,10 @@ Do not mark a technical choice accepted merely because it appears in a proposal.
 
 [Learning goals, factual evidence and prerequisite-aware paths](phase-9-learning-progress.md) records the approved scope and remaining gates.
 
+## Phase 11
+
+[Bounded deterministic evaluation core](phase-11-evaluation.md) records the approved implementation boundary, deferred gates and verification status.
+
 ## Decision register
 
 The working register and gates are in [`open-decisions.md`](../open-decisions.md). Phase 0 documentation is a review package, not evidence that every proposed architecture choice or release phase has been approved.

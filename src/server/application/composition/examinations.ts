@@ -5,6 +5,7 @@ import {
   EntitlementGrantMongoRepository,
   resolveEntitlement,
 } from "@/server/modules/commercial";
+import { EvaluationMongoRepository } from "@/server/modules/evaluation";
 import {
   type Access,
   coverage,
@@ -112,7 +113,14 @@ export function assessmentRuntime(
   const owner: Owner = { kind: "personal", id: user };
   const banks = bankStore(db, owner, session);
   const repo = examStore(db, session);
-  return { owner, banks, repo, service: engine(repo, user, policy) };
+  const evaluations = new EvaluationMongoRepository(db, session);
+  return {
+    owner,
+    banks,
+    repo,
+    evaluations,
+    service: engine(repo, user, policy),
+  };
 }
 export async function assessments(user: string) {
   const db = await getDatabase();

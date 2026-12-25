@@ -314,11 +314,8 @@ export function Player({ initial }: { initial: Delivery }) {
             ? "Time expired. Saved answers submitted."
             : "Submission received"}
         </h2>
-        <a
-          className="underline"
-          href={`/learn/assessments/${a.examId}/history/${a.id}`}
-        >
-          View attempt history
+        <a className="underline" href={`/learn/assessments/results/${a.id}`}>
+          View assessment result
         </a>
       </div>
     );
