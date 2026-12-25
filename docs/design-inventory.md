@@ -10,6 +10,15 @@ The gallery covers 102 base views and 36 additional states, each at desktop and 
 
 All 28 `src/app/**/page.tsx` entries in the supplied repository are included. Route groups are omitted. Links open desktop PNGs. The [catalogue](design-catalogue.md) pairs them with mobile images using the same filename under `mobile/`. The notes compare reference coverage with the implementation contract. They do not certify the running pages.
 
+### Current visual-alignment pass
+
+- Scope is the 28 existing routes listed above that belong to reviewed Phase 1–10 screens. This pass does not add deferred routes, prototype-only sample data, unsupported metrics, or backend-dependent workflow states.
+- VocaClin-specific shared components now compose (and leave unchanged) the shadcn primitives: `src/components/vocaclin/{button,card,badge,input,textarea,page-heading}.tsx`. The learner pages use these consistent surfaces, actions, status labels, controls, and page headings. Institution routes use the shared responsive `InstitutionShell`; it preserves permission-scoped navigation links and does not replace route authorization.
+- Public/authentication, institution, learner, progress, and examination screens are aligned against this inventory and the original `designs/design-system.png`; screen references remain the linked paired desktop/mobile files above. The home and access pages preserve their responsive page-specific composition while sharing the same component language.
+- No route access, business rules, data flow, or authorization behavior is changed by the visual pass. Prototype-only timed/recovery, verification, issuance, placement, scoring, or media states remain unavailable until their approved logic exists. Contact-address and response-time conflicts remain unresolved and unchanged.
+- `tests/e2e/app-shell.spec.ts` is being kept in sync with the current home-card and VocaClin sign-up labels; route coverage remains unchanged.
+- Implementation review is in progress. Final build, browser viewport checks, and remaining protected-route verification are pending; no phase completion status is changed by this UI pass.
+
 
 ### Public and authentication
 

@@ -12,6 +12,7 @@ import {
   Stethoscope,
   UsersRound,
 } from "lucide-react";
+import Image from "next/image";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import {
@@ -20,8 +21,8 @@ import {
   AccordionItem,
   AccordionTrigger,
 } from "@/components/ui/accordion";
-import { Badge } from "@/components/ui/badge";
-import { buttonVariants } from "@/components/ui/button";
+import { Badge } from "@/components/vocaclin/badge";
+import { buttonVariants } from "@/components/vocaclin/button";
 import {
   Card,
   CardContent,
@@ -29,44 +30,36 @@ import {
   CardFooter,
   CardHeader,
   CardTitle,
-} from "@/components/ui/card";
+} from "@/components/vocaclin/card";
 
 const challenges = [
   {
     id: "specialised-vocabulary",
     icon: Languages,
-    title: "Specialised vocabulary",
+    title: "Healthcare language",
     description:
-      "Clinical terms and everyday patient wording are both needed to be understood.",
+      "Build familiarity with the language used in healthcare settings.",
   },
   {
     id: "professional-interaction",
     icon: UsersRound,
-    title: "Professional interaction",
+    title: "Structured learning",
     description:
-      "Handovers, consent conversations and team updates demand accuracy and tone.",
+      "Explore learning and practice resources when they are available to your account.",
   },
   {
     id: "evidence-of-progress",
     icon: ChartNoAxesCombined,
-    title: "Evidence of progress",
-    description:
-      "Learners and employers need clear, honest evidence of what has been practised.",
+    title: "Private progress",
+    description: "Review recorded activity in your personal learning space.",
   },
 ];
 
 const journey = [
-  [
-    "Learn",
-    "Structured lessons in healthcare vocabulary, reading and listening.",
-  ],
-  [
-    "Practise",
-    "Realistic communication scenarios for wards, clinics and teams.",
-  ],
-  ["Assess", "Timed assessments and examinations with clear instructions."],
-  ["Feedback", "Specific comments on language, structure and accuracy."],
-  ["Improve", "Goals and a learning path built from your own evidence."],
+  ["Learn", "Explore published learning when it is available to your account."],
+  ["Practise", "Use supported communication activities and save your work."],
+  ["Assess", "Review instructions and the status of supported assessments."],
+  ["Reflect", "Review recorded activity and set your own learning goals."],
 ];
 
 const scenarioSteps = [
@@ -84,7 +77,7 @@ const principles = [
   {
     icon: Stethoscope,
     title: "Healthcare-focused",
-    description: "Content built around real workplace communication.",
+    description: "Designed for healthcare-language learning and practice.",
   },
   {
     icon: Activity,
@@ -100,23 +93,24 @@ const principles = [
 
 const faqs = [
   {
-    question: "Is VocaClin an official CEFR certification?",
+    question: "Does creating an account enroll me in a course?",
     answer:
-      "No. Placement and progress indicators are indicative and help guide your learning. VocaClin does not issue official CEFR certification.",
+      "No. Account creation and course enrollment are separate. Access depends on available learning resources and the authorization attached to your account.",
   },
   {
-    question: "Do I have to take a placement assessment?",
+    question: "Can I use the same account for an institution?",
     answer:
-      "No. Placement is optional. You can skip it and start learning right away.",
+      "Yes. One identity is used for personal and institution access. Signing in does not create institution membership or permissions.",
   },
   {
-    question: "Can my employer see my progress?",
-    answer: "Your progress is private by default. You choose what to share.",
+    question: "Can an institution see my personal learning activity?",
+    answer:
+      "Personal learning is private by default. Institution access is limited to information the learner has explicitly shared or that an approved workflow authorizes.",
   },
   {
-    question: "Does the AI feedback give medical advice?",
+    question: "Does recorded activity certify my language proficiency?",
     answer:
-      "No. Any optional AI feedback is about language and communication, not medical diagnosis or treatment.",
+      "No. Recorded activity describes supported learning evidence; it is not a proficiency score or credential.",
   },
 ];
 
@@ -138,32 +132,29 @@ function ScenarioPreview() {
       <CardHeader className="scenario-card-header">
         <div className="scenario-card-top">
           <Badge className="scenario-label" variant="ghost">
-            Practice scenario
-          </Badge>
-          <Badge className="scenario-duration" variant="outline">
-            12 min · B1–B2 range
+            Learning approach
           </Badge>
         </div>
         <CardTitle className="scenario-card-title">
-          <h2 id="scenario-title">Handover to the night shift</h2>
+          <h2 id="scenario-title">Build clear communication habits</h2>
         </CardTitle>
         <CardDescription className="scenario-description">
           <p>
-            Practise structured SBAR communication and receive language feedback
-            on clarity and register.
+            Learn, practise and review supported activities without confusing
+            recorded activity with a proficiency result.
           </p>
         </CardDescription>
       </CardHeader>
       <CardContent className="scenario-card-content">
-        <blockquote className="scenario-quote">
+        <div className="scenario-quote">
           <Badge className="scenario-quote-label" variant="ghost">
-            Situation
+            Access note
           </Badge>
           <span>
-            “Mr Okafor in bed 4 has had increasing shortness of breath since
-            18:00. I&apos;ve informed the doctor.”
+            Learning availability depends on published resources and your
+            account permissions.
           </span>
-        </blockquote>
+        </div>
         <div className="scenario-steps">
           {scenarioSteps.map(({ icon: Icon, label }) => (
             <Card className="scenario-step" key={label} role="group">
@@ -217,10 +208,13 @@ function PublicFooter() {
               href="/"
               aria-label="VocaClin home"
             >
-              <span aria-hidden="true" className="brand-mark">
-                <MessageCircleMore />
-              </span>
-              <span className="brand-name">VocaClin</span>
+              <Image
+                alt=""
+                className="app-brand-logo"
+                height={128}
+                src="/vocaclin-logo-inverse.svg"
+                width={544}
+              />
             </Link>
             <p>Healthcare language learning and assessment.</p>
           </div>
@@ -292,8 +286,8 @@ export function HomePage() {
               </Link>
             </div>
             <p className="hero-caption">
-              <Info aria-hidden="true" /> Free to create an account. Placement
-              is optional.
+              <Info aria-hidden="true" /> Sign-in and authorization are required
+              for protected learning.
             </p>
           </div>
           <ScenarioPreview />
@@ -414,11 +408,12 @@ export function HomePage() {
                 </li>
                 <li>
                   <Check aria-hidden="true" />
-                  Save and resume any activity
+                  Save and resume supported activities
                 </li>
                 <li>
                   <Check aria-hidden="true" />
-                  Optional AI language feedback you can switch off
+                  Access depends on published resources and your account
+                  permissions
                 </li>
               </ul>
             </CardContent>
@@ -434,16 +429,15 @@ export function HomePage() {
               <ul>
                 <li>
                   <Check aria-hidden="true" />
-                  Skill-wise progress for reading, listening, writing and
-                  speaking
+                  Review factual activity evidence from supported sources
                 </li>
                 <li>
                   <Check aria-hidden="true" />
-                  Results with feedback and recommended next steps
+                  Review the status of supported assessment attempts
                 </li>
                 <li>
                   <Check aria-hidden="true" />
-                  Optional placement to guide where you start
+                  Recorded evidence is not a proficiency score or credential
                 </li>
                 <li>
                   <Check aria-hidden="true" />
@@ -453,10 +447,10 @@ export function HomePage() {
             </CardContent>
           </Card>
         </div>
-        <p className="site-container placement-disclaimer">
-          <Info aria-hidden="true" /> Placement and progress indicators are
-          indicative and guide learning. They are not official CEFR
-          certification.
+        <p className="site-container evidence-disclaimer">
+          <Info aria-hidden="true" /> Recorded activity describes supported
+          completion or participation. It is not a proficiency score or
+          credential.
         </p>
       </section>
 
@@ -475,13 +469,13 @@ export function HomePage() {
               </CardTitle>
               <CardDescription>
                 <p>
-                  Set goals, follow a course, practise real scenarios and see
-                  exactly how you are progressing.
+                  Create personal learning goals and use published learning
+                  resources when your account is authorized to access them.
                 </p>
               </CardDescription>
             </CardHeader>
             <CardFooterLink className="button button-primary" href="/sign-up">
-              Create a free account
+              Create an account
             </CardFooterLink>
           </Card>
           <Card
@@ -504,20 +498,11 @@ export function HomePage() {
               </CardTitle>
             </CardHeader>
             <CardContent>
-              <ul>
-                <li>
-                  <Check aria-hidden="true" />
-                  Invite members and organise cohorts
-                </li>
-                <li>
-                  <Check aria-hidden="true" />
-                  Assign platform-owned programmes
-                </li>
-                <li>
-                  <Check aria-hidden="true" />
-                  Run private examinations and view aggregated reports
-                </li>
-              </ul>
+              <p>
+                Institution membership and organization features are available
+                only through approved, authorized workflows. Contact us to
+                discuss your organization&apos;s needs.
+              </p>
             </CardContent>
             <CardFooterLink
               className="button button-amber"

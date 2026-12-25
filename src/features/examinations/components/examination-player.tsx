@@ -1,11 +1,11 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
-import { Textarea } from "@/components/ui/textarea";
+import { Button } from "@/components/vocaclin/button";
+import { Card, CardContent } from "@/components/vocaclin/card";
+import { Input } from "@/components/vocaclin/input";
+import { Textarea } from "@/components/vocaclin/textarea";
 import { assessmentAction } from "@/server/actions/examinations/assessment";
 import type {
   Delivery,

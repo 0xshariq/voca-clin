@@ -10,7 +10,7 @@ import {
 } from "lucide-react";
 import type { ReactNode } from "react";
 import { AppBrand } from "@/components/shell/app-brand";
-import { Card, CardContent } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/vocaclin/card";
 
 const links = [
   { href: "/learn/courses", label: "Courses", icon: BookOpen },

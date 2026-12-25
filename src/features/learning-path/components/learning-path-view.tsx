@@ -1,13 +1,14 @@
 import { ArrowRight, Route } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/vocaclin/badge";
+import { Button } from "@/components/vocaclin/button";
 import {
   Card,
   CardContent,
   CardDescription,
   CardHeader,
   CardTitle,
-} from "@/components/ui/card";
+} from "@/components/vocaclin/card";
+import { PageHeading } from "@/components/vocaclin/page-heading";
 import { LearnerLearningShell } from "@/features/learning/components/learner-learning-shell";
 import type { LearningGoal } from "@/server/modules/learner-profile-goals";
 import type { LearningPathRecommendation } from "@/server/modules/learning";
@@ -31,18 +32,11 @@ export function LearningPathView({
   const selectedGoal = goals.find((goal) => goal.id === selectedGoalId);
   return (
     <LearnerLearningShell activePath="/learn/learning-path">
-      <header className="mb-8">
-        <p className="mb-2 text-xs font-semibold uppercase tracking-[0.12em] text-brand-teal">
-          Learner workspace
-        </p>
-        <h1 className="font-heading text-3xl font-bold tracking-tight sm:text-4xl">
-          Learning path
-        </h1>
-        <p className="mt-3 max-w-2xl text-muted-foreground">
-          Suggestions are based only on linked active course versions, recorded
-          completion, and explicit curriculum prerequisites.
-        </p>
-      </header>
+      <PageHeading
+        eyebrow="Learner workspace"
+        title="Learning path"
+        description="Suggestions are based only on linked active course versions, recorded completion, and explicit curriculum prerequisites."
+      />
 
       <form className="mb-6 flex flex-wrap items-end gap-3">
         <label className="grid min-w-64 gap-2 text-sm font-medium">

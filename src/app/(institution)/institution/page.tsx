@@ -3,6 +3,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
+import { InstitutionShell } from "@/components/vocaclin/institution-shell";
+import { PageHeading } from "@/components/vocaclin/page-heading";
 import { getIdentityAccessRuntime } from "@/server/application/composition/identity-access";
 import { getOrganizationsRuntime } from "@/server/application/composition/organizations";
 import { resolveAuthenticatedActor } from "@/server/modules/identity-access";
@@ -17,42 +19,51 @@ export default function InstitutionHomePage({
   searchParams,
 }: PageProps<"/institution">) {
   return (
-    <main className="site-container flex min-h-screen flex-col gap-8 py-10 md:py-14">
-      <header className="flex flex-wrap items-end justify-between gap-5">
-        <div>
-          <p className="text-xs font-semibold uppercase tracking-[0.08em] text-primary">
-            Institution
-          </p>
-          <h1 className="mt-2 text-balance font-heading text-3xl leading-tight text-foreground md:text-4xl">
-            Your organizations
-          </h1>
-          <p className="mt-3 max-w-2xl text-base leading-relaxed text-muted-foreground">
-            Choose a workspace you belong to, or set up a new organization.
-          </p>
-        </div>
-        <Link
-          className="button button-primary"
-          href="/institution/organizations/new"
-        >
-          Create organization
-        </Link>
-      </header>
-      <Suspense
-        fallback={
-          <section
-            aria-busy="true"
-            aria-label="Loading organizations"
-            className="rounded-2xl border border-border bg-card p-6"
-          >
-            <output className="text-sm text-muted-foreground">
-              Loading your organizations…
-            </output>
-          </section>
-        }
+    <InstitutionShell
+      activeLabel="Organizations"
+      navigation={[
+        { href: "/institution", label: "Organizations", active: true },
+        {
+          href: "/institution/organizations/new",
+          label: "Create organization",
+        },
+      ]}
+    >
+      <main
+        className="site-container flex flex-col gap-8 py-10 md:py-14"
+        id="main-content"
+        tabIndex={-1}
       >
-        <InstitutionWorkspaceList searchParams={searchParams} />
-      </Suspense>
-    </main>
+        <PageHeading
+          eyebrow="Institution"
+          title="Your organizations"
+          description="Choose a workspace you belong to, or set up a new organization."
+          action={
+            <Link
+              className="button button-primary"
+              href="/institution/organizations/new"
+            >
+              Create organization
+            </Link>
+          }
+        />
+        <Suspense
+          fallback={
+            <section
+              aria-busy="true"
+              aria-label="Loading organizations"
+              className="rounded-2xl border border-border bg-card p-6"
+            >
+              <output className="text-sm text-muted-foreground">
+                Loading your organizations…
+              </output>
+            </section>
+          }
+        >
+          <InstitutionWorkspaceList searchParams={searchParams} />
+        </Suspense>
+      </main>
+    </InstitutionShell>
   );
 }
 

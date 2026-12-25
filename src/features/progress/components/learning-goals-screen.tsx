@@ -1,13 +1,16 @@
 import { ArrowRight, Link2, Target } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/vocaclin/badge";
+import { Button } from "@/components/vocaclin/button";
 import {
   Card,
   CardContent,
   CardDescription,
   CardHeader,
   CardTitle,
-} from "@/components/ui/card";
+} from "@/components/vocaclin/card";
+import { Input } from "@/components/vocaclin/input";
+import { PageHeading } from "@/components/vocaclin/page-heading";
+import { Textarea } from "@/components/vocaclin/textarea";
 import { LearnerLearningShell } from "@/features/learning/components/learner-learning-shell";
 import {
   associateGoalLearningRecordAction,
@@ -57,18 +60,11 @@ export function LearningGoalsScreen({
   const activeEvidence = evidence;
   return (
     <LearnerLearningShell activePath="/learn/goals">
-      <header className="mb-8">
-        <p className="mb-2 text-xs font-semibold uppercase tracking-[0.12em] text-brand-teal">
-          Learner workspace
-        </p>
-        <h1 className="font-heading text-3xl font-bold tracking-tight sm:text-4xl">
-          Learning goals
-        </h1>
-        <p className="mt-3 max-w-2xl text-muted-foreground">
-          Set personal learning intentions and link the courses or recorded
-          learning evidence you choose. Goals do not determine proficiency.
-        </p>
-      </header>
+      <PageHeading
+        eyebrow="Learner workspace"
+        title="Learning goals"
+        description="Set personal learning intentions and link the courses or recorded learning evidence you choose. Goals do not determine proficiency."
+      />
 
       {error && (
         <p
@@ -100,31 +96,31 @@ export function LearningGoalsScreen({
             action={createLearningGoalAction}
             className="grid gap-4 sm:grid-cols-2"
           >
-            <label className="grid gap-2 text-sm font-medium sm:col-span-2">
+            <label
+              className="grid gap-2 text-sm font-medium sm:col-span-2"
+              htmlFor="goal-title"
+            >
               Goal
-              <input
-                className="min-h-11 rounded-lg border border-input bg-background px-3"
-                maxLength={160}
-                name="title"
-                required
-              />
+              <Input id="goal-title" maxLength={160} name="title" required />
             </label>
-            <label className="grid gap-2 text-sm font-medium sm:col-span-2">
+            <label
+              className="grid gap-2 text-sm font-medium sm:col-span-2"
+              htmlFor="goal-description"
+            >
               Description (optional)
-              <textarea
-                className="min-h-24 rounded-lg border border-input bg-background px-3 py-2"
+              <Textarea
+                id="goal-description"
                 maxLength={2_000}
                 name="description"
                 rows={3}
               />
             </label>
-            <label className="grid gap-2 text-sm font-medium">
+            <label
+              className="grid gap-2 text-sm font-medium"
+              htmlFor="goal-target-date"
+            >
               Target date (optional)
-              <input
-                className="min-h-11 rounded-lg border border-input bg-background px-3"
-                name="targetDate"
-                type="date"
-              />
+              <Input id="goal-target-date" name="targetDate" type="date" />
             </label>
             <div className="flex items-end">
               <Button type="submit">Create goal</Button>
@@ -188,30 +184,39 @@ export function LearningGoalsScreen({
                             type="hidden"
                             value={goal.revision}
                           />
-                          <label className="grid gap-2 text-sm font-medium sm:col-span-2">
+                          <label
+                            className="grid gap-2 text-sm font-medium sm:col-span-2"
+                            htmlFor={`goal-title-${goal.id}`}
+                          >
                             Goal
-                            <input
-                              className="min-h-11 rounded-lg border border-input bg-background px-3"
+                            <Input
+                              id={`goal-title-${goal.id}`}
                               defaultValue={goal.title}
                               maxLength={160}
                               name="title"
                               required
                             />
                           </label>
-                          <label className="grid gap-2 text-sm font-medium sm:col-span-2">
+                          <label
+                            className="grid gap-2 text-sm font-medium sm:col-span-2"
+                            htmlFor={`goal-description-${goal.id}`}
+                          >
                             Description
-                            <textarea
-                              className="min-h-20 rounded-lg border border-input bg-background px-3 py-2"
+                            <Textarea
+                              id={`goal-description-${goal.id}`}
                               defaultValue={goal.description ?? ""}
                               maxLength={2_000}
                               name="description"
                               rows={3}
                             />
                           </label>
-                          <label className="grid gap-2 text-sm font-medium">
+                          <label
+                            className="grid gap-2 text-sm font-medium"
+                            htmlFor={`goal-target-date-${goal.id}`}
+                          >
                             Target date
-                            <input
-                              className="min-h-11 rounded-lg border border-input bg-background px-3"
+                            <Input
+                              id={`goal-target-date-${goal.id}`}
                               defaultValue={
                                 goal.targetDate?.toISOString().slice(0, 10) ??
                                 ""

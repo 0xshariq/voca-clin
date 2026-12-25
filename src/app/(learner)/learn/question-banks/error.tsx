@@ -1,5 +1,5 @@
 "use client";
-import { Button } from "@/components/ui/button";
+import { Button } from "@/components/vocaclin/button";
 export default function ErrorPage({ reset }: { reset: () => void }) {
   return (
     <main className="grid gap-4 p-8">

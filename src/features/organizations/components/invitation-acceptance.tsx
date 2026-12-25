@@ -5,13 +5,13 @@ import { Landmark } from "lucide-react";
 import { useSearchParams } from "next/navigation";
 import { useActionState, useEffect, useState } from "react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Button } from "@/components/ui/button";
+import { Button } from "@/components/vocaclin/button";
 import {
   Card,
   CardContent,
   CardDescription,
   CardHeader,
-} from "@/components/ui/card";
+} from "@/components/vocaclin/card";
 import { acceptInvitationAction } from "@/server/actions/organizations/accept-invitation";
 
 export function InvitationAcceptance() {

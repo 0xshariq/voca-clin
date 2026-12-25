@@ -1,6 +1,6 @@
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Button } from "@/components/vocaclin/button";
+import { Input } from "@/components/vocaclin/input";
 import { createOrganizationAction } from "@/server/actions/organizations/create-organization";
 
 export function OrganizationForm({ error }: { error?: string }) {
