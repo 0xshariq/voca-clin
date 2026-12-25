@@ -67,7 +67,14 @@ export class EvaluationMongoRepository {
     return results.map((result) => assessmentResultSchema.parse(result));
   }
 
-  async createIfAbsent(input: AssessmentResult) {
+  async createIfAbsent(input: AssessmentResult): Promise<AssessmentResult> {
+    if (!this.session) {
+      return this.db.client.withSession((session) =>
+        session.withTransaction(() =>
+          new EvaluationMongoRepository(this.db, session).createIfAbsent(input),
+        ),
+      );
+    }
     const result = assessmentResultSchema.parse(input);
     const existing = await this.getForLearner(
       result.learnerUserId,
@@ -99,7 +106,20 @@ export class EvaluationMongoRepository {
     return stored;
   }
 
-  async appendCorrection(input: AssessmentResult, expectedPreviousId: string) {
+  async appendCorrection(
+    input: AssessmentResult,
+    expectedPreviousId: string,
+  ): Promise<AssessmentResult> {
+    if (!this.session) {
+      return this.db.client.withSession((session) =>
+        session.withTransaction(() =>
+          new EvaluationMongoRepository(this.db, session).appendCorrection(
+            input,
+            expectedPreviousId,
+          ),
+        ),
+      );
+    }
     const candidate = assessmentResultSchema.parse(input);
     const previous = await this.getForLearner(
       candidate.learnerUserId,

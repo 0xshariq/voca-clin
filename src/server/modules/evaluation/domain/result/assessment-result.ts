@@ -36,9 +36,18 @@ export const assessmentResultSchema = z
     releasedAt: z.date().nullable(),
   })
   .superRefine((result, context) => {
+    const correctItems = result.itemOutcomes.filter(
+      ({ outcome }) => outcome === "correct",
+    ).length;
+    const pendingItems = result.itemOutcomes.filter(
+      ({ outcome }) => outcome === "manual_pending",
+    ).length;
+    const evaluatedItems = result.itemOutcomes.length - pendingItems;
+
     if (
-      result.correctItems > result.evaluatedItems ||
-      result.evaluatedItems + result.pendingItems !== result.itemOutcomes.length
+      result.correctItems !== correctItems ||
+      result.evaluatedItems !== evaluatedItems ||
+      result.pendingItems !== pendingItems
     ) {
       context.addIssue({
         code: "custom",

@@ -211,6 +211,19 @@ async function main() {
         const starts = test.database.collection("examination_start_requests");
         const receipt = await starts.findOne();
         expect(receipt).toBeTruthy();
+        await page.goto("/learn/assessments");
+        const activeHistoryLink = page.getByRole("link", {
+          name: /Edited assessment · active/,
+        });
+        const playerHref = await activeHistoryLink.getAttribute("href");
+        if (!playerHref)
+          throw new Error("Active attempt history link is missing.");
+        expect(playerHref).toMatch(
+          new RegExp(`/learn/assessments/${receipt?.examId}/attempts/`),
+        );
+        await activeHistoryLink.click();
+        await expect(page).toHaveURL(new URL(playerHref, baseURL).toString());
+        await expect(page.getByText("Choose a response")).toBeVisible();
         await fillBucket("start", 30);
         for (const id of [receipt?.examId, crypto.randomUUID()]) {
           const denied = await page.request.post(creation.url(), {

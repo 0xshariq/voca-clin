@@ -54,6 +54,40 @@ it("rejects inconsistent release timestamps and result totals", () => {
       evaluatedItems: 0,
     }),
   ).toThrow(/totals/);
+  expect(() =>
+    assessmentResultSchema.parse({
+      ...result,
+      correctItems: 0,
+    }),
+  ).toThrow(/totals/);
+  expect(() =>
+    assessmentResultSchema.parse({
+      ...result,
+      status: "pending",
+      releasedAt: null,
+      itemOutcomes: result?.itemOutcomes.map((item) => ({
+        ...item,
+        outcome: "manual_pending",
+      })),
+      correctItems: 0,
+      evaluatedItems: 0,
+      pendingItems: 1,
+    }),
+  ).not.toThrow();
+  expect(() =>
+    assessmentResultSchema.parse({
+      ...result,
+      status: "pending",
+      releasedAt: null,
+      itemOutcomes: result?.itemOutcomes.map((item) => ({
+        ...item,
+        outcome: "manual_pending",
+      })),
+      correctItems: 0,
+      evaluatedItems: 1,
+      pendingItems: 0,
+    }),
+  ).toThrow(/totals/);
 });
 
 it("models a later correction as a new result revision with a predecessor", () => {
@@ -73,6 +107,10 @@ it("models a later correction as a new result revision with a predecessor", () =
     id: uuid(),
     revision: 2,
     supersedesId: released?.id,
+    itemOutcomes: released?.itemOutcomes.map((item) => ({
+      ...item,
+      outcome: "incorrect" as const,
+    })),
     correctItems: 0,
     createdAt: new Date(4000),
     releasedAt: new Date(4000),

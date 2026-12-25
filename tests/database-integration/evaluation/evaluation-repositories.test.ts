@@ -39,11 +39,21 @@ it("creates one isolated result, replays it unchanged and retains correction his
   expect(result).not.toBeNull();
   if (result === null) throw new Error("Expected an objective result.");
   const repository = new EvaluationMongoRepository(test.database);
-  const [created, replay] = await Promise.all([
+  const [created, concurrentReplay] = await Promise.all([
     repository.createIfAbsent(result),
-    repository.createIfAbsent({ ...result, id: uuid(), correctItems: 0 }),
+    repository.createIfAbsent(result),
   ]);
+  const replay = await repository.createIfAbsent({
+    ...result,
+    id: uuid(),
+    itemOutcomes: result.itemOutcomes.map((item) => ({
+      ...item,
+      outcome: "incorrect" as const,
+    })),
+    correctItems: 0,
+  });
 
+  expect(concurrentReplay).toEqual(created);
   expect(replay).toEqual(created);
   expect(created).toMatchObject({ revision: 1, correctItems: 1 });
   expect(
@@ -62,6 +72,10 @@ it("creates one isolated result, replays it unchanged and retains correction his
       id: uuid(),
       revision: 2,
       supersedesId: created.id,
+      itemOutcomes: created.itemOutcomes.map((item) => ({
+        ...item,
+        outcome: "incorrect" as const,
+      })),
       correctItems: 0,
       createdAt: correctedAt,
       releasedAt: correctedAt,

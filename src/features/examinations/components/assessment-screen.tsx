@@ -210,7 +210,14 @@ export async function AssessmentScreen({
             ) : a.status === "frozen" ? (
               <p>Access ended · attempt frozen without submission</p>
             ) : (
-              <a className="underline" href={`${base}/results/${a.id}`}>
+              <a
+                className="underline"
+                href={
+                  a.status === "active"
+                    ? `${base}/${a.examId}/attempts/${a.id}`
+                    : `${base}/results/${a.id}`
+                }
+              >
                 {a.title} · {a.status} · {new Date(a.started).toUTCString()}
               </a>
             )}
