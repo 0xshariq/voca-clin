@@ -1,13 +1,14 @@
 import { Activity, RefreshCw } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/vocaclin/badge";
+import { Button } from "@/components/vocaclin/button";
 import {
   Card,
   CardContent,
   CardDescription,
   CardHeader,
   CardTitle,
-} from "@/components/ui/card";
+} from "@/components/vocaclin/card";
+import { PageHeading } from "@/components/vocaclin/page-heading";
 import { LearnerLearningShell } from "@/features/learning/components/learner-learning-shell";
 import { associateGoalLearningRecordAction } from "@/server/actions/learner-profile-goals/manage-learning-goals";
 import { syncLearningProgressAction } from "@/server/actions/progress-competencies/sync-learning-progress";
@@ -36,18 +37,11 @@ export function ProgressOverviewScreen({
   const goalsById = new Map(goals.map((goal) => [goal.id, goal]));
   return (
     <LearnerLearningShell activePath="/learn/progress">
-      <header className="mb-8">
-        <p className="mb-2 text-xs font-semibold uppercase tracking-[0.12em] text-brand-teal">
-          Learner workspace
-        </p>
-        <h1 className="font-heading text-3xl font-bold tracking-tight sm:text-4xl">
-          Learning progress
-        </h1>
-        <p className="mt-3 max-w-2xl text-muted-foreground">
-          Review factual evidence from supported completed activities. These
-          records are not a score, proficiency rating, or credential.
-        </p>
-      </header>
+      <PageHeading
+        eyebrow="Learner workspace"
+        title="Learning progress"
+        description="Review factual evidence from supported completed activities. These records are not a score, proficiency rating, or credential."
+      />
 
       <Card className="mb-6 border-brand-teal/20 bg-soft-teal/30">
         <CardHeader>

@@ -1,15 +1,15 @@
 "use client";
 
 import { type FormEvent, useState, useTransition } from "react";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/vocaclin/badge";
+import { Button } from "@/components/vocaclin/button";
 import {
   Card,
   CardContent,
   CardDescription,
   CardHeader,
   CardTitle,
-} from "@/components/ui/card";
+} from "@/components/vocaclin/card";
 import { completeLearningActivityAction } from "@/server/actions/learning/complete-activity";
 import { saveLearningActivityResponseAction } from "@/server/actions/learning/save-activity-response";
 import { startLearningActivityAction } from "@/server/actions/learning/start-activity";

@@ -2,6 +2,7 @@ import { SignIn, SignUp } from "@clerk/nextjs";
 import Link from "next/link";
 import { Suspense } from "react";
 import { AppBrand } from "@/components/shell/app-brand";
+import { Skeleton } from "@/components/ui/skeleton";
 import {
   Card,
   CardContent,
@@ -9,8 +10,7 @@ import {
   CardFooter,
   CardHeader,
   CardTitle,
-} from "@/components/ui/card";
-import { Skeleton } from "@/components/ui/skeleton";
+} from "@/components/vocaclin/card";
 
 type ClerkAccessPageProps = {
   mode: "sign-in" | "sign-up" | "staff-sign-in";
@@ -51,17 +51,19 @@ const appearance = {
 const accessContent = {
   "sign-in": {
     heading: "Welcome back",
-    description: "Sign in to your VocaClin account.",
-    storyHeading: "Learn. Practise. Assess. Improve.",
+    description:
+      "Use your VocaClin account for personal learning and any institution access you are authorized to use.",
+    storyHeading: "Communicate with confidence in healthcare.",
     storyDescription:
-      "Pick up where you left off with healthcare communication practice, assessments and feedback.",
+      "Continue with the same identity used for your personal learning and any institution you are authorized to access.",
   },
   "sign-up": {
-    heading: "Create your account",
-    description: "Start building healthcare communication skills.",
-    storyHeading: "Start building healthcare communication skills.",
+    heading: "Create your VocaClin account",
+    description:
+      "Use one account for your own learning and any institution you join.",
+    storyHeading: "Build healthcare communication skills.",
     storyDescription:
-      "Your learning progress is private by default, and placement is optional.",
+      "Account access and course enrollment are separate. Learning access depends on available resources and your authorization.",
   },
   "staff-sign-in": {
     heading: "Staff sign-in",
@@ -109,30 +111,30 @@ export function ClerkAccessPage({ mode }: ClerkAccessPageProps) {
         Skip to authentication
       </a>
       <aside className="access-story-panel">
-        <AppBrand />
+        <AppBrand tone="inverse" />
         <div className="access-story-copy">
           <h1>{content.storyHeading}</h1>
           <p>{content.storyDescription}</p>
-          {mode === "sign-in" ? (
-            <Card className="continue-learning-card" role="article">
+          {mode === "sign-up" ? (
+            <ul className="signup-benefits">
+              <li>Use one account for personal and institution learning.</li>
+              <li>Creating an account does not enroll you in a course.</li>
+              <li>Your personal learning progress is private by default.</li>
+            </ul>
+          ) : (
+            <Card className="continue-learning-card" role="note">
               <CardHeader>
-                <CardDescription>Continue learning</CardDescription>
-                <CardTitle>Handover to the night shift</CardTitle>
+                <CardDescription>One VocaClin account</CardDescription>
+                <CardTitle>Your access follows your permissions.</CardTitle>
               </CardHeader>
               <CardContent>
-                <div
-                  aria-label="Learning progress: 60 percent"
-                  className="learning-progress"
-                  role="progressbar"
-                  aria-valuenow={60}
-                  aria-valuemin={0}
-                  aria-valuemax={100}
-                >
-                  <i />
-                </div>
+                <p>
+                  Signing in does not create an enrollment, institution
+                  membership or staff permission.
+                </p>
               </CardContent>
             </Card>
-          ) : null}
+          )}
         </div>
         <p className="access-copyright">© VocaClin</p>
       </aside>

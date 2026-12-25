@@ -1,13 +1,14 @@
 import { ArrowRight, BookOpen, LockKeyhole } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/vocaclin/badge";
+import { Button } from "@/components/vocaclin/button";
 import {
   Card,
   CardContent,
   CardDescription,
   CardHeader,
   CardTitle,
-} from "@/components/ui/card";
+} from "@/components/vocaclin/card";
+import { PageHeading } from "@/components/vocaclin/page-heading";
 import type { Curriculum } from "@/server/modules/curriculum/domain/curriculum/curriculum";
 import { LearnerLearningShell } from "./learner-learning-shell";
 
@@ -20,18 +21,11 @@ export function CourseCatalogScreen({
 }>) {
   return (
     <LearnerLearningShell activePath="/learn/courses">
-      <div className="mb-8">
-        <p className="mb-2 text-xs font-semibold uppercase tracking-[0.12em] text-brand-teal">
-          Learner workspace
-        </p>
-        <h1 className="font-heading text-3xl font-bold tracking-tight sm:text-4xl">
-          Your courses
-        </h1>
-        <p className="mt-3 max-w-2xl text-muted-foreground">
-          Continue an enrolled course or explore published learning resources
-          available to your account.
-        </p>
-      </div>
+      <PageHeading
+        eyebrow="Learner workspace"
+        title="Your courses"
+        description="Continue an enrolled course or explore published learning resources available to your account."
+      />
 
       {!hasAccess ? (
         <Card className="border-brand-teal/20 bg-soft-teal/40">

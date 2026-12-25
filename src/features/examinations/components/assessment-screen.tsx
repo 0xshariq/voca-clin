@@ -1,8 +1,9 @@
 import { notFound, redirect } from "next/navigation";
 import { connection } from "next/server";
 import type { ReactNode } from "react";
-import { buttonVariants } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
+import { buttonVariants } from "@/components/vocaclin/button";
+import { Card, CardContent } from "@/components/vocaclin/card";
+import { PageHeading } from "@/components/vocaclin/page-heading";
 import { LearnerLearningShell } from "@/features/learning/components/learner-learning-shell";
 import {
   BankEditor,
@@ -55,7 +56,7 @@ export async function AssessmentScreen({
           >
             {isBank ? "Question banks" : "Assessments"}
           </a>
-          <h1 className="font-heading text-3xl font-bold">{title}</h1>
+          <PageHeading title={title} className="mb-0" />
           {body}
         </div>
       </LearnerLearningShell>

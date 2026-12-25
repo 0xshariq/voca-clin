@@ -5,7 +5,8 @@ import {
   CardDescription,
   CardHeader,
   CardTitle,
-} from "@/components/ui/card";
+} from "@/components/vocaclin/card";
+import { PageHeading } from "@/components/vocaclin/page-heading";
 import type { LearningActivityVersion } from "@/server/modules/learning/ports/learning-activity-repository";
 import { LearnerLearningShell } from "./learner-learning-shell";
 
@@ -20,18 +21,11 @@ export function PracticeCatalogScreen({
 }>) {
   return (
     <LearnerLearningShell activePath="/learn/practice">
-      <div className="mb-8">
-        <p className="mb-2 text-xs font-semibold uppercase tracking-[0.12em] text-brand-teal">
-          Practice
-        </p>
-        <h1 className="font-heading text-3xl font-bold tracking-tight sm:text-4xl">
-          Practice activities
-        </h1>
-        <p className="mt-3 max-w-2xl text-muted-foreground">
-          Work through approved activities at your own pace. Feedback is
-          provided only where the activity supports deterministic evaluation.
-        </p>
-      </div>
+      <PageHeading
+        eyebrow="Practice"
+        title="Practice activities"
+        description="Work through approved activities at your own pace. Feedback is provided only where the activity supports deterministic evaluation."
+      />
       {!hasAccess ? (
         <Card>
           <CardHeader>

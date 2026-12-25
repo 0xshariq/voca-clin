@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState, useEffect, useState } from "react";
-import { Button } from "@/components/ui/button";
+import { Button } from "@/components/vocaclin/button";
 import {
   type InvitationActionState,
   resendInvitationAction,

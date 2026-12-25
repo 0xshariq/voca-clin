@@ -1,9 +1,9 @@
 "use client";
 
 import { useActionState, useState } from "react";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Button } from "@/components/vocaclin/button";
+import { Input } from "@/components/vocaclin/input";
 import {
   type InviteMemberState,
   inviteMemberAction,

@@ -1,10 +1,10 @@
 "use client";
 import { useState } from "react";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
+import { Button } from "@/components/vocaclin/button";
+import { Card, CardContent } from "@/components/vocaclin/card";
+import { Input } from "@/components/vocaclin/input";
+import { Textarea } from "@/components/vocaclin/textarea";
 import {
   PickValue,
   useCommand,

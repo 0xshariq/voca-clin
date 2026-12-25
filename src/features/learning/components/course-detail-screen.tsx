@@ -1,13 +1,14 @@
 import { ArrowLeft, ArrowRight, BookOpen, LockKeyhole } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/vocaclin/badge";
+import { Button } from "@/components/vocaclin/button";
 import {
   Card,
   CardContent,
   CardDescription,
   CardHeader,
   CardTitle,
-} from "@/components/ui/card";
+} from "@/components/vocaclin/card";
+import { PageHeading } from "@/components/vocaclin/page-heading";
 import { enrolLearningCourseAction } from "@/server/actions/learning/enrol-course";
 import { withdrawLearningEnrolmentAction } from "@/server/actions/learning/withdraw-enrolment";
 import type { Curriculum } from "@/server/modules/curriculum/domain/curriculum/curriculum";
@@ -43,18 +44,16 @@ export function CourseDetailScreen({
         <ArrowLeft aria-hidden="true" className="size-4" />
         All courses
       </a>
-      <div className="mb-7">
-        <div className="mb-3 flex flex-wrap items-center gap-2">
-          <Badge variant="outline">Published</Badge>
-          <Badge variant="secondary">Version {curriculum.version}</Badge>
-        </div>
-        <h1 className="font-heading text-3xl font-bold tracking-tight sm:text-4xl">
-          {curriculum.name}
-        </h1>
-        <p className="mt-3 text-muted-foreground">
-          {lessons.length} {lessons.length === 1 ? "lesson" : "lessons"}
-        </p>
-      </div>
+      <PageHeading
+        eyebrow={
+          <span className="flex flex-wrap gap-2">
+            <Badge tone="success">Published</Badge>
+            <Badge variant="secondary">Version {curriculum.version}</Badge>
+          </span>
+        }
+        title={curriculum.name}
+        description={`${lessons.length} ${lessons.length === 1 ? "lesson" : "lessons"}`}
+      />
 
       {enrolmentError ? (
         <p className="mb-4 rounded-lg border border-destructive/30 bg-destructive/5 px-4 py-3 text-sm text-destructive">

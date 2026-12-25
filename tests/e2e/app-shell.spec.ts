@@ -28,7 +28,7 @@ test("Explore learning links reach the section and cards have accessible names",
   const learningCard = page.locator("#explore-learning");
   await expect(learningCard).toBeVisible();
   await expect(
-    page.getByRole("article", { name: "Specialised vocabulary" }),
+    page.getByRole("article", { name: "Healthcare language" }),
   ).toBeVisible();
 
   await page
@@ -106,7 +106,7 @@ test("public access and enquiry screens render their designed entry states", asy
 
   await page.goto("/sign-up");
   await expect(
-    page.getByRole("region", { name: "Create your account" }),
+    page.getByRole("region", { name: "Create your VocaClin account" }),
   ).toBeVisible();
   await expect(page.getByLabel("Email address")).toBeVisible();
   await expect(page.getByRole("textbox", { name: "Password" })).toBeVisible();

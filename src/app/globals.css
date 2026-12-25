@@ -205,6 +205,9 @@ h3 {
   gap: 28px;
   margin-inline: auto;
 }
+.institution-workspace-sidebar .app-brand {
+  color: var(--inverse-foreground);
+}
 .app-brand {
   display: inline-flex;
   flex: 0 0 auto;
@@ -212,6 +215,11 @@ h3 {
   gap: 10px;
   color: var(--ink);
   text-decoration: none;
+}
+.app-brand-logo {
+  display: block;
+  width: auto;
+  height: 36px;
 }
 .brand-mark {
   display: grid;
@@ -660,7 +668,7 @@ svg.feature-icon {
   flex: 0 0 auto;
   color: var(--success);
 }
-.placement-disclaimer {
+.evidence-disclaimer {
   display: flex;
   align-items: flex-start;
   gap: 5px;
@@ -668,7 +676,7 @@ svg.feature-icon {
   color: var(--muted-foreground);
   font-size: 8px;
 }
-.placement-disclaimer svg {
+.evidence-disclaimer svg {
   width: 10px;
   height: 10px;
   flex: 0 0 auto;
@@ -864,6 +872,9 @@ svg.feature-icon {
 .app-brand-light .brand-name {
   font-size: 15px;
 }
+.app-brand-light .app-brand-logo {
+  height: 25px;
+}
 .app-brand-light .brand-mark {
   width: 25px;
   height: 25px;
@@ -1017,7 +1028,7 @@ svg.feature-icon {
 .access-form-side {
   display: flex;
   min-width: 0;
-  align-items: flex-start;
+  align-items: center;
   justify-content: center;
   padding: 48px 36px 30px;
 }
@@ -1679,6 +1690,9 @@ svg.feature-icon {
   .site-header-inner {
     width: min(100% - 32px, 520px);
   }
+  .app-brand-logo {
+    height: 32px;
+  }
   .brand-mark {
     width: 32px;
     height: 32px;
@@ -2005,7 +2019,7 @@ svg.feature-icon {
     font-size: 12px;
   }
 
-  .placement-disclaimer {
+  .evidence-disclaimer {
     font-size: 10px;
   }
 

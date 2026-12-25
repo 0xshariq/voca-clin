@@ -1,5 +1,6 @@
 import { ArrowLeft, ArrowRight } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { Button } from "@/components/vocaclin/button";
+import { PageHeading } from "@/components/vocaclin/page-heading";
 import type { ActivityContent } from "@/server/modules/learning/domain/activity/activity-content";
 import type { ActivityFeedback } from "@/server/modules/learning/domain/activity/activity-evaluation";
 import type { ActivityAttemptView } from "@/shared/contracts/learning/activity-attempt-view";
@@ -65,14 +66,11 @@ export function CourseLessonScreen({
         <ArrowLeft aria-hidden="true" className="size-4" />
         Back to course
       </a>
-      <div className="mb-7">
-        <p className="mb-2 text-sm font-medium text-brand-teal">
-          Lesson {lessonIndex + 1} of {lessonCount}
-        </p>
-        <h1 className="font-heading text-3xl font-bold tracking-tight sm:text-4xl">
-          {lessonLabel}
-        </h1>
-      </div>
+      <PageHeading
+        eyebrow={`Lesson ${lessonIndex + 1} of ${lessonCount}`}
+        title={lessonLabel}
+        className="mb-7"
+      />
       {mediaUnavailable ? (
         <MediaUnavailableAlert />
       ) : error ? (
@@ -167,6 +165,12 @@ export function PracticeActivityScreen({
         <ArrowLeft aria-hidden="true" className="size-4" />
         All practice
       </a>
+      <PageHeading
+        className="mb-7"
+        eyebrow="Practice activity"
+        title={activity.title}
+        description={activity.description}
+      />
       {mediaUnavailable ? (
         <MediaUnavailableAlert />
       ) : error ? (

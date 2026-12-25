@@ -10,21 +10,22 @@ import {
   Target,
 } from "lucide-react";
 import { AppBrand } from "@/components/shell/app-brand";
-import { Button } from "@/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
 import {
   Field,
   FieldDescription,
   FieldGroup,
   FieldLabel,
 } from "@/components/ui/field";
-import { Input } from "@/components/ui/input";
+import { Button } from "@/components/vocaclin/button";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/vocaclin/card";
+import { Input } from "@/components/vocaclin/input";
+import { PageHeading } from "@/components/vocaclin/page-heading";
 import { updateLearnerProfileAction } from "@/server/actions/learner-profile-goals/update-profile";
 import type { LearnerProfile } from "@/server/modules/learner-profile-goals";
 
@@ -167,32 +168,29 @@ export function ProfileSettingsScreen({
               </span>
             </div>
 
-            <div className="mb-7 flex flex-wrap items-center justify-between gap-4">
-              <div>
-                <p className="mb-2 text-xs font-semibold uppercase tracking-[0.12em] text-brand-teal">
-                  Learner account
-                </p>
-                <h1 className="font-heading text-3xl font-bold tracking-tight sm:text-4xl">
-                  Profile &amp; Settings
-                </h1>
-              </div>
-              <div className="flex items-center gap-3">
-                <span
-                  className="grid size-11 place-items-center rounded-full bg-soft-teal text-sm font-bold text-brand-teal"
-                  aria-hidden="true"
-                >
-                  {initialsFor(profile.displayName)}
-                </span>
-                <div className="max-w-44">
-                  <p className="truncate text-sm font-semibold">
-                    {profile.displayName || "Your profile"}
-                  </p>
-                  <p className="text-xs text-muted-foreground">
-                    Private learner account
-                  </p>
+            <PageHeading
+              className="mb-7"
+              eyebrow="Learner account"
+              title="Profile & Settings"
+              action={
+                <div className="flex items-center gap-3">
+                  <span
+                    className="grid size-11 place-items-center rounded-full bg-soft-teal text-sm font-bold text-brand-teal"
+                    aria-hidden="true"
+                  >
+                    {initialsFor(profile.displayName)}
+                  </span>
+                  <div className="max-w-44">
+                    <p className="truncate text-sm font-semibold">
+                      {profile.displayName || "Your profile"}
+                    </p>
+                    <p className="text-xs text-muted-foreground">
+                      Private learner account
+                    </p>
+                  </div>
                 </div>
-              </div>
-            </div>
+              }
+            />
 
             <nav
               aria-label="Profile settings sections"
