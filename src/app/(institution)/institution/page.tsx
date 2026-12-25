@@ -29,7 +29,11 @@ export default function InstitutionHomePage({
         },
       ]}
     >
-      <main className="site-container flex flex-col gap-8 py-10 md:py-14">
+      <main
+        className="site-container flex flex-col gap-8 py-10 md:py-14"
+        id="main-content"
+        tabIndex={-1}
+      >
         <PageHeading
           eyebrow="Institution"
           title="Your organizations"

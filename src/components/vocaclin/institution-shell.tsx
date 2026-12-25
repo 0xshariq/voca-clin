@@ -26,7 +26,7 @@ function NavigationLinks({
           aria-current={item.active ? "page" : undefined}
           className={
             item.active
-              ? "flex min-h-11 items-center rounded-lg bg-soft-teal px-3 text-sm font-semibold text-ink"
+              ? "institution-navigation-link-active flex min-h-11 items-center rounded-lg bg-soft-teal px-3 text-sm font-semibold text-ink"
               : "flex min-h-11 items-center rounded-lg px-3 text-sm font-medium text-inverse-muted transition-colors hover:bg-inverse-surface-raised hover:text-inverse-foreground"
           }
           href={item.href}

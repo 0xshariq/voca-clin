@@ -27,7 +27,11 @@ export default async function NewOrganizationPage({
         },
       ]}
     >
-      <main className="site-container flex flex-col gap-8 py-10 md:py-16">
+      <main
+        className="site-container flex flex-col gap-8 py-10 md:py-16"
+        id="main-content"
+        tabIndex={-1}
+      >
         <Link
           className="text-sm font-medium text-primary hover:underline"
           href="/institution"

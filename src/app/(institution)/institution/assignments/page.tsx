@@ -89,7 +89,11 @@ export default async function AssignmentsPage({
   ];
   return (
     <InstitutionShell activeLabel="Assignments" navigation={navigation}>
-      <main className="site-container flex flex-col gap-8 py-8 md:py-10">
+      <main
+        className="site-container flex flex-col gap-8 py-8 md:py-10"
+        id="main-content"
+        tabIndex={-1}
+      >
         <Link
           className="text-sm font-medium text-primary hover:underline"
           href="/institution"

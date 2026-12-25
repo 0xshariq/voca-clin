@@ -144,6 +144,9 @@ button:not(:disabled),
 a {
   color: inherit;
 }
+.institution-workspace-sidebar .institution-navigation-link-active {
+  color: var(--ink);
+}
 :focus-visible {
   outline: 2px solid var(--ring);
   outline-offset: 3px;
