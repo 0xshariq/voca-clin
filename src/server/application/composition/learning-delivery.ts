@@ -3,9 +3,11 @@ import "server-only";
 import { createHash } from "node:crypto";
 import { getCurriculumRuntime } from "@/server/application/composition/curriculum";
 import { getGovernanceRuntime } from "@/server/application/composition/governance";
+import { logger } from "@/server/infrastructure/observability";
 import { getDatabase } from "@/server/infrastructure/persistence/mongodb";
 import { resolveEntitlement } from "@/server/modules/commercial/domain/entitlement-grant/entitlement-grant";
 import { EntitlementGrantMongoRepository } from "@/server/modules/commercial/infrastructure/persistence/mongodb/entitlement-grant-mongo-repository";
+import type { CompletedCourseEvidence } from "@/server/modules/credentials";
 import {
   getPublishedCurriculumVersion,
   listPublishedCurricula,
@@ -14,17 +16,23 @@ import type { Curriculum } from "@/server/modules/curriculum/domain/curriculum/c
 import type { PublishedContentReference } from "@/server/modules/curriculum/domain/curriculum/published-content-reference";
 import { isContentVersionPublished } from "@/server/modules/governance";
 import type {
+  LearningEnrolment,
   LearningPathCandidate,
   LearningPathCandidates,
+  RequiredLearningActivity,
 } from "@/server/modules/learning";
 import {
   ActivityAttemptMongoRepository,
   completeActivityAttempt,
+  countCompletedRequiredActivities,
   enrolInLearningResource,
+  evaluateLearningEnrolmentCompletion,
+  getLearnerLearningSummary,
   getLearningContent,
   LearningActivityMongoRepository,
   LearningEnrolmentMongoRepository,
   listLearningEvidenceSources,
+  requiredActivityReferences,
   resumeActivityAttempt,
   saveActivityResponse,
   startActivityAttempt,
@@ -127,6 +135,176 @@ export async function getLearningDeliveryRuntime() {
         })) !== null
       );
     },
+  };
+
+  const resolveRequiredActivities = async (
+    curriculum: Curriculum,
+    requireDeliverable: boolean,
+  ): Promise<readonly RequiredLearningActivity[] | null> => {
+    const references = requiredActivityReferences(curriculum);
+    const resolved = await Promise.all(
+      references.map(async (reference) => {
+        if (
+          requireDeliverable &&
+          !(await isPublishedReference({
+            module: LEARNING_CONTENT_MODULE,
+            contentId: reference.contentId,
+            versionId: reference.versionId,
+          }))
+        ) {
+          return null;
+        }
+        const activity = await activityRepository.findByPublishedVersion({
+          activityId: reference.contentId,
+          publishedVersionId: reference.versionId,
+        });
+        if (
+          !activity ||
+          activity.activity.content.id !== reference.contentId ||
+          activity.publishedVersionId !== reference.versionId
+        ) {
+          return null;
+        }
+        return Object.freeze({
+          activityId: activity.activity.content.id,
+          activityVersion: activity.activity.content.version,
+          publishedVersionId: activity.publishedVersionId,
+        });
+      }),
+    );
+    if (resolved.some((entry) => entry === null)) return null;
+    return Object.freeze(resolved as RequiredLearningActivity[]);
+  };
+
+  const completionCurricula = {
+    async getPublishedForCompletion(input: {
+      curriculumId: string;
+      curriculumVersion: number;
+    }) {
+      const curriculum = await getPublishedCurriculumVersion(
+        { id: input.curriculumId, version: input.curriculumVersion },
+        { repository: curriculumRuntime.curricula },
+      );
+      if (
+        !curriculum ||
+        curriculum.status !== "published" ||
+        curriculum.nodes.some((node) =>
+          node.content.some(
+            (reference) => reference.module !== LEARNING_CONTENT_MODULE,
+          ),
+        )
+      ) {
+        return null;
+      }
+      const requiredActivities = await resolveRequiredActivities(
+        curriculum,
+        true,
+      );
+      if (!requiredActivities) return null;
+      return {
+        id: curriculum.id,
+        version: curriculum.version,
+        requiredActivities,
+      };
+    },
+  };
+
+  const evaluateEnrolmentCompletion = (input: {
+    learnerUserId: string;
+    learningEnrolmentId: string;
+  }) =>
+    evaluateLearningEnrolmentCompletion(input, {
+      enrolments,
+      curricula: completionCurricula,
+      attempts,
+    });
+
+  const reconcileEnrolmentCompletion = async (input: {
+    learnerUserId: string;
+    learningEnrolmentId: string;
+  }) => {
+    try {
+      return await evaluateEnrolmentCompletion(input);
+    } catch {
+      logger.error("learning.enrolment_completion_reconciliation_failed", {
+        operation: "evaluate_enrolment_completion",
+      });
+      return null;
+    }
+  };
+
+  const reconcileActivePersonalEnrolmentCompletions = async (
+    learnerUserId: string,
+  ): Promise<readonly string[]> => {
+    const active = await enrolments.listActiveForLearner(learnerUserId);
+    const personal = active.filter(
+      (enrolment) => enrolment.context.kind === "personal",
+    );
+    const evaluations = await Promise.all(
+      personal.map((enrolment) =>
+        reconcileEnrolmentCompletion({
+          learnerUserId,
+          learningEnrolmentId: enrolment.id,
+        }),
+      ),
+    );
+    return evaluations
+      .filter(
+        (evaluation): evaluation is NonNullable<typeof evaluation> =>
+          evaluation !== null,
+      )
+      .filter((evaluation) => evaluation.status === "completed")
+      .map((evaluation) => evaluation.enrolmentId);
+  };
+
+  const buildCompletedEvidence = async (
+    enrolment: LearningEnrolment,
+  ): Promise<CompletedCourseEvidence | null> => {
+    if (
+      enrolment.context.kind !== "personal" ||
+      enrolment.status !== "completed" ||
+      !enrolment.completedAt
+    ) {
+      return null;
+    }
+    const curriculum = await curriculumRuntime.curricula.findById({
+      id: enrolment.curriculumId,
+      version: enrolment.curriculumVersion,
+    });
+    if (
+      !curriculum ||
+      curriculum.nodes.some((node) =>
+        node.content.some(
+          (reference) => reference.module !== LEARNING_CONTENT_MODULE,
+        ),
+      )
+    ) {
+      return null;
+    }
+    const requiredActivities = await resolveRequiredActivities(
+      curriculum,
+      false,
+    );
+    if (!requiredActivities || requiredActivities.length === 0) return null;
+    const completed = await attempts.listCompletedForEnrolment({
+      learnerUserId: enrolment.learnerUserId,
+      learningEnrolmentId: enrolment.id,
+    });
+    const coveredActivityCount = countCompletedRequiredActivities(
+      requiredActivities,
+      completed,
+    );
+    if (coveredActivityCount < requiredActivities.length) return null;
+    return Object.freeze({
+      learnerUserId: enrolment.learnerUserId,
+      enrolmentId: enrolment.id,
+      curriculumId: curriculum.id,
+      curriculumVersion: curriculum.version,
+      curriculumTitle: curriculum.name,
+      completedAt: enrolment.completedAt,
+      requiredActivityCount: requiredActivities.length,
+      coveredActivityCount,
+    });
   };
 
   const authorizedActivities = {
@@ -553,10 +731,92 @@ export async function getLearningDeliveryRuntime() {
       attemptId: string;
       expectedRevision: number;
     }) {
-      return completeActivityAttempt(input, {
+      const attempt = await completeActivityAttempt(input, {
         activities: authorizedActivities,
         attempts,
       });
+      let completedEnrolmentId: string | null = null;
+      if (attempt.status === "completed") {
+        const stored = await attempts.findByIdForLearner({
+          attemptId: input.attemptId,
+          learnerUserId: input.learnerUserId,
+        });
+        if (
+          stored?.status === "completed" &&
+          stored.learningEnrolmentId &&
+          stored.organizationAssignmentId === null
+        ) {
+          try {
+            const evaluation = await evaluateEnrolmentCompletion({
+              learnerUserId: input.learnerUserId,
+              learningEnrolmentId: stored.learningEnrolmentId,
+            });
+            if (evaluation.status === "completed") {
+              completedEnrolmentId = stored.learningEnrolmentId;
+            }
+          } catch {
+            // The completed attempt is authoritative; completion is re-evaluated on the next completed activity.
+          }
+        }
+      }
+      return { attempt, completedEnrolmentId };
+    },
+    reconcileActiveEnrolmentCompletions:
+      reconcileActivePersonalEnrolmentCompletions,
+    async getLearnerSummary(input: {
+      learnerUserId: string;
+      now?: Date;
+      days?: number;
+    }) {
+      return getLearnerLearningSummary(
+        {
+          learnerUserId: input.learnerUserId,
+          now: input.now,
+          days: input.days,
+        },
+        { attempts, activities: activityRepository },
+      );
+    },
+    async listCompletedCourseCompletionEvidence(learnerUserId: string) {
+      await reconcileActivePersonalEnrolmentCompletions(learnerUserId);
+      const completed = await enrolments.listCompletedForLearner(learnerUserId);
+      const evidence = await Promise.all(
+        completed.map((enrolment) => buildCompletedEvidence(enrolment)),
+      );
+      return Object.freeze(
+        evidence
+          .filter((item): item is CompletedCourseEvidence => item !== null)
+          .sort(
+            (first, second) =>
+              first.completedAt.getTime() - second.completedAt.getTime() ||
+              first.enrolmentId.localeCompare(second.enrolmentId),
+          ),
+      );
+    },
+    async findCompletedCourseCompletionEvidence(input: {
+      learnerUserId: string;
+      enrolmentId: string;
+    }) {
+      const enrolment = await enrolments.findByIdForLearner({
+        enrolmentId: input.enrolmentId,
+        learnerUserId: input.learnerUserId,
+      });
+      if (!enrolment) return null;
+      if (
+        enrolment.status === "active" &&
+        enrolment.context.kind === "personal"
+      ) {
+        await reconcileEnrolmentCompletion({
+          learnerUserId: input.learnerUserId,
+          learningEnrolmentId: enrolment.id,
+        });
+        const refreshed = await enrolments.findByIdForLearner({
+          enrolmentId: input.enrolmentId,
+          learnerUserId: input.learnerUserId,
+        });
+        return refreshed ? buildCompletedEvidence(refreshed) : null;
+      }
+      return buildCompletedEvidence(enrolment);
     },
   } as const;
 }

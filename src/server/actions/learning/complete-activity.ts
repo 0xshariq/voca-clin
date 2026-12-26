@@ -3,6 +3,7 @@
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { getCurrentLearner } from "@/server/application/auth/current-learner";
+import { getCredentialsRuntime } from "@/server/application/composition/credentials";
 import { getLearningDeliveryRuntime } from "@/server/application/composition/learning-delivery";
 import { ApplicationError } from "@/server/application/errors/application-error";
 
@@ -17,6 +18,16 @@ function isSafeLearningReturnPath(value: string): boolean {
     /^\/learn\/practice\/[^/?#]+\?versionId=[^/?#]+$/.test(value) ||
     /^\/learn\/courses\/[^/?#]+\/lessons\/[^/?#]+\?version=\d+$/.test(value)
   );
+}
+
+function completedCoursePath(returnTo: string): string | null {
+  const match =
+    /^\/learn\/courses\/([^/?#]+)\/lessons\/[^/?#]+\?version=(\d+)$/.exec(
+      returnTo,
+    );
+  return match
+    ? `/learn/courses/${match[1]}?version=${match[2]}&completed=1`
+    : null;
 }
 
 export async function completeLearningActivityAction(
@@ -39,15 +50,36 @@ export async function completeLearningActivityAction(
   }
 
   let error: ApplicationError | null = null;
+  let completedEnrolmentId: string | null = null;
+  const runtime = await getLearningDeliveryRuntime();
   try {
-    await (await getLearningDeliveryRuntime()).completeAttempt({
+    const result = await runtime.completeAttempt({
       learnerUserId: learner.actor.userId,
       attemptId: input.data.attemptId,
       expectedRevision: input.data.expectedRevision,
     });
+    completedEnrolmentId = result.completedEnrolmentId;
+    if (!completedEnrolmentId) {
+      const reconciled = await runtime.reconcileActiveEnrolmentCompletions(
+        learner.actor.userId,
+      );
+      completedEnrolmentId = reconciled[0] ?? null;
+    }
   } catch (caught) {
     if (!(caught instanceof ApplicationError)) throw caught;
     error = caught;
+  }
+  if (!error && completedEnrolmentId) {
+    try {
+      await (await getCredentialsRuntime()).issueForEnrolment({
+        learnerUserId: learner.actor.userId,
+        enrolmentId: completedEnrolmentId,
+      });
+    } catch {
+      // The course completion is saved; the learner can record its completion from the credentials page.
+    }
+    const destination = completedCoursePath(input.data.returnTo);
+    if (destination) redirect(destination);
   }
   const result =
     error?.code === "UNAVAILABLE"

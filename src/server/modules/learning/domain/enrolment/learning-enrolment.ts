@@ -122,6 +122,32 @@ export function withdrawLearningEnrolment(
   });
 }
 
+export function completeLearningEnrolment(
+  enrolment: LearningEnrolment,
+  input: Readonly<{ at: Date }>,
+): LearningEnrolment {
+  assertActive(enrolment);
+  assertDate(input.at);
+  if (enrolment.context.kind !== "personal") {
+    throw new LearningEnrolmentInvariantError(
+      "Only personal enrolments can complete through learner activity.",
+    );
+  }
+  if (input.at.getTime() < enrolment.enrolledAt.getTime()) {
+    throw new LearningEnrolmentInvariantError(
+      "Completion date cannot precede enrollment.",
+    );
+  }
+
+  return Object.freeze({
+    ...enrolment,
+    status: "completed",
+    revision: enrolment.revision + 1,
+    updatedAt: input.at,
+    completedAt: input.at,
+  });
+}
+
 function normalizeContext(
   context: LearningEnrolmentContext,
 ): LearningEnrolmentContext {

@@ -15,6 +15,7 @@ describe("withdraw learning enrollment", () => {
   it("returns a conflict for a stale non-active enrollment before attempting the CAS", async () => {
     const repository = {
       listActiveForLearner: vi.fn(async () => []),
+      listCompletedForLearner: vi.fn(async () => []),
       findActiveByIdentity: vi.fn(async () => null),
       findCompletedByIdentity: vi.fn(async () => null),
       createOrGetActive: vi.fn(async () => ({

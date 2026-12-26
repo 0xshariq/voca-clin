@@ -1,7 +1,9 @@
 import {
+  Award,
   BookOpen,
   ChartNoAxesColumnIncreasing,
   ClipboardList,
+  House,
   LockKeyhole,
   Menu,
   Milestone,
@@ -13,6 +15,7 @@ import { AppBrand } from "@/components/shell/app-brand";
 import { Card, CardContent } from "@/components/vocaclin/card";
 
 const links = [
+  { href: "/learn", label: "Dashboard", icon: House },
   { href: "/learn/courses", label: "Courses", icon: BookOpen },
   { href: "/learn/practice", label: "Practice", icon: ClipboardList },
   { href: "/learn/assessments", label: "Assessments", icon: ClipboardList },
@@ -24,8 +27,14 @@ const links = [
     label: "Progress",
     icon: ChartNoAxesColumnIncreasing,
   },
+  { href: "/learn/credentials", label: "Credentials", icon: Award },
   { href: "/learn/settings", label: "Profile & Settings", icon: Settings2 },
 ] as const;
+
+function isActiveNavigation(activePath: string, href: string): boolean {
+  if (href === "/learn") return activePath === "/learn";
+  return activePath === href || activePath.startsWith(`${href}/`);
+}
 
 export function LearnerLearningShell({
   activePath,
@@ -50,20 +59,23 @@ export function LearnerLearningShell({
             aria-label="Learner navigation"
             className="absolute right-0 top-12 z-10 flex min-w-56 flex-col gap-1 rounded-xl border border-border bg-card p-2 shadow-lg"
           >
-            {links.map(({ href, label }) => (
-              <a
-                aria-current={activePath === href ? "page" : undefined}
-                className={`rounded-lg px-3 py-2 text-sm font-medium ${
-                  activePath === href
-                    ? "bg-soft-teal text-brand-teal"
-                    : "text-muted-foreground hover:bg-muted"
-                }`}
-                href={href}
-                key={href}
-              >
-                {label}
-              </a>
-            ))}
+            {links.map(({ href, label }) => {
+              const active = isActiveNavigation(activePath, href);
+              return (
+                <a
+                  aria-current={active ? "page" : undefined}
+                  className={`rounded-lg px-3 py-2 text-sm font-medium ${
+                    active
+                      ? "bg-soft-teal text-brand-teal"
+                      : "text-muted-foreground hover:bg-muted"
+                  }`}
+                  href={href}
+                  key={href}
+                >
+                  {label}
+                </a>
+              );
+            })}
           </nav>
         </details>
       </header>
@@ -75,21 +87,24 @@ export function LearnerLearningShell({
             aria-label="Learner navigation"
             className="mt-10 flex flex-col gap-2"
           >
-            {links.map(({ href, label, icon: Icon }) => (
-              <a
-                aria-current={activePath === href ? "page" : undefined}
-                className={`flex min-h-10 items-center gap-3 rounded-lg px-3 text-sm font-semibold ${
-                  activePath === href
-                    ? "bg-soft-teal text-brand-teal"
-                    : "text-muted-foreground hover:bg-muted"
-                }`}
-                href={href}
-                key={href}
-              >
-                <Icon aria-hidden="true" className="size-4" />
-                {label}
-              </a>
-            ))}
+            {links.map(({ href, label, icon: Icon }) => {
+              const active = isActiveNavigation(activePath, href);
+              return (
+                <a
+                  aria-current={active ? "page" : undefined}
+                  className={`flex min-h-10 items-center gap-3 rounded-lg px-3 text-sm font-semibold ${
+                    active
+                      ? "bg-soft-teal text-brand-teal"
+                      : "text-muted-foreground hover:bg-muted"
+                  }`}
+                  href={href}
+                  key={href}
+                >
+                  <Icon aria-hidden="true" className="size-4" />
+                  {label}
+                </a>
+              );
+            })}
           </nav>
           <Card className="mt-auto border-0 bg-soft-teal text-ink shadow-none">
             <CardContent className="flex gap-3 pt-4 text-sm">

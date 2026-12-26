@@ -1,5 +1,29 @@
 import type { ActivityAttempt } from "../domain/activity/activity-attempt";
 
+export type CompletedActivityAttempt = Readonly<{
+  attemptId: string;
+  learnerUserId: string;
+  activityId: string;
+  activityVersion: number;
+  publishedVersionId: string;
+  activityType: ActivityAttempt["activityType"];
+  learningEnrolmentId: string | null;
+  organizationAssignmentId: string | null;
+  completedAt: Date;
+}>;
+
+export type DailyCompletedActivityCount = Readonly<{
+  date: string;
+  count: number;
+}>;
+
+export type CompletedActivitySummary = Readonly<{
+  totalCompleted: number;
+  readingCompleted: number;
+  dailyCounts: readonly DailyCompletedActivityCount[];
+  recent: readonly CompletedActivityAttempt[];
+}>;
+
 export interface ActivityAttemptRepository {
   findByIdForLearner(input: {
     attemptId: string;
@@ -13,6 +37,14 @@ export interface ActivityAttemptRepository {
     learningEnrolmentId: string | null;
     organizationAssignmentId: string | null;
   }): Promise<ActivityAttempt | null>;
+  hasCompletedActivity(input: {
+    learnerUserId: string;
+    activityId: string;
+    activityVersion: number;
+    publishedVersionId: string;
+    learningEnrolmentId: string | null;
+    organizationAssignmentId: string | null;
+  }): Promise<boolean>;
   findByIdempotencyKey(input: {
     learnerUserId: string;
     idempotencyKey: string;
@@ -28,6 +60,15 @@ export interface ActivityAttemptRepository {
       hasMore: boolean;
     }>
   >;
+  listCompletedForEnrolment(input: {
+    learnerUserId: string;
+    learningEnrolmentId: string;
+  }): Promise<readonly CompletedActivityAttempt[]>;
+  summarizeCompletedForLearner(input: {
+    learnerUserId: string;
+    since: Date;
+    recentLimit: number;
+  }): Promise<CompletedActivitySummary>;
   createOrGet(
     attempt: ActivityAttempt,
   ): Promise<Readonly<{ attempt: ActivityAttempt; created: boolean }>>;

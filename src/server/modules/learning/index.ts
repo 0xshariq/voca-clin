@@ -4,10 +4,22 @@ export { saveActivityResponse } from "./application/activity/save-activity-respo
 export { startActivityAttempt } from "./application/activity/start-activity-attempt";
 export { getLearningContent } from "./application/delivery/get-learning-content";
 export { enrolInLearningResource } from "./application/enrolment/enrol-in-learning-resource";
+export {
+  countCompletedRequiredActivities,
+  evaluateLearningEnrolmentCompletion,
+  type LearningCompletionEvaluation,
+  type LearningCompletionReason,
+} from "./application/enrolment/evaluate-learning-enrolment-completion";
 export { withdrawLearningEnrolment } from "./application/enrolment/withdraw-learning-enrolment";
 export { listLearningEvidenceSources } from "./application/evidence/list-evidence-sources";
 export { explainLearningRecommendation } from "./application/learning-path/explain-learning-recommendation";
 export { generateLearningPath } from "./application/learning-path/generate-learning-path";
+export {
+  getLearnerLearningSummary,
+  type LearnerLearningSummary,
+  type LearnerLearningSummaryDay,
+  type LearnerRecentActivity,
+} from "./application/summary/get-learner-learning-summary";
 export {
   type ActivityAttempt,
   ActivityAttemptConflictError,
@@ -52,6 +64,7 @@ export {
   LearningActivityVersionConflictError,
 } from "./domain/activity/learning-activity";
 export {
+  completeLearningEnrolment,
   createLearningEnrolment,
   type LearningEnrolment,
   type LearningEnrolmentContext,
@@ -59,6 +72,12 @@ export {
   type LearningEnrolmentStatus,
   withdrawLearningEnrolment as withdrawLearningEnrolmentDomain,
 } from "./domain/enrolment/learning-enrolment";
+export {
+  type CompletionCurriculumStructure,
+  learningContentModule,
+  type RequiredActivityReference,
+  requiredActivityReferences,
+} from "./domain/enrolment/required-activity-references";
 export {
   generateLearningPathRecommendations,
   type LearningPathCandidate,
@@ -68,8 +87,18 @@ export { ActivityAttemptMongoRepository } from "./infrastructure/persistence/mon
 export { LearningActivityMongoRepository } from "./infrastructure/persistence/mongodb/learning-activity-mongo-repository";
 export { LearningEnrolmentMongoRepository } from "./infrastructure/persistence/mongodb/learning-enrolment-mongo-repository";
 export { learningMigrations } from "./infrastructure/persistence/mongodb/migrations";
-export type { ActivityAttemptRepository } from "./ports/activity-attempt-repository";
+export type {
+  ActivityAttemptRepository,
+  CompletedActivityAttempt,
+  CompletedActivitySummary,
+  DailyCompletedActivityCount,
+} from "./ports/activity-attempt-repository";
 export type { AuthorizedActivityReader } from "./ports/authorized-activity-reader";
+export type {
+  CompletionCurriculum,
+  CompletionCurriculumReader,
+  RequiredLearningActivity,
+} from "./ports/completion-curriculum-reader";
 export type { CurriculumReader } from "./ports/curriculum-reader";
 export type { LearningEntitlementReader } from "./ports/entitlement-reader";
 export type {
