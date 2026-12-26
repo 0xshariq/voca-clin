@@ -16,6 +16,7 @@ import {
   type CredentialActorKind,
   type CredentialHistoryEvent,
   type CredentialHistoryEventType,
+  createIssuedCredentialEvent,
   credentialActorKinds,
   credentialHistoryEventTypes,
 } from "../../../domain/credential-history";
@@ -65,7 +66,7 @@ export class CredentialMongoRepository implements CredentialRepository {
   private readonly collection: Collection<CredentialDocument>;
   private readonly history: Collection<CredentialHistoryDocument>;
 
-  constructor(database: Db) {
+  constructor(private readonly database: Db) {
     this.collection = database.collection(credentialsCollectionName);
     this.history = database.collection(credentialHistoryCollectionName);
   }
@@ -139,28 +140,57 @@ export class CredentialMongoRepository implements CredentialRepository {
         "An issued credential requires its initial history event.",
       );
     }
+    const session = this.database.client.startSession();
     try {
-      await this.collection.insertOne(toCredentialDocument(credential));
-    } catch (error) {
-      if (error instanceof MongoServerError && error.code === 11000) {
-        const existing = await this.findBySourceEnrolment({
-          learnerUserId: credential.learnerUserId,
-          sourceEnrolmentId: credential.completionSource.enrolmentId,
+      await session.withTransaction(async () => {
+        await this.collection.insertOne(toCredentialDocument(credential), {
+          session,
         });
-        if (!existing) throw error;
-        return Object.freeze({ credential: existing, created: false });
-      }
-      throw error;
-    }
-    try {
-      await this.history.insertOne(toHistoryDocument(issuedEvent));
+        await this.history.insertOne(toHistoryDocument(issuedEvent), {
+          session,
+        });
+      });
+      return Object.freeze({ credential, created: true });
     } catch (error) {
-      await this.collection
-        .deleteOne({ _id: new ObjectId(credential.id) })
-        .catch(() => undefined);
-      throw error;
+      if (!(error instanceof MongoServerError) || error.code !== 11000) {
+        throw error;
+      }
+      const existing = await this.findBySourceEnrolment({
+        learnerUserId: credential.learnerUserId,
+        sourceEnrolmentId: credential.completionSource.enrolmentId,
+      });
+      if (!existing) throw error;
+      await this.ensureIssuedEvent(existing);
+      return Object.freeze({ credential: existing, created: false });
+    } finally {
+      await session.endSession();
     }
-    return Object.freeze({ credential, created: true });
+  }
+
+  private async ensureIssuedEvent(
+    credential: CourseCompletionCredential,
+  ): Promise<void> {
+    const existing = await this.history.findOne(
+      { credentialId: credential.id, sequence: 1 },
+      { projection: { _id: 1 } },
+    );
+    if (existing) return;
+    try {
+      await this.history.insertOne(
+        toHistoryDocument(
+          createIssuedCredentialEvent({
+            id: new ObjectId().toHexString(),
+            credentialId: credential.id,
+            sequence: 1,
+            at: credential.issuedAt,
+          }),
+        ),
+      );
+    } catch (error) {
+      if (!(error instanceof MongoServerError) || error.code !== 11000) {
+        throw error;
+      }
+    }
   }
 
   async applyStatusChange(input: {
@@ -199,48 +229,35 @@ export class CredentialMongoRepository implements CredentialRepository {
       return "conflict";
     }
     const credentialId = new ObjectId(credential.id);
-    const previous = await this.collection.findOne({
-      _id: credentialId,
-      learnerUserId: credential.learnerUserId,
-    });
-    if (!previous || previous.revision !== expectedRevision) return "conflict";
-
-    const updated = await this.collection.updateOne(
-      {
-        _id: credentialId,
-        learnerUserId: credential.learnerUserId,
-        revision: expectedRevision,
-      },
-      {
-        $set: {
-          status: credential.status,
-          displayTitle: credential.displayTitle,
-          revision: credential.revision,
-          updatedAt: credential.updatedAt,
-        },
-      },
-    );
-    if (updated.modifiedCount !== 1) return "conflict";
-
+    const session = this.database.client.startSession();
+    let outcome: CredentialMutationResult = "conflict";
     try {
-      await this.history.insertOne(toHistoryDocument(event));
-    } catch (error) {
-      await this.collection
-        .updateOne(
-          { _id: credentialId, revision: credential.revision },
+      await session.withTransaction(async () => {
+        outcome = "conflict";
+        const updated = await this.collection.updateOne(
+          {
+            _id: credentialId,
+            learnerUserId: credential.learnerUserId,
+            revision: expectedRevision,
+          },
           {
             $set: {
-              status: previous.status,
-              displayTitle: previous.displayTitle,
-              revision: previous.revision,
-              updatedAt: previous.updatedAt,
+              status: credential.status,
+              displayTitle: credential.displayTitle,
+              revision: credential.revision,
+              updatedAt: credential.updatedAt,
             },
           },
-        )
-        .catch(() => undefined);
-      throw error;
+          { session },
+        );
+        if (updated.modifiedCount !== 1) return;
+        await this.history.insertOne(toHistoryDocument(event), { session });
+        outcome = "applied";
+      });
+      return outcome;
+    } finally {
+      await session.endSession();
     }
-    return "applied";
   }
 }
 

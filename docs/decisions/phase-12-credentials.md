@@ -1,8 +1,9 @@
 # Phase 12 — credentials and complete learner journey
 
-**Status:** Approved bounded implementation; verification recorded below
+**Status:** Complete at the approved bounded scope (closed 2026-12-26); verification, review follow-up and remaining gates recorded below
 **Owner:** Product owner
 **Approval date:** 2026-12-26
+**Closure date:** 2026-12-26
 **Scope:** `scope.md` §18
 
 ## Decisions
@@ -51,6 +52,24 @@ Status (`active` / `suspended` / `revoked`, revoked terminal) and display-title 
 
 Credentials and learning-completion migrations are code-only: `credentialMigrations` and the new learning completion indexes compose into `phase-12-migrations.ts` with `db:migrate:phase12`. They were exercised only on isolated test databases. No development, shared or production database was migrated.
 
+## Review follow-up (2026-12-26)
+
+Automated review findings were checked against the code before fixing. The following were valid and are fixed; none widens the approved boundary.
+
+- **Bounded self-reported claims.** Per-learner cap `credentialClaimPerLearnerLimit = 50`. `CredentialClaimRepository.countForLearner` backs a create-time limit with a validation error, and `listForLearner` is bounded to the same limit so a learner's claims page read is bounded too. Issue dates accept the learner's local calendar date up to one UTC day ahead (`latestCredentialIssueDate`) and reject later dates.
+- **Draft-preserving claim form.** Saving uses `saveCredentialClaimAction` with `useActionState`, so rejected validation or application errors keep the entered values and claim ID in place and show per-field messages instead of redirecting to a blank add form. Removing uses `removeCredentialClaimAction` with a pending-state submit button, and Clear restores `issuerType` to `institution` together with the other fields.
+- **Atomic issuance and history.** `createOrGetIssued` inserts the credential and its sequence-1 `issued` event in one MongoDB transaction; duplicate-key races return the existing record and repair a missing issued event. `applyStatusChange`/`applyCorrection` update the credential with a compare-and-set on revision and append the history event in the same transaction.
+- **Completion reconciliation.** `learning-delivery.ts` re-evaluates active personal enrolments whose required activities are already complete before credentials evidence reads and exposes `reconcileActiveEnrolmentCompletions` for the action path. `completeLearningActivityAction` retries reconciliation after the attempt is saved and redirects a completed course to `/learn/courses/[courseId]?version=N&completed=1` (the lesson route requires an active enrolment and would otherwise 404); the course detail shows the completion notice and a link to `/learn/credentials`. Attempt persistence and completion remain independent of issuance failures.
+- **Distinct dashboard keys.** The learner learning summary includes `attemptId` for recent completed attempts, and the dashboard uses it as the row key so repeated attempts of the same published activity do not collide.
+- **Scoped route boundaries.** The `/learn` page, `loading.tsx` and `error.tsx` now live in the `(dashboard)` route group so the dashboard's loading and error boundaries wrap only the dashboard, not nested learner routes.
+
+## Closure and clarifications
+
+- Phase 12 is closed as **complete at the approved bounded scope** on the product owner's direction (2026-12-26). The full §18.2–18.6 work beyond the §18.7 bullets is not claimed as delivered.
+- **Outstanding verification item:** authenticated browser rendering and form submission for `/learn`, `/learn/credentials`, `/learn/credentials/[credentialId]` and `/learn/credentials/claims` could not be exercised because no Clerk learner session is available in this environment. Unauthenticated route redirects and the production route build were verified.
+- **Lint baseline:** repository-wide `pnpm lint` still fails only on pre-existing baseline diagnostics outside `src`/`tests` (`designs/preview/**` and `.greptile/config.json`). The baseline is recorded, not waived; every changed file and all of `src`/`tests` pass Biome.
+- The deferred gates listed below remain open and are not satisfied by this closure.
+
 ## Implementation map
 
 - `src/server/modules/learning/domain/enrolment/learning-enrolment.ts` — `completeLearningEnrolment` (active personal → completed, terminal).
@@ -66,21 +85,22 @@ Credentials and learning-completion migrations are code-only: `credentialMigrati
 - `src/server/actions/learning/complete-activity.ts` — issues a course-completion record after an enrolment completes; issuance failure leaves completion intact and recoverable.
 - `src/server/actions/credentials/issue-course-completion.ts` — authenticated, owner-scoped, idempotent recovery action for eligible completions.
 - `src/server/actions/credentials/record-credential-claim.ts` — validated create/update/remove action for self-reported claims.
-- `src/app/(learner)/learn/page.tsx`, `loading.tsx`, `error.tsx` — learner dashboard.
+- `src/app/(learner)/learn/(dashboard)/page.tsx`, `loading.tsx`, `error.tsx` — learner dashboard and its own route-group boundaries.
 - `src/features/dashboard/components/learner-dashboard-screen.tsx` — dashboard UI per `designs/desktop/learner/dashboard.png` and mobile counterpart.
 - `src/app/(learner)/learn/credentials/page.tsx`, `[credentialId]/page.tsx`, `claims/page.tsx` — credentials overview, owner-scoped detail/history and claims views.
-- `src/features/credentials/components/` — `credential-list.tsx`, `credential-details.tsx`, `credential-claim-form.tsx`, overview and claims screens.
+- `src/features/credentials/components/` — `credential-list.tsx`, `credential-details.tsx`, `credential-claim-form.tsx`, `pending-submit-button.tsx`, overview and claims screens.
 - `src/features/learning/components/learner-learning-shell.tsx` — Dashboard and Credentials navigation with path-aware active state.
 - `src/shared/schemas/credentials/credential-claim.ts` — form validation schema.
 
-## Verification (2026-12-26)
+## Verification (2026-12-26, rerun after review follow-up)
 
 - `pnpm typecheck` — passed.
-- `pnpm test` — 70 test files / 263 tests passed, including new unit tests for credential lifecycle/taxonomy/claims, credential eligibility/issuance/gates/claim ownership, learning completion evaluation and learner summary.
+- `pnpm test` — 70 test files / 264 tests passed, including new unit tests for credential lifecycle/taxonomy/claims, credential eligibility/issuance/gates/claim ownership, learning completion evaluation and learner summary, and the per-learner claim cap.
 - `pnpm test:database` — 17 test files / 65 tests passed against isolated test MongoDB databases, including concurrent credential issuance, append-only history and revision conflicts, claim ownership isolation, completion lifecycle persistence and completed-activity summary. The Phase 12 migrations were exercised only through these isolated test databases.
 - `pnpm build` — passed; `/learn`, `/learn/credentials`, `/learn/credentials/[credentialId]` and `/learn/credentials/claims` are present in the route output.
-- `pnpm lint` — repository-wide Biome check still fails on pre-existing baseline diagnostics outside this change (for example the `designs/preview/.figma/make/dev.json` parse error). `pnpm exec biome check` passes for every changed file.
-- Preview/browser: `/learn`, `/learn/credentials`, `/learn/credentials/claims` and an unknown credential ID all redirect unauthenticated requests to `/sign-in` with the correct `redirect_url`; the sign-in page rendered with no browser console errors. Authenticated screen rendering and form submission could not be exercised because no Clerk learner session credentials are available in this environment; that remains a verification blocker. All routes compiled in the production build.
+- `pnpm exec biome check src tests` — passed (590 files, no diagnostics), covering every changed file.
+- `pnpm lint` — repository-wide check still fails only on pre-existing baseline diagnostics outside `src`/`tests` (`designs/preview/**` and `.greptile/config.json`, including the `designs/preview/.figma/make/dev.json` parse error). The baseline was neither introduced nor resolved by Phase 12 and is recorded, not waived.
+- Preview/browser: at original verification, `/learn`, `/learn/credentials`, `/learn/credentials/claims` and an unknown credential ID redirected unauthenticated requests to `/sign-in` with the correct `redirect_url`, and the sign-in page rendered with no browser console errors. Authenticated screen rendering and form submission could not be exercised because no Clerk learner session credentials are available in this environment; that remains an explicit outstanding verification item. Browser checks were not rerun during the review follow-up; the production build and route output were re-verified.
 - `db:migrate:phase12` was intentionally not run against development, shared or production databases.
 
 ## Deferred and remaining gates

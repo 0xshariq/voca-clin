@@ -19,6 +19,7 @@ export function CourseDetailScreen({
   curriculum,
   enrolment,
   completedEnrolment,
+  courseCompleted,
   enrolmentError,
   withdrawalError,
   withdrawn,
@@ -26,6 +27,7 @@ export function CourseDetailScreen({
   curriculum: Curriculum;
   enrolment: LearningEnrolment | null;
   completedEnrolment: LearningEnrolment | null;
+  courseCompleted: boolean;
   enrolmentError: boolean;
   withdrawalError: boolean;
   withdrawn: boolean;
@@ -69,8 +71,15 @@ export function CourseDetailScreen({
       ) : null}
       {completedEnrolment ? (
         <p className="mb-4 rounded-lg border border-brand-teal/20 bg-soft-teal/40 px-4 py-3 text-sm">
+          {courseCompleted ? "Course completed. " : ""}
           You have completed this course version. Completed enrollments cannot
-          be retaken.
+          be retaken.{" "}
+          <a
+            className="font-semibold text-brand-teal underline-offset-4 hover:underline"
+            href="/learn/credentials"
+          >
+            View credentials
+          </a>
         </p>
       ) : null}
       {withdrawn ? (

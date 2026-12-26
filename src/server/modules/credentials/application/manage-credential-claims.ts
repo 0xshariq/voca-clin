@@ -4,6 +4,7 @@ import { applicationErrorCodes } from "@/server/application/errors/error-code";
 import {
   type CredentialClaimIssuerType,
   createCredentialClaim,
+  credentialClaimPerLearnerLimit,
   type ExternalCredentialClaim,
   reviseCredentialClaim,
 } from "../domain/credential-claim/credential-claim";
@@ -52,6 +53,14 @@ export async function recordCredentialClaim(
   try {
     const claimId = input.claimId?.trim();
     if (!claimId) {
+      const existingCount =
+        await dependencies.claims.countForLearner(learnerUserId);
+      if (existingCount >= credentialClaimPerLearnerLimit) {
+        throw new ApplicationError(
+          applicationErrorCodes.validation,
+          `You can save up to ${credentialClaimPerLearnerLimit} self-reported credentials. Remove one before adding another.`,
+        );
+      }
       const claim = createCredentialClaim({
         id: createId(),
         learnerUserId,

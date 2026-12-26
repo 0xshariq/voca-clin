@@ -3,6 +3,7 @@ import "server-only";
 import { createHash } from "node:crypto";
 import { getCurriculumRuntime } from "@/server/application/composition/curriculum";
 import { getGovernanceRuntime } from "@/server/application/composition/governance";
+import { logger } from "@/server/infrastructure/observability";
 import { getDatabase } from "@/server/infrastructure/persistence/mongodb";
 import { resolveEntitlement } from "@/server/modules/commercial/domain/entitlement-grant/entitlement-grant";
 import { EntitlementGrantMongoRepository } from "@/server/modules/commercial/infrastructure/persistence/mongodb/entitlement-grant-mongo-repository";
@@ -217,6 +218,44 @@ export async function getLearningDeliveryRuntime() {
       curricula: completionCurricula,
       attempts,
     });
+
+  const reconcileEnrolmentCompletion = async (input: {
+    learnerUserId: string;
+    learningEnrolmentId: string;
+  }) => {
+    try {
+      return await evaluateEnrolmentCompletion(input);
+    } catch {
+      logger.error("learning.enrolment_completion_reconciliation_failed", {
+        operation: "evaluate_enrolment_completion",
+      });
+      return null;
+    }
+  };
+
+  const reconcileActivePersonalEnrolmentCompletions = async (
+    learnerUserId: string,
+  ): Promise<readonly string[]> => {
+    const active = await enrolments.listActiveForLearner(learnerUserId);
+    const personal = active.filter(
+      (enrolment) => enrolment.context.kind === "personal",
+    );
+    const evaluations = await Promise.all(
+      personal.map((enrolment) =>
+        reconcileEnrolmentCompletion({
+          learnerUserId,
+          learningEnrolmentId: enrolment.id,
+        }),
+      ),
+    );
+    return evaluations
+      .filter(
+        (evaluation): evaluation is NonNullable<typeof evaluation> =>
+          evaluation !== null,
+      )
+      .filter((evaluation) => evaluation.status === "completed")
+      .map((evaluation) => evaluation.enrolmentId);
+  };
 
   const buildCompletedEvidence = async (
     enrolment: LearningEnrolment,
@@ -722,6 +761,8 @@ export async function getLearningDeliveryRuntime() {
       }
       return { attempt, completedEnrolmentId };
     },
+    reconcileActiveEnrolmentCompletions:
+      reconcileActivePersonalEnrolmentCompletions,
     async getLearnerSummary(input: {
       learnerUserId: string;
       now?: Date;
@@ -737,6 +778,7 @@ export async function getLearningDeliveryRuntime() {
       );
     },
     async listCompletedCourseCompletionEvidence(learnerUserId: string) {
+      await reconcileActivePersonalEnrolmentCompletions(learnerUserId);
       const completed = await enrolments.listCompletedForLearner(learnerUserId);
       const evidence = await Promise.all(
         completed.map((enrolment) => buildCompletedEvidence(enrolment)),
@@ -759,7 +801,22 @@ export async function getLearningDeliveryRuntime() {
         enrolmentId: input.enrolmentId,
         learnerUserId: input.learnerUserId,
       });
-      return enrolment ? buildCompletedEvidence(enrolment) : null;
+      if (!enrolment) return null;
+      if (
+        enrolment.status === "active" &&
+        enrolment.context.kind === "personal"
+      ) {
+        await reconcileEnrolmentCompletion({
+          learnerUserId: input.learnerUserId,
+          learningEnrolmentId: enrolment.id,
+        });
+        const refreshed = await enrolments.findByIdForLearner({
+          enrolmentId: input.enrolmentId,
+          learnerUserId: input.learnerUserId,
+        });
+        return refreshed ? buildCompletedEvidence(refreshed) : null;
+      }
+      return buildCompletedEvidence(enrolment);
     },
   } as const;
 }

@@ -4,6 +4,7 @@ import { type Collection, type Db, type Document, ObjectId } from "mongodb";
 import {
   type CredentialClaimIssuerType,
   credentialClaimIssuerTypes,
+  credentialClaimPerLearnerLimit,
   type ExternalCredentialClaim,
 } from "../../../domain/credential-claim/credential-claim";
 import type { CredentialClaimRepository } from "../../../ports/credential-claim-repository";
@@ -39,8 +40,16 @@ export class CredentialClaimMongoRepository
     const documents = await this.collection
       .find({ learnerUserId })
       .sort({ updatedAt: -1, _id: -1 })
+      .limit(credentialClaimPerLearnerLimit)
       .toArray();
     return Object.freeze(documents.map(toClaim));
+  }
+
+  async countForLearner(learnerUserId: string): Promise<number> {
+    if (!learnerUserId.trim()) {
+      throw new Error("A learner is required to count credential claims.");
+    }
+    return this.collection.countDocuments({ learnerUserId });
   }
 
   async findByIdForLearner(input: {

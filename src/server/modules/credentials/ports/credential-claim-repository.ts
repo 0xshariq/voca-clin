@@ -4,6 +4,7 @@ export interface CredentialClaimRepository {
   listForLearner(
     learnerUserId: string,
   ): Promise<readonly ExternalCredentialClaim[]>;
+  countForLearner(learnerUserId: string): Promise<number>;
   findByIdForLearner(input: {
     claimId: string;
     learnerUserId: string;

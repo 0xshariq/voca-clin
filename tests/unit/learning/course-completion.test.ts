@@ -39,6 +39,7 @@ const requiredActivities = [
 
 function completedAttempt(
   overrides: Partial<{
+    attemptId: string;
     activityId: string;
     activityVersion: number;
     publishedVersionId: string;
@@ -50,6 +51,7 @@ function completedAttempt(
   }> = {},
 ) {
   return {
+    attemptId: "attempt-1",
     learnerUserId: "learner-1",
     activityId: "activity-1",
     activityVersion: 1,

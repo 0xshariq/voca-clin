@@ -1,15 +1,16 @@
 import { LockKeyhole } from "lucide-react";
 import { Badge } from "@/components/vocaclin/badge";
-import { Button, buttonVariants } from "@/components/vocaclin/button";
+import { buttonVariants } from "@/components/vocaclin/button";
 import { Card, CardContent } from "@/components/vocaclin/card";
 import { LearnerLearningShell } from "@/features/learning/components/learner-learning-shell";
-import { manageCredentialClaimAction } from "@/server/actions/credentials/record-credential-claim";
+import { removeCredentialClaimAction } from "@/server/actions/credentials/record-credential-claim";
 import {
   credentialClaimIssuerTypeLabels,
   type ExternalCredentialClaim,
 } from "@/server/modules/credentials/domain/credential-claim/credential-claim";
 import { credentialWording } from "@/server/modules/credentials/domain/credential-wording";
 import { CredentialClaimForm } from "./credential-claim-form";
+import { PendingSubmitButton } from "./pending-submit-button";
 
 export function CredentialClaimsScreen({
   claims,
@@ -62,7 +63,10 @@ export function CredentialClaimsScreen({
             <p className="text-sm leading-relaxed text-muted-foreground">
               {credentialWording.claimDraftNotice}
             </p>
-            <CredentialClaimForm claim={editingClaim} />
+            <CredentialClaimForm
+              claim={editingClaim}
+              key={editingClaim?.id ?? "new"}
+            />
           </CardContent>
         </Card>
 
@@ -148,7 +152,7 @@ export function CredentialClaimsScreen({
                   >
                     Edit
                   </a>
-                  <form action={manageCredentialClaimAction}>
+                  <form action={removeCredentialClaimAction}>
                     <input name="intent" type="hidden" value="remove" />
                     <input name="claimId" type="hidden" value={claim.id} />
                     <input
@@ -156,9 +160,13 @@ export function CredentialClaimsScreen({
                       type="hidden"
                       value={claim.revision}
                     />
-                    <Button size="sm" type="submit" variant="outline">
+                    <PendingSubmitButton
+                      pendingLabel="Removing…"
+                      size="sm"
+                      variant="outline"
+                    >
                       Remove
-                    </Button>
+                    </PendingSubmitButton>
                   </form>
                 </div>
               </li>

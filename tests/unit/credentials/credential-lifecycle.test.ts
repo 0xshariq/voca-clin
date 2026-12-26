@@ -414,13 +414,22 @@ describe("self-reported external credential claims", () => {
         reference: "x".repeat(201),
       }),
     ).toThrow(CredentialClaimInvariantError);
-    expect(() =>
+    expect(
       createCredentialClaim({
         ...base,
         issuerType: "institution",
         issuerName: "Issuer",
         credentialTitle: "Title",
         issueDate: "2026-12-27",
+      }).issueDate,
+    ).toBe("2026-12-27");
+    expect(() =>
+      createCredentialClaim({
+        ...base,
+        issuerType: "institution",
+        issuerName: "Issuer",
+        credentialTitle: "Title",
+        issueDate: "2026-12-28",
       }),
     ).toThrow(CredentialClaimInvariantError);
     expect(() =>

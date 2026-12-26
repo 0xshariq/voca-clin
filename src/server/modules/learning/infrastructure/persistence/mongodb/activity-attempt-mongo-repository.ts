@@ -28,6 +28,7 @@ import type {
 export const activityAttemptsCollectionName = "activity_attempts";
 
 type CompletedActivityAttemptDocument = Document & {
+  _id: ObjectId;
   learnerUserId: string;
   activityId: string;
   activityVersion: number;
@@ -39,7 +40,7 @@ type CompletedActivityAttemptDocument = Document & {
 };
 
 const completedAttemptProjection = {
-  _id: 0,
+  _id: 1,
   learnerUserId: 1,
   activityId: 1,
   activityVersion: 1,
@@ -334,6 +335,7 @@ function toCompletedActivityAttempt(
   document: CompletedActivityAttemptDocument,
 ): CompletedActivityAttempt {
   if (
+    !ObjectId.isValid(document._id) ||
     !document.learnerUserId.trim() ||
     !document.activityId.trim() ||
     !document.publishedVersionId.trim() ||
@@ -346,6 +348,7 @@ function toCompletedActivityAttempt(
   }
   const activityType = activityTypeSchema.parse(document.activityType);
   return Object.freeze({
+    attemptId: document._id.toHexString(),
     learnerUserId: document.learnerUserId,
     activityId: document.activityId,
     activityVersion: document.activityVersion,

@@ -30,6 +30,7 @@ type DashboardEnrolment = Readonly<{
 }>;
 
 type DashboardRecentActivity = Readonly<{
+  attemptId: string;
   activityId: string;
   activityVersion: number;
   publishedVersionId: string;
@@ -399,10 +400,7 @@ export function LearnerDashboardScreen({
                     const Icon =
                       activityIcons[item.activityType] ?? CircleCheck;
                     return (
-                      <li
-                        className="flex gap-3"
-                        key={`${item.activityId}:${item.publishedVersionId}`}
-                      >
+                      <li className="flex gap-3" key={item.attemptId}>
                         <Icon
                           aria-hidden="true"
                           className="mt-0.5 size-4 shrink-0 text-brand-teal"

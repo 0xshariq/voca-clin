@@ -1,6 +1,7 @@
 import type { ActivityAttempt } from "../domain/activity/activity-attempt";
 
 export type CompletedActivityAttempt = Readonly<{
+  attemptId: string;
   learnerUserId: string;
   activityId: string;
   activityVersion: number;

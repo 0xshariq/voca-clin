@@ -20,6 +20,16 @@ function isSafeLearningReturnPath(value: string): boolean {
   );
 }
 
+function completedCoursePath(returnTo: string): string | null {
+  const match =
+    /^\/learn\/courses\/([^/?#]+)\/lessons\/[^/?#]+\?version=(\d+)$/.exec(
+      returnTo,
+    );
+  return match
+    ? `/learn/courses/${match[1]}?version=${match[2]}&completed=1`
+    : null;
+}
+
 export async function completeLearningActivityAction(
   formData: FormData,
 ): Promise<never> {
@@ -41,13 +51,20 @@ export async function completeLearningActivityAction(
 
   let error: ApplicationError | null = null;
   let completedEnrolmentId: string | null = null;
+  const runtime = await getLearningDeliveryRuntime();
   try {
-    const result = await (await getLearningDeliveryRuntime()).completeAttempt({
+    const result = await runtime.completeAttempt({
       learnerUserId: learner.actor.userId,
       attemptId: input.data.attemptId,
       expectedRevision: input.data.expectedRevision,
     });
     completedEnrolmentId = result.completedEnrolmentId;
+    if (!completedEnrolmentId) {
+      const reconciled = await runtime.reconcileActiveEnrolmentCompletions(
+        learner.actor.userId,
+      );
+      completedEnrolmentId = reconciled[0] ?? null;
+    }
   } catch (caught) {
     if (!(caught instanceof ApplicationError)) throw caught;
     error = caught;
@@ -61,6 +78,8 @@ export async function completeLearningActivityAction(
     } catch {
       // The course completion is saved; the learner can record its completion from the credentials page.
     }
+    const destination = completedCoursePath(input.data.returnTo);
+    if (destination) redirect(destination);
   }
   const result =
     error?.code === "UNAVAILABLE"

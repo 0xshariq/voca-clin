@@ -8,6 +8,7 @@ export type LearnerLearningSummaryDay = Readonly<{
 }>;
 
 export type LearnerRecentActivity = Readonly<{
+  attemptId: string;
   activityId: string;
   activityVersion: number;
   publishedVersionId: string;
@@ -93,6 +94,7 @@ export async function getLearnerLearningSummary(
       const title =
         exact?.title.trim().slice(0, 500).trimEnd() || "Untitled activity";
       return Object.freeze({
+        attemptId: attempt.attemptId,
         activityId: attempt.activityId,
         activityVersion: attempt.activityVersion,
         publishedVersionId: attempt.publishedVersionId,

@@ -1,11 +1,11 @@
 import { Award, LockKeyhole } from "lucide-react";
 import { Badge } from "@/components/vocaclin/badge";
-import { Button } from "@/components/vocaclin/button";
 import { Card, CardContent } from "@/components/vocaclin/card";
 import { LearnerLearningShell } from "@/features/learning/components/learner-learning-shell";
 import { issueCourseCompletionCredentialAction } from "@/server/actions/credentials/issue-course-completion";
 import { credentialWording } from "@/server/modules/credentials/domain/credential-wording";
 import { CredentialList, type CredentialListEntry } from "./credential-list";
+import { PendingSubmitButton } from "./pending-submit-button";
 
 type ReadyCompletion = Readonly<{
   enrolmentId: string;
@@ -121,7 +121,9 @@ export function CredentialsOverviewScreen({
                           type="hidden"
                           value={item.enrolmentId}
                         />
-                        <Button type="submit">Record completion</Button>
+                        <PendingSubmitButton pendingLabel="Recording…">
+                          Record completion
+                        </PendingSubmitButton>
                       </form>
                     </li>
                   ))}

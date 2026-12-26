@@ -62,6 +62,7 @@ export default async function LearnerCourseDetailPage({
   return (
     <CourseDetailScreen
       completedEnrolment={completedEnrolment}
+      courseCompleted={query.completed === "1"}
       curriculum={curriculum}
       enrolment={enrolment}
       enrolmentError={

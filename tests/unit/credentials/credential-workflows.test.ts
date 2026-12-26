@@ -17,6 +17,7 @@ import {
 } from "@/server/modules/credentials/domain/credential";
 import {
   createCredentialClaim,
+  credentialClaimPerLearnerLimit,
   type ExternalCredentialClaim,
 } from "@/server/modules/credentials/domain/credential-claim/credential-claim";
 import type { CredentialHistoryEvent } from "@/server/modules/credentials/domain/credential-history";
@@ -133,6 +134,12 @@ function createClaimRepository(seed: readonly ExternalCredentialClaim[] = []) {
       [...claims.values()].filter(
         (claim) => claim.learnerUserId === learnerUserId,
       ),
+    ),
+    countForLearner: vi.fn(
+      async (learnerUserId: string) =>
+        [...claims.values()].filter(
+          (claim) => claim.learnerUserId === learnerUserId,
+        ).length,
     ),
     findByIdForLearner: vi.fn(
       async (input: { claimId: string; learnerUserId: string }) => {
@@ -645,5 +652,32 @@ describe("self-reported claim ownership", () => {
       at: now,
     });
     expect(claim.verification).toBe("self_reported_unverified");
+  });
+
+  it("caps self-reported claims per learner without affecting other learners", async () => {
+    const { repository } = createClaimRepository();
+    const createId = createIds();
+    for (let index = 0; index < credentialClaimPerLearnerLimit; index += 1) {
+      await recordCredentialClaim(
+        {
+          learnerUserId: "learner-1",
+          ...claimDraft,
+          credentialTitle: `Certificate ${index}`,
+        },
+        { claims: repository, now: () => now, createId },
+      );
+    }
+    await expect(
+      recordCredentialClaim(
+        { learnerUserId: "learner-1", ...claimDraft },
+        { claims: repository, now: () => now, createId },
+      ),
+    ).rejects.toMatchObject({ code: "VALIDATION_ERROR" });
+    await expect(
+      recordCredentialClaim(
+        { learnerUserId: "learner-2", ...claimDraft },
+        { claims: repository, now: () => now, createId },
+      ),
+    ).resolves.toMatchObject({ created: true });
   });
 });

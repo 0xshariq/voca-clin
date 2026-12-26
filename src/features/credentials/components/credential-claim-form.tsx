@@ -1,15 +1,20 @@
 "use client";
 
-import { useState } from "react";
+import { useActionState, useState } from "react";
 import { Button, buttonVariants } from "@/components/vocaclin/button";
 import { Input } from "@/components/vocaclin/input";
-import { manageCredentialClaimAction } from "@/server/actions/credentials/record-credential-claim";
+import {
+  type CredentialClaimFormState,
+  saveCredentialClaimAction,
+} from "@/server/actions/credentials/record-credential-claim";
 import {
   type CredentialClaimIssuerType,
   credentialClaimIssuerAuthorities,
   credentialClaimIssuerTypeLabels,
   credentialClaimIssuerTypes,
+  latestCredentialIssueDate,
 } from "@/server/modules/credentials/domain/credential-claim/credential-claim";
+import { PendingSubmitButton } from "./pending-submit-button";
 
 export type EditableCredentialClaim = Readonly<{
   id: string;
@@ -24,6 +29,9 @@ export type EditableCredentialClaim = Readonly<{
 const fieldClassName = "grid gap-2 text-sm font-medium text-foreground";
 const selectClassName =
   "min-h-11 rounded-xl border border-input bg-background px-3 text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
+const fieldErrorClassName = "text-sm font-medium text-destructive";
+
+const initialState: CredentialClaimFormState = { status: "idle" };
 
 export function CredentialClaimForm({
   claim,
@@ -31,10 +39,35 @@ export function CredentialClaimForm({
   const [issuerType, setIssuerType] = useState<CredentialClaimIssuerType>(
     claim?.issuerType ?? "institution",
   );
-  const today = new Date().toISOString().slice(0, 10);
+  const [issuerName, setIssuerName] = useState(claim?.issuerName ?? "");
+  const [credentialTitle, setCredentialTitle] = useState(
+    claim?.credentialTitle ?? "",
+  );
+  const [issueDate, setIssueDate] = useState(claim?.issueDate ?? "");
+  const [reference, setReference] = useState(claim?.reference ?? "");
+  const [state, formAction] = useActionState(
+    saveCredentialClaimAction,
+    initialState,
+  );
+  const fieldErrors = state.status === "error" ? state.fieldErrors : undefined;
+
+  const clearForm = () => {
+    setIssuerType("institution");
+    setIssuerName("");
+    setCredentialTitle("");
+    setIssueDate("");
+    setReference("");
+  };
 
   return (
-    <form action={manageCredentialClaimAction} className="grid gap-4">
+    <form
+      action={formAction}
+      className="grid gap-4"
+      onReset={(event) => {
+        event.preventDefault();
+        clearForm();
+      }}
+    >
       <input name="intent" type="hidden" value="save" />
       {claim ? (
         <>
@@ -43,9 +76,22 @@ export function CredentialClaimForm({
         </>
       ) : null}
 
+      {state.status === "error" && state.message ? (
+        <p
+          className="rounded-xl border border-coral/30 bg-coral/10 px-4 py-3 text-sm font-medium text-foreground"
+          role="alert"
+        >
+          {state.message}
+        </p>
+      ) : null}
+
       <div className={fieldClassName}>
         <label htmlFor="claim-issuer-type">Issuer type</label>
         <select
+          aria-describedby={
+            fieldErrors?.issuerType ? "claim-issuer-type-error" : undefined
+          }
+          aria-invalid={fieldErrors?.issuerType ? true : undefined}
           className={selectClassName}
           id="claim-issuer-type"
           name="issuerType"
@@ -61,6 +107,11 @@ export function CredentialClaimForm({
             </option>
           ))}
         </select>
+        {fieldErrors?.issuerType ? (
+          <p className={fieldErrorClassName} id="claim-issuer-type-error">
+            {fieldErrors.issuerType}
+          </p>
+        ) : null}
       </div>
       <p className="-mt-2 text-sm leading-relaxed text-muted-foreground">
         {credentialClaimIssuerAuthorities[issuerType]}
@@ -69,54 +120,99 @@ export function CredentialClaimForm({
       <div className={fieldClassName}>
         <label htmlFor="claim-issuer-name">Issuer name</label>
         <Input
-          defaultValue={claim?.issuerName ?? ""}
+          aria-describedby={
+            fieldErrors?.issuerName ? "claim-issuer-name-error" : undefined
+          }
+          aria-invalid={fieldErrors?.issuerName ? true : undefined}
           id="claim-issuer-name"
           maxLength={120}
           name="issuerName"
+          onChange={(event) => setIssuerName(event.target.value)}
           placeholder="Institution or issuer"
           required
+          value={issuerName}
         />
+        {fieldErrors?.issuerName ? (
+          <p className={fieldErrorClassName} id="claim-issuer-name-error">
+            {fieldErrors.issuerName}
+          </p>
+        ) : null}
       </div>
 
       <div className={fieldClassName}>
         <label htmlFor="claim-credential-title">Credential title</label>
         <Input
-          defaultValue={claim?.credentialTitle ?? ""}
+          aria-describedby={
+            fieldErrors?.credentialTitle
+              ? "claim-credential-title-error"
+              : undefined
+          }
+          aria-invalid={fieldErrors?.credentialTitle ? true : undefined}
           id="claim-credential-title"
           maxLength={160}
           name="credentialTitle"
+          onChange={(event) => setCredentialTitle(event.target.value)}
           placeholder="Example credential title"
           required
+          value={credentialTitle}
         />
+        {fieldErrors?.credentialTitle ? (
+          <p className={fieldErrorClassName} id="claim-credential-title-error">
+            {fieldErrors.credentialTitle}
+          </p>
+        ) : null}
       </div>
 
       <div className="grid gap-4 sm:grid-cols-2">
         <div className={fieldClassName}>
           <label htmlFor="claim-issue-date">Issue date (optional)</label>
           <Input
-            defaultValue={claim?.issueDate ?? ""}
+            aria-describedby={
+              fieldErrors?.issueDate ? "claim-issue-date-error" : undefined
+            }
+            aria-invalid={fieldErrors?.issueDate ? true : undefined}
             id="claim-issue-date"
-            max={today}
+            max={latestCredentialIssueDate(new Date())}
+            min="1950-01-01"
             name="issueDate"
+            onChange={(event) => setIssueDate(event.target.value)}
             type="date"
+            value={issueDate}
           />
+          {fieldErrors?.issueDate ? (
+            <p className={fieldErrorClassName} id="claim-issue-date-error">
+              {fieldErrors.issueDate}
+            </p>
+          ) : null}
         </div>
         <div className={fieldClassName}>
           <label htmlFor="claim-reference">Reference (optional)</label>
           <Input
-            defaultValue={claim?.reference ?? ""}
+            aria-describedby={
+              fieldErrors?.reference ? "claim-reference-error" : undefined
+            }
+            aria-invalid={fieldErrors?.reference ? true : undefined}
             id="claim-reference"
             maxLength={200}
             name="reference"
+            onChange={(event) => setReference(event.target.value)}
             placeholder="Certificate or registration number"
+            value={reference}
           />
+          {fieldErrors?.reference ? (
+            <p className={fieldErrorClassName} id="claim-reference-error">
+              {fieldErrors.reference}
+            </p>
+          ) : null}
         </div>
       </div>
 
       <div className="flex flex-wrap items-center gap-3 pt-1">
-        <Button type="submit">
+        <PendingSubmitButton
+          pendingLabel={claim ? "Saving changes…" : "Adding credential…"}
+        >
           {claim ? "Save changes" : "Add self-reported credential"}
-        </Button>
+        </PendingSubmitButton>
         {claim ? (
           <a
             className={buttonVariants({ variant: "outline" })}

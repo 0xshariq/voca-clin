@@ -41,6 +41,13 @@ export const credentialClaimFieldLimits = Object.freeze({
   reference: 200,
 });
 
+export const credentialClaimPerLearnerLimit = 50;
+
+export function latestCredentialIssueDate(at: Date): string {
+  // A learner's local calendar date can be one day ahead of the UTC date.
+  return new Date(at.getTime() + 86_400_000).toISOString().slice(0, 10);
+}
+
 export type ExternalCredentialClaim = Readonly<{
   id: string;
   learnerUserId: string;
@@ -186,8 +193,7 @@ function normalizeIssueDate(
       "The issue date cannot be earlier than 1950.",
     );
   }
-  const today = at.toISOString().slice(0, 10);
-  if (trimmed > today) {
+  if (trimmed > latestCredentialIssueDate(at)) {
     throw new CredentialClaimInvariantError(
       "The issue date cannot be in the future.",
     );

@@ -109,3 +109,5 @@ The product owner approved a bounded Phase 12 boundary recorded in [`decisions/p
 - **SPEC-24 / SPEC-07:** assessment- and placement-backed claims remain deferred.
 - **Navigation:** `/learn` (Dashboard) and `/learn/credentials` are added to the existing learner shell; no Library, Notifications or experience switcher is approved.
 - **Migration:** Phase 12 migrations are code-only and were not run against development, shared or production databases.
+
+**Implementation status (2026-12-26):** Phase 12 is complete at this approved bounded scope; the implementation, review follow-up fixes and verification are recorded in [`decisions/phase-12-credentials.md`](decisions/phase-12-credentials.md) and `scope.md` §18.7/§27. Authenticated browser verification of signed-in screens remains an explicit outstanding verification item because no Clerk learner session was available, and the pre-existing repository-wide lint baseline outside `src`/`tests` is recorded but not waived. All gates listed above remain open.

@@ -47,6 +47,10 @@ Do not mark a technical choice accepted merely because it appears in a proposal.
 
 [Bounded deterministic evaluation core](phase-11-evaluation.md) records the approved implementation boundary, deferred gates and verification status.
 
+## Phase 12
+
+[Bounded credentials and complete learner journey](phase-12-credentials.md) records the approved completion-only credential boundary, self-reported external claims, deny-by-default administration, the learner dashboard and credentials views, the review follow-up fixes and the remaining gates. Phase 12 is complete at that bounded scope; authenticated browser verification of signed-in screens remains outstanding.
+
 ## Decision register
 
 The working register and gates are in [`open-decisions.md`](../open-decisions.md). Phase 0 documentation is a review package, not evidence that every proposed architecture choice or release phase has been approved.
