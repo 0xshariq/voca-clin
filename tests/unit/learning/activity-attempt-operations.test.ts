@@ -85,7 +85,15 @@ function createDependencies(
       .mockResolvedValueOnce(attempt)
       .mockResolvedValueOnce(options.latestAttempt ?? attempt),
     findLatestForActivity: vi.fn(async () => attempt),
+    hasCompletedActivity: vi.fn(async () => false),
     findByIdempotencyKey: vi.fn(async () => attempt),
+    listCompletedForEnrolment: vi.fn(async () => []),
+    summarizeCompletedForLearner: vi.fn(async () => ({
+      totalCompleted: 0,
+      readingCompleted: 0,
+      dailyCounts: [],
+      recent: [],
+    })),
     createOrGet: vi.fn(async () => ({
       attempt,
       created: options.createSucceeds ?? true,

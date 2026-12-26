@@ -108,4 +108,28 @@ export const learningMigrations: readonly MongoMigration[] = [
       );
     },
   },
+  {
+    version: "2026-12-26-learning-completion-001",
+    description: "Index completed attempts and enrolments for completion reads",
+    async up(database) {
+      await database
+        .collection(activityAttemptsCollectionName)
+        .createIndex(
+          { learnerUserId: 1, status: 1, completedAt: -1 },
+          { name: "activity_attempt_learner_completed" },
+        );
+      await database
+        .collection(activityAttemptsCollectionName)
+        .createIndex(
+          { learnerUserId: 1, learningEnrolmentId: 1, status: 1 },
+          { name: "activity_attempt_enrolment_status" },
+        );
+      await database
+        .collection(learningEnrolmentsCollectionName)
+        .createIndex(
+          { learnerUserId: 1, status: 1 },
+          { name: "learning_enrolment_learner_status" },
+        );
+    },
+  },
 ];

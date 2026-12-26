@@ -53,6 +53,16 @@ export class LearningEnrolmentMongoRepository implements LearningRepository {
     return Object.freeze(documents.map(toLearningEnrolment));
   }
 
+  async listCompletedForLearner(
+    learnerUserId: string,
+  ): Promise<readonly LearningEnrolment[]> {
+    const documents = await this.collection
+      .find({ learnerUserId, status: "completed" })
+      .sort({ completedAt: -1, _id: -1 })
+      .toArray();
+    return Object.freeze(documents.map(toLearningEnrolment));
+  }
+
   async findActiveByIdentity(
     identity: LearningEnrolmentIdentity,
   ): Promise<LearningEnrolment | null> {
@@ -110,7 +120,7 @@ export class LearningEnrolmentMongoRepository implements LearningRepository {
     if (
       !ObjectId.isValid(enrolment.id) ||
       enrolment.revision !== input.expectedRevision + 1 ||
-      enrolment.status !== "withdrawn"
+      (enrolment.status !== "withdrawn" && enrolment.status !== "completed")
     ) {
       return false;
     }

@@ -62,6 +62,7 @@ function createDependencies(
           }),
       enrolments: {
         listActiveForLearner: vi.fn(async () => []),
+        listCompletedForLearner: vi.fn(async () => []),
         findCompletedByIdentity: vi.fn(async () =>
           overrides.completed ? enrolment : null,
         ),

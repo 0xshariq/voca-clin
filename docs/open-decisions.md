@@ -28,7 +28,7 @@
 | SPEC-15 | Whether optional AI support enters R1 | Any R1 AI task; core product remains usable without AI |
 | SPEC-16 | Formal accessibility standard/compliance target | Formal compliance claims |
 | SPEC-22 | R1 contributor intake method and eligibility | Contributor-submission workflow |
-| SPEC-23 | Learning-achievement credential definition/criteria | Any achievement credential issuance |
+| SPEC-23 | Bounded Phase 12 approval: VocaClin course-completion record only (completion-only, not proficiency) | Proficiency or other achievement credential issuance beyond that bounded record |
 
 ## Commercial, privacy, operational and legal gates
 
@@ -46,7 +46,7 @@
 | LEG-01 | Creator licensing wording and permissions | Content rights activation |
 | LEG-02 | Retention periods by category | Retention/deletion schedules and production policy |
 | LEG-03 | Age eligibility/minor protections | Registration eligibility/public launch |
-| LEG-04 | Credential/result wording and jurisdiction obligations | Public credential/market claims |
+| LEG-04 | Bounded Phase 12 approval: neutral display-only wording for VocaClin course-completion records; jurisdiction obligations remain open | Public credential/market claims and jurisdiction-dependent obligations |
 | LEG-05 | AI provider terms, consent and model-training terms | External AI processing |
 | LEG-06 | Jurisdiction-specific incident notification duties | Legal incident-response procedure |
 
@@ -91,8 +91,21 @@ The product owner confirmed Phase 5 is complete for a narrowed foundation-only s
 
 ## Phase 8 and Phase 9 milestones
 
-The [December 18 decision](decisions/phase-8-learning-delivery.md) closes enabled personal learning only. Use [R01–R14](release-1-audit.md#carry-forward-register) alongside the scope IDs. The product owner subsequently approved a bounded Phase 9 implementation recorded in [the Phase 9 decision](decisions/phase-9-learning-progress.md): generic goals, exact-source factual evidence, and prerequisite-aware learning paths. This does not resolve R09 media participation, R10 curriculum completion, academic/catalog gates, mapping authorization, or institutional reporting. Phase 9 closed at that boundary on 20 December 2026. Before overlapping revisions of one evidence mapping are introduced, the owner must decide whether revisions supersede each other and how existing evidence is treated.
+The [December 18 decision](decisions/phase-8-learning-delivery.md) closes enabled personal learning only. Use [R01–R14](release-1-audit.md#carry-forward-register) alongside the scope IDs. The product owner subsequently approved a bounded Phase 9 implementation recorded in [the Phase 9 decision](decisions/phase-9-learning-progress.md): generic goals, exact-source factual evidence, and prerequisite-aware learning paths. This does not resolve R09 media participation, R10 curriculum completion, academic/catalog gates, mapping authorization, or institutional reporting (R10 course completion was later bounded by the [Phase 12 decision](decisions/phase-12-credentials.md)). Phase 9 closed at that boundary on 20 December 2026. Before overlapping revisions of one evidence mapping are introduced, the owner must decide whether revisions supersede each other and how existing evidence is treated.
 
 ## Phase 10 owner decisions, 21 December 2026
 
 See [Phase 10](decisions/phase-10-examinations.md) for the approved personal authoring and delivery scope, dedicated examinations capability, separate exact-version eligibility, deadline precedence, private answer keys and personal evaluation intent. Eligibility issuance, staff permissions, institutional delivery, media infrastructure, production scheduling, migrations and evaluation remain independently gated.
+
+## Phase 12 owner decisions (2026-12-26)
+
+The product owner approved a bounded Phase 12 boundary recorded in [`decisions/phase-12-credentials.md`](decisions/phase-12-credentials.md):
+
+- **SPEC-23 (bounded):** VocaClin issues a course-completion record only. It confirms completion of a specific VocaClin course version and is never proficiency, a CEFR level, a score or an official/external qualification. R3 language-proficiency credentials and any other achievement credential remain open.
+- **R10 (bounded):** an active personal enrolment completes when the learner has completed attempts, for the exact activity and published version, covering every required activity of the enrolment's exact curriculum version. No ordering requirement; withdrawn and non-personal enrolments are ineligible; no completion transition occurs when the exact version/content is no longer published; a recorded completion survives later retirement.
+- **LEG-04 (bounded):** neutral, display-only wording for VocaClin course-completion records is approved. No PDF, print, download, QR, share link or public verification is added. Jurisdiction-specific obligations and public market claims remain open.
+- **External credentials:** institution and external credentials are self-reported claims only, always marked unverified, never issued, edited, corrected or revoked by VocaClin, with no supporting-document uploads and no verification change path in R1.
+- **Administration:** status changes and corrections exist behind deny-by-default authorization gates; no role grants, staff UI or admin route are approved. SPEC-26 remains open.
+- **SPEC-24 / SPEC-07:** assessment- and placement-backed claims remain deferred.
+- **Navigation:** `/learn` (Dashboard) and `/learn/credentials` are added to the existing learner shell; no Library, Notifications or experience switcher is approved.
+- **Migration:** Phase 12 migrations are code-only and were not run against development, shared or production databases.

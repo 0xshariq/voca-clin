@@ -1814,6 +1814,19 @@ Shell/navigation files may be modified to expose the approved routes. Do not cre
 - Required administrative approvals are enforced for high-impact actions.
 - Learner can complete the personal end-to-end journey and view meaningful progress/results.
 
+### 18.7 Approved bounded Phase 12 implementation (2026-12-26)
+
+The product owner approved a bounded Phase 12 implementation recorded in [`docs/decisions/phase-12-credentials.md`](docs/decisions/phase-12-credentials.md). Work is on `phase-12-implementation`. Typecheck, full unit/module tests, full database tests and build pass; repository-wide lint still fails only on pre-existing baseline diagnostics, while every changed file passes Biome. Authenticated browser verification could not be completed because no Clerk learner session was available; unauthenticated route redirects and the production route build were verified. The Phase 12 migrations are code-only and were not run against any shared or production database.
+
+- **SPEC-23 (bounded):** VocaClin issues a course-completion record only, one per completed personal enrolment of an exact published curriculum version. It records course completion only and is never proficiency, a CEFR level or an official/external qualification. R3 proficiency credentials remain unissuable.
+- **R10 (bounded):** an active personal enrolment completes when completed attempts, matched on exact activity and published version, cover every required activity of the enrolment's exact curriculum version. Ordering is not required; withdrawn/institutional enrolments are ineligible; no transition occurs when the exact version/content is no longer published; a recorded completion survives later retirement.
+- **LEG-04 (bounded):** neutral display-only wording is used for completion records. No PDF, print, download, QR, share link or public verification is added. Jurisdiction obligations and public market claims remain open.
+- **External credentials:** institution and external credentials are learner-owned, self-reported claims only, always marked unverified, never issued or changed by VocaClin, with no document uploads and no verification change path in R1.
+- **Administration:** status/correction use cases require authorization gates whose production binding denies all actors. The external-credential protection and append-only history are enforced by the domain and repositories. No role grants, staff UI or admin route are added; SPEC-26 remains open.
+- **Learner journey:** `/learn` dashboard (goals, recorded activity, 7-day UTC counts, recent exact-version activity, credentials summary, continue-learning or empty hero) and `/learn/credentials` overview, owner-scoped detail/history and self-reported claims views are added with Dashboard and Credentials navigation in the existing learner shell.
+
+The full Phase 12 work listed in §§18.2–18.6 is not implicitly approved or complete beyond these bullets. R3 proficiency credentials, public verification, share/download artifacts, claim verification/documents, SPEC-26 staff permissions and admin screens, institution-issued credentials, placement (SPEC-07) and assessment/placement claims (SPEC-24) remain gated.
+
 ---
 
 # 19. Phase 13: Institutional workflows and reporting

@@ -3,6 +3,7 @@
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { getCurrentLearner } from "@/server/application/auth/current-learner";
+import { getCredentialsRuntime } from "@/server/application/composition/credentials";
 import { getLearningDeliveryRuntime } from "@/server/application/composition/learning-delivery";
 import { ApplicationError } from "@/server/application/errors/application-error";
 
@@ -39,15 +40,27 @@ export async function completeLearningActivityAction(
   }
 
   let error: ApplicationError | null = null;
+  let completedEnrolmentId: string | null = null;
   try {
-    await (await getLearningDeliveryRuntime()).completeAttempt({
+    const result = await (await getLearningDeliveryRuntime()).completeAttempt({
       learnerUserId: learner.actor.userId,
       attemptId: input.data.attemptId,
       expectedRevision: input.data.expectedRevision,
     });
+    completedEnrolmentId = result.completedEnrolmentId;
   } catch (caught) {
     if (!(caught instanceof ApplicationError)) throw caught;
     error = caught;
+  }
+  if (!error && completedEnrolmentId) {
+    try {
+      await (await getCredentialsRuntime()).issueForEnrolment({
+        learnerUserId: learner.actor.userId,
+        enrolmentId: completedEnrolmentId,
+      });
+    } catch {
+      // The course completion is saved; the learner can record its completion from the credentials page.
+    }
   }
   const result =
     error?.code === "UNAVAILABLE"

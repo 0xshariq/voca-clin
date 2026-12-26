@@ -19,9 +19,36 @@ import {
   type ActivityResponse,
   activityResponseSchema,
 } from "../../../domain/activity/activity-response";
-import type { ActivityAttemptRepository } from "../../../ports/activity-attempt-repository";
+import type {
+  ActivityAttemptRepository,
+  CompletedActivityAttempt,
+  CompletedActivitySummary,
+} from "../../../ports/activity-attempt-repository";
 
 export const activityAttemptsCollectionName = "activity_attempts";
+
+type CompletedActivityAttemptDocument = Document & {
+  learnerUserId: string;
+  activityId: string;
+  activityVersion: number;
+  publishedVersionId: string;
+  activityType: ActivityType;
+  learningEnrolmentId: string | null;
+  organizationAssignmentId: string | null;
+  completedAt: Date;
+};
+
+const completedAttemptProjection = {
+  _id: 0,
+  learnerUserId: 1,
+  activityId: 1,
+  activityVersion: 1,
+  publishedVersionId: 1,
+  activityType: 1,
+  learningEnrolmentId: 1,
+  organizationAssignmentId: 1,
+  completedAt: 1,
+} as const;
 
 type ActivityAttemptDocument = Document & {
   _id: ObjectId;
@@ -135,6 +162,98 @@ export class ActivityAttemptMongoRepository
     });
   }
 
+  async listCompletedForEnrolment(input: {
+    learnerUserId: string;
+    learningEnrolmentId: string;
+  }): Promise<readonly CompletedActivityAttempt[]> {
+    const documents = await this.collection
+      .find(
+        {
+          learnerUserId: input.learnerUserId,
+          learningEnrolmentId: input.learningEnrolmentId,
+          status: "completed",
+        },
+        { projection: completedAttemptProjection },
+      )
+      .toArray();
+    return Object.freeze(
+      documents.map((document) =>
+        toCompletedActivityAttempt(
+          document as CompletedActivityAttemptDocument,
+        ),
+      ),
+    );
+  }
+
+  async summarizeCompletedForLearner(input: {
+    learnerUserId: string;
+    since: Date;
+    recentLimit: number;
+  }): Promise<CompletedActivitySummary> {
+    if (
+      !input.learnerUserId.trim() ||
+      Number.isNaN(input.since.getTime()) ||
+      !Number.isSafeInteger(input.recentLimit) ||
+      input.recentLimit < 1 ||
+      input.recentLimit > 50
+    ) {
+      throw new Error("The learner activity summary request is invalid.");
+    }
+    const scope = {
+      learnerUserId: input.learnerUserId,
+      status: "completed" as const,
+    };
+    const [totalCompleted, readingCompleted, dailyDocuments, recentDocuments] =
+      await Promise.all([
+        this.collection.countDocuments(scope),
+        this.collection.countDocuments({ ...scope, activityType: "reading" }),
+        this.collection
+          .aggregate<{ _id: string; count: number }>([
+            {
+              $match: {
+                ...scope,
+                completedAt: { $gte: input.since },
+              },
+            },
+            {
+              $group: {
+                _id: {
+                  $dateToString: {
+                    format: "%Y-%m-%d",
+                    date: "$completedAt",
+                    timezone: "UTC",
+                  },
+                },
+                count: { $sum: 1 },
+              },
+            },
+            { $sort: { _id: 1 } },
+          ])
+          .toArray(),
+        this.collection
+          .find(scope, { projection: completedAttemptProjection })
+          .sort({ completedAt: -1, _id: -1 })
+          .limit(input.recentLimit)
+          .toArray(),
+      ]);
+    return Object.freeze({
+      totalCompleted,
+      readingCompleted,
+      dailyCounts: Object.freeze(
+        dailyDocuments.map((document) =>
+          Object.freeze({ date: document._id, count: document.count }),
+        ),
+      ),
+      recent: Object.freeze(
+        recentDocuments.map((document) =>
+          toCompletedActivityAttempt(
+            document as CompletedActivityAttemptDocument,
+          ),
+        ),
+      ),
+    });
+  }
+
   async createOrGet(
     attempt: ActivityAttempt,
   ): Promise<Readonly<{ attempt: ActivityAttempt; created: boolean }>> {
@@ -209,6 +328,33 @@ function toDocument(attempt: ActivityAttempt): ActivityAttemptDocument {
     updatedAt: attempt.updatedAt,
     completedAt: attempt.completedAt,
   };
+}
+
+function toCompletedActivityAttempt(
+  document: CompletedActivityAttemptDocument,
+): CompletedActivityAttempt {
+  if (
+    !document.learnerUserId.trim() ||
+    !document.activityId.trim() ||
+    !document.publishedVersionId.trim() ||
+    !Number.isSafeInteger(document.activityVersion) ||
+    document.activityVersion < 1 ||
+    !(document.completedAt instanceof Date) ||
+    Number.isNaN(document.completedAt.getTime())
+  ) {
+    throw new Error("Persisted completed activity state is invalid.");
+  }
+  const activityType = activityTypeSchema.parse(document.activityType);
+  return Object.freeze({
+    learnerUserId: document.learnerUserId,
+    activityId: document.activityId,
+    activityVersion: document.activityVersion,
+    publishedVersionId: document.publishedVersionId,
+    activityType,
+    learningEnrolmentId: document.learningEnrolmentId ?? null,
+    organizationAssignmentId: document.organizationAssignmentId ?? null,
+    completedAt: document.completedAt,
+  });
 }
 
 function toActivityAttempt(document: ActivityAttemptDocument): ActivityAttempt {
