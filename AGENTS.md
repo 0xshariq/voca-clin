@@ -36,6 +36,12 @@ These instructions apply to every agent working on VocaClin, including Codex, Co
 - **Existing phase:** Resume its existing branch, tracking the remote branch locally if needed. Preserve uncommitted work and inspect what has already been implemented, documented and tested. Continue from the first incomplete step below. Never recreate or reset the branch.
 - Never implement a phase on `main` or branch a new phase from the previous phase branch. If required work is missing from `main`, the base cannot be verified, branches conflict, or switching risks mixing or losing changes, stop and ask the user how to proceed. Do not automatically stash, discard, merge phase branches, rebase or force-push.
 
+### Commits, pushes and pull requests
+
+- **Never open a pull request unless the author explicitly asks for one.** Completing a phase, fix or review follow-up—or receiving a request such as "continue", "fix this" or "mark the phase done"—is not permission to open a pull request.
+- When the requested work is complete, commit the changes to the current phase branch and stop there. Do not push the branch.
+- The author/owner reviews the commit, pushes the branch and manages the pull request. Push or open a pull request only when the author explicitly asks for that exact action.
+
 ### Decisions during implementation
 
 Whenever a choice is unresolved, ask **before** implementing the affected behavior. State the question, relevant constraints, available options and consequences. You may recommend an option, but only the user can choose. Wait for an explicit answer and record it in the relevant phase documentation. Silence, a mockup, a suggested default or a passing test cannot substitute for approval. Continue only independent work already approved.

@@ -7,7 +7,13 @@ import { Input } from "@/components/vocaclin/input";
 import { Textarea } from "@/components/vocaclin/textarea";
 import type { Draft } from "@/shared/contracts/examinations/examination";
 import type { Reference } from "@/shared/contracts/question-bank/question";
-import { PickValue, Toggle, useCommand } from "./controls";
+import {
+  EditorPending,
+  PickValue,
+  Toggle,
+  useCommand,
+  useEditorReady,
+} from "./controls";
 export const blankDraft: Draft = {
   title: "",
   instructions: "",
@@ -89,6 +95,7 @@ export function Builder({
     existing?.draft ?? (institutional ? institutionBlankDraft : blankDraft),
   );
   const { busy, message, send } = useCommand(endpoint);
+  const ready = useEditorReady();
   const s = d.settings;
   function edit(fn: (next: Draft) => void) {
     const next = structuredClone(d);
@@ -111,6 +118,8 @@ export function Builder({
       (id) => `${base}/${id}`,
     );
   }
+  if (!ready)
+    return <EditorPending label="Preparing the examination editor…" />;
   return (
     <div className="grid gap-5">
       <Card>

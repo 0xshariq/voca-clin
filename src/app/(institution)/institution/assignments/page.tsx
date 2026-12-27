@@ -7,6 +7,7 @@ import { Input } from "@/components/vocaclin/input";
 import { InstitutionShell } from "@/components/vocaclin/institution-shell";
 import { PageHeading } from "@/components/vocaclin/page-heading";
 import { Textarea } from "@/components/vocaclin/textarea";
+import { assignmentResourcePicker } from "@/features/organizations/components/assignment-resource-options";
 import { buildInstitutionNavigation } from "@/features/organizations/components/institution-navigation";
 import { resourceSelectionKey } from "@/server/actions/organizations/assignment-input";
 import { createAssignmentAction } from "@/server/actions/organizations/create-assignment";
@@ -87,18 +88,20 @@ function CohortChecks({
 
 function ResourceField({
   resources,
+  defaultValue,
 }: {
   resources: readonly {
     key: string;
     label: string;
   }[];
+  defaultValue?: string;
 }) {
   return (
     <label className="flex flex-col gap-2 text-sm font-medium text-foreground">
       Resource
       <select
         className="rounded-lg border border-input bg-background px-3 py-2 font-normal"
-        defaultValue={resources[0]?.key ?? ""}
+        defaultValue={defaultValue ?? resources[0]?.key ?? ""}
         name="resourceKey"
         required
       >
@@ -170,6 +173,12 @@ export default async function AssignmentsPage({
       `${assignment.resource.module === "curriculum" ? "Course" : "Examination"} · ${assignment.resource.resourceId} · version ${assignment.resource.versionId}`
     );
   };
+  const resourcePickerFor = (assignment: OrganizationAssignment) =>
+    assignmentResourcePicker({
+      options: resourceOptions,
+      savedKey: resourceSelectionKey(assignment.resource),
+      savedLabel: describeAssignment(assignment),
+    });
   const statusTone = (assignment: OrganizationAssignment) => {
     const timeliness = classifyAssignmentTimeliness(assignment, now);
     if (assignment.status === "cancelled")
@@ -230,6 +239,7 @@ export default async function AssignmentsPage({
             {assignments.length ? (
               assignments.map((assignment) => {
                 const badge = statusTone(assignment);
+                const resourcePicker = resourcePickerFor(assignment);
                 const dueDate = formatKolkataDate(assignment.dueAt);
                 const availableDate = formatKolkataDate(
                   assignment.availableFrom,
@@ -387,7 +397,10 @@ export default async function AssignmentsPage({
                                   rows={2}
                                 />
                               </label>
-                              <ResourceField resources={resourceOptions} />
+                              <ResourceField
+                                resources={resourcePicker.options}
+                                defaultValue={resourcePicker.selected}
+                              />
                               <div className="grid gap-3 sm:grid-cols-3">
                                 <label
                                   className="flex flex-col gap-2 text-sm font-medium text-foreground"

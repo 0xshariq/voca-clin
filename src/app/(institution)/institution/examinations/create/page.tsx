@@ -32,14 +32,20 @@ export default async function CreateInstitutionExaminationPage({
   if (!authoring.canAuthor) redirect("/institution?error=forbidden");
   const { banks } = authoring.runtime();
   const bankList = await banks.list();
+  const bankQuestions = await Promise.all(
+    bankList.map(async (bank) => ({
+      bank,
+      questions: await banks.questions(bank.id),
+    })),
+  );
   const questions: Array<{
     id: string;
     version: string;
     prompt: string;
     bank: string;
   }> = [];
-  for (const bank of bankList) {
-    for (const question of await banks.questions(bank.id)) {
+  for (const { bank, questions: bankQuestionList } of bankQuestions) {
+    for (const question of bankQuestionList) {
       if (question.retired) continue;
       const projected = projectQuestion(question);
       questions.push({

@@ -6,8 +6,10 @@ import { Card, CardContent } from "@/components/vocaclin/card";
 import { Input } from "@/components/vocaclin/input";
 import { Textarea } from "@/components/vocaclin/textarea";
 import {
+  EditorPending,
   PickValue,
   useCommand,
+  useEditorReady,
 } from "@/features/examinations/components/controls";
 import { readAuthorQuestion } from "@/server/actions/examinations/assessment";
 import type { PrivateKey } from "@/shared/contracts/question-bank/authoring";
@@ -23,6 +25,9 @@ export function BankEditor({
   base?: string;
 }) {
   const { send, busy, message } = useCommand(endpoint);
+  const ready = useEditorReady();
+  if (!ready)
+    return <EditorPending label="Preparing the question bank editor…" />;
   return (
     <form
       method="post"
@@ -116,6 +121,7 @@ export function QuestionEditor({
   base?: string;
 }) {
   const { send, busy, message } = useCommand(endpoint);
+  const ready = useEditorReady();
   const original = previous?.content,
     f = original?.fields;
   const [type, setType] = useState<(typeof types)[number]>(
@@ -228,6 +234,7 @@ export function QuestionEditor({
       url,
     );
   }
+  if (!ready) return <EditorPending label="Preparing the question editor…" />;
   return (
     <Card>
       <CardContent>
@@ -368,6 +375,8 @@ export function EditQuestion({
 }) {
   const [q, set] = useState<Author | null>(null),
     [failed, fail] = useState(false);
+  const ready = useEditorReady();
+  if (!ready) return <EditorPending label="Preparing the question editor…" />;
   return q ? (
     <>
       <QuestionEditor

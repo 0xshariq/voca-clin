@@ -1,6 +1,6 @@
 # Phase 13 — institutional workflows and reporting
 
-**Status:** Approved for implementation (2026-12-27); implementation in progress
+**Status:** Complete within the approved boundary (2026-12-27); review follow-up fixes applied 2026-12-27
 **Owner:** Product owner
 **Approval date:** 2026-12-27
 **Scope:** `scope.md` §19
@@ -187,3 +187,28 @@ The sections below record what the code actually implements when it differs in d
 - **Question bank / Examinations** own institution-owned banks, questions and examinations through the existing owner-scoped stores. Institution authoring uses an organization-scoped policy; institution-owned versions freeze immutably on activation. Institutional examination delivery reuses the existing engine; assignment context supplies eligibility, attempt cap and deadline cap, records `assignmentId` on the attempt and freezes attempts on revocation.
 - **Reporting** is a read-composition module with versioned metric definitions, distinct view/download/export/share classifications, learner/institution/cohort reports, goal-specific learner report and the platform metrics source. It reads through owning-module interfaces only.
 - **Routes** follow Q26 and `scope.md` §19.4. `/learn/results` lists the learner's own assessment attempts and results; `/institution/reports` renders reports from validated filters.
+
+## Review follow-up and completion status (2026-12-27)
+
+### Greptile review findings
+
+1. **Assignment draft edit replaced the pinned resource when only the title changed** (valid, fixed). The draft edit form's resource picker in `src/app/(institution)/institution/assignments/page.tsx` always defaulted to the first assignable option, so saving a title-only edit submitted that option and silently changed the draft's resource. The picker now preselects the assignment's saved resource key; when that resource is no longer assignable it stays listed as the selected "(currently assigned)" option so a title-only save cannot swap resources and an unavailable resource is rejected by the existing server validation rather than replaced. The pure selection helper lives in `src/features/organizations/components/assignment-resource-options.ts` with unit coverage in `tests/unit/organizations/assignment-resource-options.test.ts`.
+2. **Private examination builder did not allow saving a draft** (TREX P1; valid as an editor-readiness defect, fixed). The examination builder rendered enabled-looking controls before React hydrated while "Save draft" stayed disabled until hydration, so interactions before hydration (for example on a cold preview deployment) were silently dropped and the draft could not be saved. The examination builder (`src/features/examinations/components/examination-builder.tsx`) and the bank/question editors (`src/features/question-bank/components/question-editor.tsx`) now render a "Preparing the … editor…" status placeholder (`EditorPending` in `src/features/examinations/components/controls.tsx`) until hydrated, so interactive controls only appear once they respond. The institution examination create and edit pages also load each bank's questions in parallel to shorten the wait before the editor appears. No domain, permission or validation rule changed.
+
+### Checks after the follow-up
+
+- `pnpm test` — passed (79 files / 325 tests; includes the new resource-picker unit tests).
+- `pnpm test:database` — passed (19 files / 73 tests, isolated test databases only).
+- `pnpm typecheck` — passed.
+- `pnpm exec biome check src tests scripts` — passed (659 files, no findings).
+- agent-browser against a temporary, unauthenticated probe route (removed before commit): the server response contained only the "Preparing the examination editor…" status; after hydration, "Add section" added a section and "Save draft" was enabled.
+- `pnpm build` and `pnpm test:e2e` were not rerun for this follow-up; the initial Phase 13 build and E2E results in `scope.md` §19.7 remain the latest evidence for those checks.
+
+### What "Phase 13 complete" means
+
+Phase 13 is **complete for the approved Q1–Q30 institutional-workflows boundary**. The eleven §19.2 work items are implemented in the modules and routes recorded above, verified at unit, module-integration and database-integration level, and handed off for review. Completion is bounded and does not equal full exit-criteria certification:
+
+- Authenticated browser verification of the signed-in institution and learner screens remains an outstanding verification item (no Clerk test session was available in the implementation workspace) and the authenticated Playwright specs could not run (Chromium unavailable). The authenticated E2E specs remain written and ready for an environment that can launch them.
+- `pnpm db:migrate:phase13` was not run against any database; the migrations are code-only behind the `PHASE13_MIGRATION_ENVIRONMENT` guard and require separate authorization.
+- Deferred gates remain open: SPEC-05, SPEC-06 (evaluator/marking), SPEC-09, SPEC-20, SPEC-26 (staff permission matrix), payments, Platform Operations staff analytics UI (Phase 14A), institution-issued credentials, AI/manual evaluation, placement, institution-created full courses and public contributor workflows (Q10/Q21).
+- The pre-existing repository-wide lint baseline outside `src`/`tests` is recorded and neither introduced nor waived by Phase 13.
