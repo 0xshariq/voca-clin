@@ -13,7 +13,15 @@ export type Attempt = Omit<Delivery, "serverNow"> & {
   request: string;
   updated: number;
   lastMutation: string | null;
+  assignmentId?: string | null;
 };
+
+export type InstitutionAttemptCaps = Readonly<{
+  organizationId: string;
+  assignmentId: string;
+  deadlineAt: number | null;
+  attemptLimit: number | null;
+}>;
 export const change = z.strictObject({
   revision: z.int().nonnegative(),
   mutation: z.uuid(),
@@ -28,6 +36,7 @@ export function start(
   context: string,
   request: string,
   now: number,
+  institution?: InstitutionAttemptCaps,
 ): Attempt {
   const items = present(v);
   requireExam(
@@ -59,14 +68,26 @@ export function start(
     },
     started: now,
     updated: now,
-    deadline:
+    deadline: earliestDeadline(
       settings.durationMinutes === null
         ? null
         : now + settings.durationMinutes * 60000,
+      institution?.deadlineAt ?? null,
+    ),
     submitted: null,
     status: "active",
     lastMutation: null,
+    assignmentId: institution?.assignmentId ?? null,
   };
+}
+
+function earliestDeadline(
+  durationDeadline: number | null,
+  assignmentDeadline: number | null,
+): number | null {
+  if (durationDeadline === null) return assignmentDeadline;
+  if (assignmentDeadline === null) return durationDeadline;
+  return Math.min(durationDeadline, assignmentDeadline);
 }
 export function validateAnswer(item: Item, a: string[]) {
   const f = item.question.content.fields;

@@ -18,6 +18,10 @@ import {
   CardTitle,
 } from "@/components/vocaclin/card";
 import { LearnerLearningShell } from "@/features/learning/components/learner-learning-shell";
+import {
+  ASSIGNMENT_TIME_ZONE_LABEL,
+  formatKolkataDate,
+} from "@/server/modules/organizations/domain/assignment/deadline-zone";
 import type { ActivityType } from "@/shared/contracts/learning/activity-content";
 
 type DashboardGoal = Readonly<{ id: string; title: string }>;
@@ -49,6 +53,17 @@ type DashboardSummary = Readonly<{
 type DashboardCredentials = Readonly<{
   activeRecordCount: number;
   readyToRecordCount: number;
+}>;
+
+type DashboardInstitutionalAssignment = Readonly<{
+  enrolmentId: string;
+  curriculumId: string;
+  curriculumVersion: number;
+  curriculumTitle: string | null;
+  organizationName: string;
+  assignmentTitle: string;
+  dueAt: Date | null;
+  pastDue: boolean;
 }>;
 
 const activityIcons: Readonly<Record<ActivityType, typeof BookOpen>> = {
@@ -85,6 +100,12 @@ const exploreLinks = [
     description: "Review instructions and submissions.",
     icon: CircleCheck,
   },
+  {
+    href: "/learn/results",
+    label: "View my results",
+    description: "Your released results and assessment history.",
+    icon: Award,
+  },
 ] as const;
 
 const weekdayFormatter = new Intl.DateTimeFormat("en-US", {
@@ -108,6 +129,7 @@ export function LearnerDashboardScreen({
   summary,
   credentials,
   activeEnrolments,
+  institutionalAssignments = [],
   hasPersonalLearningAccess,
 }: Readonly<{
   firstName: string | null;
@@ -115,6 +137,7 @@ export function LearnerDashboardScreen({
   summary: DashboardSummary;
   credentials: DashboardCredentials;
   activeEnrolments: readonly DashboardEnrolment[];
+  institutionalAssignments?: readonly DashboardInstitutionalAssignment[];
   hasPersonalLearningAccess: boolean;
 }>) {
   const continueEnrolment = activeEnrolments[0] ?? null;
@@ -177,6 +200,58 @@ export function LearnerDashboardScreen({
           ) : null}
         </div>
       </section>
+
+      {institutionalAssignments.length > 0 ? (
+        <Card className="mt-5">
+          <CardHeader>
+            <CardTitle className="font-heading">
+              Institution assignments
+            </CardTitle>
+            <CardDescription>
+              Assigned by your organization. Institutional progress is reported
+              to the organization and stays separate from your personal
+              learning.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <ul className="divide-y divide-border">
+              {institutionalAssignments.map((assignment) => (
+                <li
+                  className="flex flex-col gap-2 py-3 first:pt-0 last:pb-0 sm:flex-row sm:items-center sm:justify-between"
+                  key={assignment.enrolmentId}
+                >
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="text-sm font-semibold text-foreground">
+                        {assignment.curriculumTitle ?? "Assigned course"}
+                      </span>
+                      <Badge tone="info">{assignment.organizationName}</Badge>
+                      {assignment.pastDue ? (
+                        <Badge tone="warning">Past due</Badge>
+                      ) : null}
+                    </div>
+                    <p className="mt-1 text-sm text-muted-foreground">
+                      {assignment.assignmentTitle}
+                      {assignment.dueAt
+                        ? ` · Due ${formatKolkataDate(assignment.dueAt)} end of day (${ASSIGNMENT_TIME_ZONE_LABEL})`
+                        : ""}
+                    </p>
+                  </div>
+                  <a
+                    className={buttonVariants({
+                      size: "sm",
+                      variant: "outline",
+                    })}
+                    href={`/learn/courses/${encodeURIComponent(assignment.curriculumId)}?version=${assignment.curriculumVersion}`}
+                  >
+                    Open course
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </CardContent>
+        </Card>
+      ) : null}
 
       <div className="mt-5 grid gap-5 lg:grid-cols-[minmax(0,1fr)_320px]">
         <div className="grid content-start gap-5">
@@ -273,7 +348,7 @@ export function LearnerDashboardScreen({
               </CardTitle>
             </CardHeader>
             <CardContent>
-              <div className="grid gap-3 sm:grid-cols-3">
+              <div className="grid gap-3 sm:grid-cols-2">
                 {exploreLinks.map(
                   ({ href, label, description, icon: Icon }) => (
                     <a

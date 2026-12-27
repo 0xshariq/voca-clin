@@ -6,8 +6,10 @@ import { Card, CardContent } from "@/components/vocaclin/card";
 import { Input } from "@/components/vocaclin/input";
 import { Textarea } from "@/components/vocaclin/textarea";
 import {
+  EditorPending,
   PickValue,
   useCommand,
+  useEditorReady,
 } from "@/features/examinations/components/controls";
 import { readAuthorQuestion } from "@/server/actions/examinations/assessment";
 import type { PrivateKey } from "@/shared/contracts/question-bank/authoring";
@@ -15,10 +17,17 @@ import type { QuestionVersion } from "@/shared/contracts/question-bank/question"
 
 export function BankEditor({
   bank,
+  endpoint,
+  base = "/learn/question-banks",
 }: {
   bank?: { id: string; title: string; revision: number };
+  endpoint?: string;
+  base?: string;
 }) {
-  const { send, busy, message } = useCommand();
+  const { send, busy, message } = useCommand(endpoint);
+  const ready = useEditorReady();
+  if (!ready)
+    return <EditorPending label="Preparing the question bank editor…" />;
   return (
     <form
       method="post"
@@ -32,7 +41,7 @@ export function BankEditor({
             title: new FormData(e.currentTarget).get("title"),
             existing: bank && { id: bank.id, revision: bank.revision },
           },
-          (id) => `/learn/question-banks/${id}`,
+          (id) => `${base}/${id}`,
         );
       }}
     >
@@ -103,11 +112,16 @@ export function keyText(
 export function QuestionEditor({
   bankId,
   previous,
+  endpoint,
+  base = "/learn/question-banks",
 }: {
   bankId: string;
   previous?: Author;
+  endpoint?: string;
+  base?: string;
 }) {
-  const { send, busy, message } = useCommand();
+  const { send, busy, message } = useCommand(endpoint);
+  const ready = useEditorReady();
   const original = previous?.content,
     f = original?.fields;
   const [type, setType] = useState<(typeof types)[number]>(
@@ -142,7 +156,7 @@ export function QuestionEditor({
     extended_response: "Optional model answer.",
     spoken_response: "Recording is unavailable.",
   }[type];
-  const url = () => `/learn/question-banks/${bankId}`;
+  const url = () => `${base}/${bankId}`;
   const prior = previous && { id: previous.id, version: previous.version };
   function save(data: FormData) {
     const text = (k: string) => String(data.get(k) ?? "");
@@ -220,6 +234,7 @@ export function QuestionEditor({
       url,
     );
   }
+  if (!ready) return <EditorPending label="Preparing the question editor…" />;
   return (
     <Card>
       <CardContent>
@@ -343,12 +358,33 @@ export function QuestionEditor({
     </Card>
   );
 }
-export function EditQuestion({ bankId, id }: { bankId: string; id: string }) {
+export function EditQuestion({
+  bankId,
+  id,
+  endpoint,
+  base,
+  readQuestion = readAuthorQuestion,
+  label = "Edit private question",
+}: {
+  bankId: string;
+  id: string;
+  endpoint?: string;
+  base?: string;
+  readQuestion?: (bankId: string, questionId: string) => Promise<Author | null>;
+  label?: string;
+}) {
   const [q, set] = useState<Author | null>(null),
     [failed, fail] = useState(false);
+  const ready = useEditorReady();
+  if (!ready) return <EditorPending label="Preparing the question editor…" />;
   return q ? (
     <>
-      <QuestionEditor bankId={bankId} previous={q} />
+      <QuestionEditor
+        bankId={bankId}
+        previous={q}
+        endpoint={endpoint}
+        base={base}
+      />
       <Button variant="ghost" onClick={() => set(null)}>
         Close editor
       </Button>
@@ -359,7 +395,7 @@ export function EditQuestion({ bankId, id }: { bankId: string; id: string }) {
         variant="outline"
         onClick={async () => {
           try {
-            const value = await readAuthorQuestion(bankId, id);
+            const value = await readQuestion(bankId, id);
             if (value) set(value);
             else fail(true);
           } catch {
@@ -367,7 +403,7 @@ export function EditQuestion({ bankId, id }: { bankId: string; id: string }) {
           }
         }}
       >
-        Edit private question
+        {label}
       </Button>
       {failed && <p role="alert">Question unavailable. Refresh to retry.</p>}
     </>

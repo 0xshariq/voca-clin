@@ -94,6 +94,37 @@ export async function manageCohortMembershipAction(
   }
   if (operation === "remove" && !removed)
     redirect(`${location}&error=no-longer-enrolled`);
+  try {
+    await runtime.reconcileLearnerParticipation({
+      organizationId: orgId,
+      learnerUserId: user,
+      actorUserId: actor.userId,
+      at: new Date(),
+      reason:
+        operation === "add"
+          ? "Learner joined an assignment-targeted cohort"
+          : "Learner left assignment-targeted cohort",
+    });
+  } catch {
+    // Provisioning is idempotent and is reconciled by the next assignment or membership change.
+  }
+  try {
+    await runtime.audit.record({
+      actorUserId: actor.userId,
+      organizationId: orgId,
+      action:
+        operation === "add"
+          ? "organization.cohort.member_added"
+          : "organization.cohort.member_removed",
+      resourceType: "organization-cohort",
+      resourceId: cohort,
+      outcome: "success",
+      reason: `${operation === "add" ? "Added" : "Removed"} learner=${user}`,
+    });
+  } catch {
+    // Membership change remains completed when audit storage is unavailable.
+  }
   revalidatePath("/institution/cohorts");
+  revalidatePath("/institution/reports");
   redirect(`${location}&updated=1`);
 }

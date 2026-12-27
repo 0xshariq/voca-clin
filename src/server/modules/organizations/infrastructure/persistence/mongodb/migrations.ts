@@ -89,4 +89,52 @@ export const organizationMigrations: readonly MongoMigration[] = [
       );
     },
   },
+  {
+    version: "2026-12-27-organizations-004",
+    description:
+      "Normalize assignment lifecycle records and index tenant assignment delivery lookups",
+    async up(database) {
+      const assignments = database.collection(
+        organizationAssignmentsCollectionName,
+      );
+      // Phase 13 replaces the legacy active status with draft/published/cancelled.
+      await assignments.updateMany(
+        { status: "active" },
+        { $set: { status: "published" } },
+      );
+      await assignments.updateMany(
+        { title: { $exists: false } },
+        {
+          $set: {
+            title: "",
+            description: "",
+            availableFrom: null,
+            dueAt: null,
+            attemptLimit: null,
+            revision: 0,
+            publishedAt: null,
+            cancelledAt: null,
+          },
+        },
+      );
+      await assignments.updateMany(
+        { revision: { $exists: false } },
+        { $set: { revision: 0 } },
+      );
+      await assignments.createIndex(
+        {
+          organizationId: 1,
+          status: 1,
+          "resource.module": 1,
+          "resource.resourceId": 1,
+          "resource.versionId": 1,
+        },
+        { name: "assignments_by_resource" },
+      );
+      await assignments.createIndex(
+        { organizationId: 1, cohortIds: 1, status: 1 },
+        { name: "assignments_by_cohort_status" },
+      );
+    },
+  },
 ];

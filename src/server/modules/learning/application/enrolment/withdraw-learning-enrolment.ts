@@ -6,7 +6,10 @@ import type { LearningRepository } from "../../ports/learning-repository";
 export async function withdrawLearningEnrolment(
   input: Readonly<{ enrolmentId: string; learnerUserId: string }>,
   dependencies: Readonly<{
-    enrolments: LearningRepository;
+    enrolments: Pick<
+      LearningRepository,
+      "findByIdForLearner" | "updateLifecycle"
+    >;
     now?: () => Date;
   }>,
 ) {

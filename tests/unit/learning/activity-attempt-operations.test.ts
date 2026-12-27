@@ -94,6 +94,7 @@ function createDependencies(
       dailyCounts: [],
       recent: [],
     })),
+    hasAttemptStartedBefore: vi.fn(async () => false),
     createOrGet: vi.fn(async () => ({
       attempt,
       created: options.createSucceeds ?? true,

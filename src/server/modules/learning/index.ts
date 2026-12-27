@@ -10,6 +10,7 @@ export {
   type LearningCompletionEvaluation,
   type LearningCompletionReason,
 } from "./application/enrolment/evaluate-learning-enrolment-completion";
+export { provisionInstitutionalEnrolment } from "./application/enrolment/provision-institutional-enrolment";
 export { withdrawLearningEnrolment } from "./application/enrolment/withdraw-learning-enrolment";
 export { listLearningEvidenceSources } from "./application/evidence/list-evidence-sources";
 export { explainLearningRecommendation } from "./application/learning-path/explain-learning-recommendation";

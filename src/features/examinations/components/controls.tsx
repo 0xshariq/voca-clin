@@ -61,14 +61,31 @@ export function Toggle({
   );
 }
 const subscribe = () => () => {};
-function useEditorReady() {
+export function useEditorReady() {
   return useSyncExternalStore(
     subscribe,
     () => true,
     () => false,
   );
 }
-export function useCommand() {
+
+/**
+ * Shown instead of editor controls until React has hydrated the client
+ * component, so server-rendered markup never presents inputs or buttons that
+ * silently drop user and automation input.
+ */
+export function EditorPending({ label }: { label: string }) {
+  return (
+    <div className="grid gap-3 rounded-2xl border border-border bg-card p-5 md:p-6">
+      <output className="text-sm font-medium text-foreground">{label}</output>
+      <div aria-hidden="true" className="grid gap-2">
+        <div className="h-9 w-full max-w-md rounded-lg bg-muted motion-safe:animate-pulse" />
+        <div className="h-9 w-full max-w-sm rounded-lg bg-muted motion-safe:animate-pulse" />
+      </div>
+    </div>
+  );
+}
+export function useCommand(endpoint = "/learn/assessments/commands") {
   const ready = useEditorReady();
   const key = useRef<string | null>(null);
   const [error, setError] = useState("");
@@ -78,7 +95,7 @@ export function useCommand() {
     setError("");
     try {
       key.current ??= crypto.randomUUID();
-      const response = await fetch("/learn/assessments/commands", {
+      const response = await fetch(endpoint, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",

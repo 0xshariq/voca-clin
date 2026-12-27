@@ -18,11 +18,16 @@ export default async function LearnerCoursesPage() {
   }
 
   const runtime = await getLearningDeliveryRuntime();
-  const hasAccess = await runtime.hasPersonalLearningAccess(
+  const hasPersonalAccess = await runtime.hasPersonalLearningAccess(
     learner.actor.userId,
   );
-  const curricula = hasAccess
-    ? await runtime.listPublishedCurriculaForLearner(learner.actor.userId)
-    : [];
-  return <CourseCatalogScreen curricula={curricula} hasAccess={hasAccess} />;
+  const curricula = await runtime.listPublishedCurriculaForLearner(
+    learner.actor.userId,
+  );
+  return (
+    <CourseCatalogScreen
+      curricula={curricula}
+      hasAccess={hasPersonalAccess || curricula.length > 0}
+    />
+  );
 }

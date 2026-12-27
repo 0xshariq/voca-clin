@@ -87,6 +87,64 @@ export class MembershipMongoRepository {
     });
   }
 
+  async changeRoles(input: {
+    organizationId: string;
+    userId: string;
+    nextRoles: readonly OrganizationRole[];
+    at: Date;
+  }): Promise<OrganizationMembership | null> {
+    const session = this.database.client.startSession();
+    try {
+      let updated: MembershipDocument | null = null;
+      await session.withTransaction(async () => {
+        const guard = await this.database
+          .collection(organizationsCollectionName)
+          .updateOne(
+            { _id: new ObjectId(input.organizationId), status: "active" },
+            { $inc: { membershipRevision: 1 } },
+            { session },
+          );
+        if (guard.matchedCount !== 1) return;
+        const target = await this.collection.findOne(
+          {
+            organizationId: input.organizationId,
+            userId: input.userId,
+            status: "active",
+          },
+          { session },
+        );
+        if (!target) return;
+        const losesOwner =
+          target.roles.includes("owner") && !input.nextRoles.includes("owner");
+        if (losesOwner) {
+          const owners = await this.collection.countDocuments(
+            {
+              organizationId: input.organizationId,
+              status: "active",
+              roles: "owner",
+            },
+            { session },
+          );
+          if (owners <= 1) throw new LastOrganizationOwnerError();
+        }
+        const result = await this.collection.findOneAndUpdate(
+          { _id: target._id, status: "active" },
+          {
+            $set: {
+              roles: [...input.nextRoles],
+              updatedAt: input.at,
+            },
+          },
+          { session, returnDocument: "after" },
+        );
+        updated = result ? result : null;
+      });
+      return updated ? toMembership(updated) : null;
+    } finally {
+      await session.endSession();
+    }
+  }
+
   async removeFromOrganization(
     input: Readonly<{ organizationId: string; userId: string; at: Date }>,
   ): Promise<boolean> {

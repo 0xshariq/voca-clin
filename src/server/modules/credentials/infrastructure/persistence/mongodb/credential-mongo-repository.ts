@@ -114,6 +114,10 @@ export class CredentialMongoRepository implements CredentialRepository {
     return Object.freeze(documents.map(toCredential));
   }
 
+  async countIssued(): Promise<number> {
+    return this.collection.countDocuments({});
+  }
+
   async listHistory(
     credentialId: string,
   ): Promise<readonly CredentialHistoryEvent[]> {

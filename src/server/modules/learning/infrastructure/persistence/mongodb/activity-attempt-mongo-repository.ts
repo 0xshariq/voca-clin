@@ -163,6 +163,22 @@ export class ActivityAttemptMongoRepository
     });
   }
 
+  async hasAttemptStartedBefore(input: {
+    learnerUserId: string;
+    learningEnrolmentId: string;
+    before: Date;
+  }): Promise<boolean> {
+    const found = await this.collection.findOne(
+      {
+        learnerUserId: input.learnerUserId,
+        learningEnrolmentId: input.learningEnrolmentId,
+        startedAt: { $lte: input.before },
+      },
+      { projection: { _id: 1 } },
+    );
+    return found !== null;
+  }
+
   async listCompletedForEnrolment(input: {
     learnerUserId: string;
     learningEnrolmentId: string;

@@ -263,6 +263,8 @@ describe("enrollment completion evaluation", () => {
       ),
     ).resolves.toMatchObject({ status: "not-completed", reason: "ineligible" });
 
+    // Phase 13: an institutional assignment enrolment completes under the same
+    // rule, counting only attempts recorded against that assignment context.
     await expect(
       evaluateLearningEnrolmentCompletion(
         { learnerUserId: "learner-1", learningEnrolmentId: "enrolment-1" },
@@ -272,6 +274,27 @@ describe("enrollment completion evaluation", () => {
               kind: "institutional",
               organizationId: "org-1",
               assignmentId: "assignment-1",
+            },
+          }),
+        }),
+      ),
+    ).resolves.toMatchObject({
+      status: "not-completed",
+      reason: "not-completed",
+      requiredCount: 2,
+      completedCount: 0,
+    });
+
+    // A legacy institutional context without an assignment remains ineligible.
+    await expect(
+      evaluateLearningEnrolmentCompletion(
+        { learnerUserId: "learner-1", learningEnrolmentId: "enrolment-1" },
+        createEvaluationDependencies({
+          enrolment: createEnrolment({
+            context: {
+              kind: "institutional",
+              organizationId: "org-1",
+              assignmentId: null,
             },
           }),
         }),

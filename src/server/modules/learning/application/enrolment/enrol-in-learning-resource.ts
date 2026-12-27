@@ -26,7 +26,10 @@ export async function enrolInLearningResource(
     curricula: CurriculumReader;
     entitlements: LearningEntitlementReader;
     learningGoals?: LearningGoalReader;
-    enrolments: LearningRepository;
+    enrolments: Pick<
+      LearningRepository,
+      "findCompletedByIdentity" | "createOrGetActive"
+    >;
     now?: () => Date;
   }>,
 ): Promise<Readonly<{ enrolment: LearningEnrolment; created: boolean }>> {

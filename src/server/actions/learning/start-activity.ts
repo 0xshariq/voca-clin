@@ -25,6 +25,13 @@ const routeInputSchema = z.discriminatedUnion("mode", [
       curriculumVersion: z.number().int().positive(),
       lessonId: z.string().trim().min(1).max(128),
       enrolmentId: z.string().trim().min(1).max(128),
+      organizationAssignmentId: z
+        .string()
+        .trim()
+        .min(1)
+        .max(128)
+        .nullable()
+        .optional(),
       idempotencyKey: z.string().uuid(),
     })
     .strict(),
@@ -44,6 +51,10 @@ export async function startLearningActivityAction(
           curriculumVersion: Number(formData.get("curriculumVersion")),
           lessonId: formData.get("lessonId"),
           enrolmentId: formData.get("enrolmentId"),
+          organizationAssignmentId:
+            typeof formData.get("organizationAssignmentId") === "string"
+              ? formData.get("organizationAssignmentId")
+              : null,
           idempotencyKey: formData.get("idempotencyKey"),
         }
       : {}),
@@ -53,7 +64,7 @@ export async function startLearningActivityAction(
   const destination =
     route.data.mode === "practice"
       ? `/learn/practice/${encodeURIComponent(route.data.activityId)}?versionId=${encodeURIComponent(route.data.publishedVersionId)}`
-      : `/learn/courses/${encodeURIComponent(route.data.curriculumId)}/lessons/${encodeURIComponent(route.data.lessonId)}?version=${route.data.curriculumVersion}`;
+      : `/learn/courses/${encodeURIComponent(route.data.curriculumId)}/lessons/${encodeURIComponent(route.data.lessonId)}?version=${route.data.curriculumVersion}${route.data.organizationAssignmentId ? `&enrolment=${encodeURIComponent(route.data.enrolmentId)}` : ""}`;
   const learner = await getCurrentLearner();
   if (!learner) {
     redirect(`/sign-in?redirect_url=${encodeURIComponent(destination)}`);
@@ -67,6 +78,10 @@ export async function startLearningActivityAction(
       publishedVersionId: route.data.publishedVersionId,
       learningEnrolmentId:
         route.data.mode === "lesson" ? route.data.enrolmentId : null,
+      organizationAssignmentId:
+        route.data.mode === "lesson"
+          ? (route.data.organizationAssignmentId ?? null)
+          : null,
       idempotencyKey: route.data.idempotencyKey,
     });
     await runtime.startAttempt({

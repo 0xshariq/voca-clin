@@ -5,7 +5,7 @@ import { ExamError, requireExam } from "@/server/modules/examinations";
 import { projectQuestion } from "@/server/modules/question-bank";
 import { id } from "@/shared/contracts/question-bank/question";
 export async function assessmentQueries(user: string) {
-  const { repo, owner, banks, service, reconcile, transaction } =
+  const { repo, owner, banks, service, policy, reconcile, transaction } =
     await assessments(user);
   return {
     reconcile,
@@ -60,6 +60,46 @@ export async function assessmentQueries(user: string) {
           if (!(error instanceof ExamError)) throw error;
         }
       }
+      // Institution assignments expose only the examinations assigned to this
+      // learner; revoked or unassigned examinations resolve to unavailable.
+      const known = new Set(links.map((link) => link.id));
+      const organizations = await (
+        await import("@/server/application/composition/organizations")
+      ).getOrganizationsRuntime();
+      const memberships = await organizations.memberships.listForUser({
+        userId: user,
+      });
+      for (const membership of memberships) {
+        const assignments = await organizations.assignments.listForTenant({
+          organizationId: membership.organizationId,
+        });
+        for (const assignment of assignments) {
+          if (
+            assignment.status !== "published" ||
+            assignment.resource.module !== "examinations" ||
+            known.has(assignment.resource.resourceId)
+          ) {
+            continue;
+          }
+          try {
+            const exam = await repo.get(assignment.resource.resourceId);
+            requireExam(exam);
+            if (exam.active !== assignment.resource.versionId) continue;
+            const v = await service.authorized(
+              exam,
+              assignment.resource.versionId,
+            );
+            known.add(exam.id);
+            links.push({
+              id: exam.id,
+              title: v.definition.title,
+              status: "Institution assignment",
+            });
+          } catch (error) {
+            if (!(error instanceof ExamError)) throw error;
+          }
+        }
+      }
 
       return {
         links,
@@ -77,13 +117,32 @@ export async function assessmentQueries(user: string) {
       const exam = await repo.get(id);
       requireExam(exam);
       const personal = exam.owner.kind === "personal" && exam.owner.id === user;
-      const context = `${exam.owner.kind}:${exam.owner.id}`;
-      const pending = await repo.active(user, id, context);
+      const pendingAttempts = await repo.pending(user, id);
+      const pending = pendingAttempts[0] ?? null;
+      const context =
+        pending?.context ??
+        (exam.owner.kind === "institution"
+          ? `institution:${exam.owner.id}`
+          : `${exam.owner.kind}:${exam.owner.id}`);
       const version = pending?.version ?? exam.active;
       requireExam(personal || (version && (!exam.retired || pending)));
       const v = version ? await service.authorized(exam, version) : null;
       const d = v?.definition ?? exam.draft;
-      const limit = d.settings.attemptLimit;
+      let limit = d.settings.attemptLimit;
+      if (!pending && v && exam.owner.kind !== "personal") {
+        const institutional = await policy.institutional?.({
+          exam,
+          version: v,
+          user,
+          at: Date.now(),
+        });
+        if (institutional?.attemptLimit != null) {
+          limit =
+            limit === null
+              ? institutional.attemptLimit
+              : Math.min(limit, institutional.attemptLimit);
+        }
+      }
       const exhausted =
         limit !== null && (await repo.count(user, id, context)) >= limit;
 

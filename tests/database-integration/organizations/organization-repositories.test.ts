@@ -2,6 +2,7 @@ import { ObjectId } from "mongodb";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { phase6Migrations } from "@/server/application/composition/phase-6-migrations";
 import { runMigrations } from "@/server/infrastructure/persistence/mongodb/migration-runner";
+import { createOrganizationAssignment } from "@/server/modules/organizations/domain/assignment/organization-assignment";
 import { createOrganizationCohort } from "@/server/modules/organizations/domain/cohort/cohort";
 import {
   createOrganizationInvitation,
@@ -342,23 +343,19 @@ describe("Phase 6 organization repositories", () => {
   });
 
   it("rejects assignments with no recipients at the persistence boundary", async () => {
-    const assignment = {
+    const assignment = createOrganizationAssignment({
       id: new ObjectId().toHexString(),
       organizationId: new ObjectId().toHexString(),
       resource: {
-        module: "curriculum" as const,
+        module: "curriculum",
         resourceId: "course-a",
-        owner: "platform" as const,
+        owner: "platform",
         ownerId: null,
         versionId: "v1",
       },
-      cohortIds: [],
-      learnerUserIds: [],
       createdByUserId: "owner-a",
-      status: "active" as const,
-      createdAt: new Date(),
-      updatedAt: new Date(),
-    };
+      at: new Date(),
+    });
     await expect(
       new AssignmentMongoRepository(getDatabase()).create(assignment),
     ).rejects.toThrow("at least one recipient");
@@ -422,23 +419,22 @@ describe("Phase 6 organization repositories", () => {
       }),
     );
     await expect(
-      assignments.create({
-        id: new ObjectId().toHexString(),
-        organizationId: organizationIdA,
-        resource: {
-          module: "curriculum",
-          resourceId: "course-a",
-          owner: "platform",
-          ownerId: null,
-          versionId: "v1",
-        },
-        cohortIds: [cohort.id],
-        learnerUserIds: [],
-        createdByUserId: "owner-a",
-        status: "active",
-        createdAt: new Date(),
-        updatedAt: new Date(),
-      }),
+      assignments.create(
+        createOrganizationAssignment({
+          id: new ObjectId().toHexString(),
+          organizationId: organizationIdA,
+          resource: {
+            module: "curriculum",
+            resourceId: "course-a",
+            owner: "platform",
+            ownerId: null,
+            versionId: "v1",
+          },
+          cohortIds: [cohort.id],
+          createdByUserId: "owner-a",
+          at: new Date(),
+        }),
+      ),
     ).rejects.toThrow();
     const localCohort = createOrganizationCohort({
       id: new ObjectId().toHexString(),
@@ -449,23 +445,23 @@ describe("Phase 6 organization repositories", () => {
     });
     await cohorts.create(localCohort);
     await expect(
-      assignments.create({
-        id: new ObjectId().toHexString(),
-        organizationId: organizationIdA,
-        resource: {
-          module: "curriculum",
-          resourceId: "course-a",
-          owner: "platform",
-          ownerId: null,
-          versionId: "v1",
-        },
-        cohortIds: [localCohort.id],
-        learnerUserIds: ["foreign-learner"],
-        createdByUserId: "owner-a",
-        status: "active",
-        createdAt: new Date(),
-        updatedAt: new Date(),
-      }),
+      assignments.create(
+        createOrganizationAssignment({
+          id: new ObjectId().toHexString(),
+          organizationId: organizationIdA,
+          resource: {
+            module: "curriculum",
+            resourceId: "course-a",
+            owner: "platform",
+            ownerId: null,
+            versionId: "v1",
+          },
+          cohortIds: [localCohort.id],
+          learnerUserIds: ["foreign-learner"],
+          createdByUserId: "owner-a",
+          at: new Date(),
+        }),
+      ),
     ).rejects.toThrow("active learner memberships in this organization");
   });
 });

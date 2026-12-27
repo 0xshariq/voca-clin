@@ -33,16 +33,29 @@ export type LearningCompletionEvaluation = Readonly<{
 export function countCompletedRequiredActivities(
   required: readonly RequiredLearningActivity[],
   completed: readonly CompletedActivityAttempt[],
+  assignmentAuthority: string | null = null,
 ): number {
   return required.filter((requirement) =>
     completed.some(
       (attempt) =>
-        attempt.organizationAssignmentId === null &&
+        attempt.organizationAssignmentId === assignmentAuthority &&
         attempt.activityId === requirement.activityId &&
         attempt.activityVersion === requirement.activityVersion &&
         attempt.publishedVersionId === requirement.publishedVersionId,
     ),
   ).length;
+}
+
+function completionAuthority(
+  enrolment: LearningEnrolment,
+): Readonly<{ eligible: boolean; assignmentId: string | null }> {
+  if (enrolment.context.kind === "personal") {
+    return { eligible: true, assignmentId: null };
+  }
+  return {
+    eligible: enrolment.context.assignmentId !== null,
+    assignmentId: enrolment.context.assignmentId,
+  };
 }
 
 export async function evaluateLearningEnrolmentCompletion(
@@ -79,7 +92,7 @@ export async function evaluateLearningEnrolmentCompletion(
   if (!enrolment) {
     return outcome("not-completed", "ineligible", input.learningEnrolmentId);
   }
-  if (enrolment.context.kind !== "personal") {
+  if (!completionAuthority(enrolment).eligible) {
     return outcome("not-completed", "ineligible", enrolment.id);
   }
   if (enrolment.status === "withdrawn") {
@@ -107,6 +120,7 @@ export async function evaluateLearningEnrolmentCompletion(
   const completedCount = countCompletedRequiredActivities(
     curriculum.requiredActivities,
     completed,
+    completionAuthority(enrolment).assignmentId,
   );
   if (completedCount < requiredCount) {
     return outcome(
@@ -164,7 +178,7 @@ export async function evaluateLearningEnrolmentCompletion(
         completedCount,
       );
     }
-    if (latest.status !== "active" || latest.context.kind !== "personal") {
+    if (latest.status !== "active" || !completionAuthority(latest).eligible) {
       return outcome(
         "not-completed",
         latest.status === "withdrawn" ? "withdrawn" : "ineligible",

@@ -54,22 +54,34 @@ export async function createCohortAction(formData: FormData): Promise<never> {
     )
   )
     redirect("/institution?error=forbidden");
+  const cohort = createOrganizationCohort({
+    id: runtime.newId(),
+    organizationId: parsed.data.organizationId,
+    name: parsed.data.name,
+    description: parsed.data.description || null,
+    createdByUserId: actor.userId,
+    at: new Date(),
+  });
   try {
-    await runtime.cohorts.create(
-      createOrganizationCohort({
-        id: runtime.newId(),
-        organizationId: parsed.data.organizationId,
-        name: parsed.data.name,
-        description: parsed.data.description || null,
-        createdByUserId: actor.userId,
-        at: new Date(),
-      }),
-    );
+    await runtime.cohorts.create(cohort);
   } catch (error) {
     const errorCode = isDuplicateKeyError(error) ? "duplicate-name" : "save";
     redirect(
       `/institution/cohorts?organizationId=${encodeURIComponent(parsed.data.organizationId)}&error=${errorCode}`,
     );
+  }
+  try {
+    await runtime.audit.record({
+      actorUserId: actor.userId,
+      organizationId: parsed.data.organizationId,
+      action: "organization.cohort.created",
+      resourceType: "organization-cohort",
+      resourceId: cohort.id,
+      outcome: "success",
+      reason: `Cohort created; name=${cohort.name}`,
+    });
+  } catch {
+    // Cohort creation remains completed when audit storage is unavailable.
   }
   revalidatePath("/institution/cohorts");
   redirect(
