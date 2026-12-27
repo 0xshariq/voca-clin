@@ -42,13 +42,65 @@ export default async function LearnerCourseLessonPage({
   );
   if (!curriculum) notFound();
 
-  const enrolment = await runtime.enrolments.findActiveByIdentity({
-    learnerUserId: learner.actor.userId,
-    curriculumId: curriculum.id,
-    curriculumVersion: curriculum.version,
-    context: { kind: "personal" },
-  });
-  if (!enrolment) notFound();
+  const requestedEnrolmentId =
+    typeof query.enrolment === "string" && query.enrolment.trim()
+      ? query.enrolment.trim()
+      : null;
+  let enrolment = null;
+  let institutional = false;
+  if (requestedEnrolmentId) {
+    const candidate = await runtime.enrolments.findByIdForLearner({
+      enrolmentId: requestedEnrolmentId,
+      learnerUserId: learner.actor.userId,
+    });
+    if (
+      !candidate ||
+      candidate.curriculumId !== curriculum.id ||
+      candidate.curriculumVersion !== curriculum.version ||
+      candidate.status !== "active" ||
+      candidate.context.kind !== "institutional" ||
+      !candidate.context.assignmentId
+    ) {
+      notFound();
+    }
+    const access = await runtime.resolveInstitutionalActivityAccess({
+      learnerUserId: learner.actor.userId,
+      learningEnrolmentId: candidate.id,
+      at: new Date(),
+    });
+    if (!access.allowed) notFound();
+    enrolment = candidate;
+    institutional = true;
+  } else {
+    enrolment = await runtime.enrolments.findActiveByIdentity({
+      learnerUserId: learner.actor.userId,
+      curriculumId: curriculum.id,
+      curriculumVersion: curriculum.version,
+      context: { kind: "personal" },
+    });
+    if (!enrolment) {
+      const forCourse = await runtime.listEnrolmentsForCourse({
+        learnerUserId: learner.actor.userId,
+        curriculumId: curriculum.id,
+        curriculumVersion: curriculum.version,
+      });
+      const allowed = forCourse.find(
+        (entry) =>
+          entry.institutional &&
+          entry.enrolment.status === "active" &&
+          entry.allowed,
+      );
+      if (allowed) {
+        enrolment = allowed.enrolment;
+        institutional = true;
+      }
+    }
+    if (!enrolment) notFound();
+  }
+  const organizationAssignmentId =
+    institutional && enrolment.context.kind === "institutional"
+      ? enrolment.context.assignmentId
+      : null;
 
   const lessons = [...curriculum.nodes].sort(
     (first, second) => first.sortOrder - second.sortOrder,
@@ -70,6 +122,7 @@ export default async function LearnerCourseLessonPage({
           activityId: reference.contentId,
           publishedVersionId: reference.versionId,
           learningEnrolmentId: enrolment.id,
+          organizationAssignmentId,
         });
       } catch (error) {
         if (error instanceof ApplicationError && error.code === "NOT_FOUND") {
@@ -83,7 +136,7 @@ export default async function LearnerCourseLessonPage({
         activityVersion: activity.version,
         publishedVersionId: reference.versionId,
         learningEnrolmentId: enrolment.id,
-        organizationAssignmentId: null,
+        organizationAssignmentId,
       });
       const resumed = attempt
         ? await runtime.resumeAttempt({
@@ -115,6 +168,12 @@ export default async function LearnerCourseLessonPage({
       courseId={curriculum.id}
       curriculumVersion={curriculum.version}
       enrolmentId={enrolment.id}
+      organizationAssignmentId={organizationAssignmentId}
+      contextLabel={
+        institutional
+          ? "You are completing this lesson through a mandatory institution assignment. Progress counts toward your organization's completion record."
+          : null
+      }
       error={queryError}
       lessonCount={lessons.length}
       lessonId={lesson.id}

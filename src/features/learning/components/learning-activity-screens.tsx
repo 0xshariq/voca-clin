@@ -41,10 +41,14 @@ export function CourseLessonScreen({
   error,
   mediaUnavailable,
   completed,
+  organizationAssignmentId = null,
+  contextLabel = null,
 }: Readonly<{
   courseId: string;
   curriculumVersion: number;
   enrolmentId: string;
+  organizationAssignmentId?: string | null;
+  contextLabel?: string | null;
   lessonId: string;
   lessonLabel: string;
   lessonIndex: number;
@@ -56,7 +60,10 @@ export function CourseLessonScreen({
   mediaUnavailable: boolean;
   completed: boolean;
 }>) {
-  const returnTo = `/learn/courses/${encodeURIComponent(courseId)}/lessons/${encodeURIComponent(lessonId)}?version=${curriculumVersion}`;
+  const enrolmentQuery = organizationAssignmentId
+    ? `&enrolment=${encodeURIComponent(enrolmentId)}`
+    : "";
+  const returnTo = `/learn/courses/${encodeURIComponent(courseId)}/lessons/${encodeURIComponent(lessonId)}?version=${curriculumVersion}${enrolmentQuery}`;
   return (
     <LearnerLearningShell activePath="/learn/courses">
       <a
@@ -83,6 +90,11 @@ export function CourseLessonScreen({
           Activity completion was recorded.
         </p>
       ) : null}
+      {contextLabel ? (
+        <p className="mb-4 rounded-lg border border-border bg-muted px-4 py-3 text-sm text-foreground">
+          {contextLabel}
+        </p>
+      ) : null}
       {activities.length ? (
         <div className="space-y-5">
           {activities.map((item) => (
@@ -99,6 +111,7 @@ export function CourseLessonScreen({
                 curriculumVersion,
                 lessonId,
                 enrolmentId,
+                organizationAssignmentId,
                 idempotencyKey: item.idempotencyKey,
               }}
             />
@@ -117,7 +130,7 @@ export function CourseLessonScreen({
           <Button
             render={
               <a
-                href={`/learn/courses/${encodeURIComponent(courseId)}/lessons/${encodeURIComponent(previousLesson.id)}?version=${curriculumVersion}`}
+                href={`/learn/courses/${encodeURIComponent(courseId)}/lessons/${encodeURIComponent(previousLesson.id)}?version=${curriculumVersion}${enrolmentQuery}`}
               >
                 Previous lesson
               </a>
@@ -131,7 +144,7 @@ export function CourseLessonScreen({
           <Button
             render={
               <a
-                href={`/learn/courses/${encodeURIComponent(courseId)}/lessons/${encodeURIComponent(nextLesson.id)}?version=${curriculumVersion}`}
+                href={`/learn/courses/${encodeURIComponent(courseId)}/lessons/${encodeURIComponent(nextLesson.id)}?version=${curriculumVersion}${enrolmentQuery}`}
               >
                 Next lesson
                 <ArrowRight aria-hidden="true" />

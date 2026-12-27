@@ -30,6 +30,7 @@ type StartContext =
       curriculumVersion: number;
       lessonId: string;
       enrolmentId: string;
+      organizationAssignmentId?: string | null;
       idempotencyKey: string;
     }>;
 
@@ -106,6 +107,13 @@ export function ActivityPlayer({
                   type="hidden"
                   value={startContext.enrolmentId}
                 />
+                {startContext.organizationAssignmentId ? (
+                  <input
+                    name="organizationAssignmentId"
+                    type="hidden"
+                    value={startContext.organizationAssignmentId}
+                  />
+                ) : null}
               </>
             ) : null}
             <Button type="submit">

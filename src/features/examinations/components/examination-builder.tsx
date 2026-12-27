@@ -62,15 +62,33 @@ function Arrange({
     </span>
   );
 }
+export const institutionBlankDraft: Draft = {
+  ...blankDraft,
+  purpose: "formal",
+  visibility: "institution_restricted",
+  settings: { ...blankDraft.settings, evaluationIntent: "evaluated" },
+};
+
 export function Builder({
   existing,
   questions,
+  mode = "personal",
+  endpoint,
+  base = "/learn/assessments",
+  bankBase = "/learn/question-banks",
 }: {
   existing?: { id: string; revision: number; draft: Draft };
   questions: (Reference & { prompt: string; bank: string })[];
+  mode?: "personal" | "institution";
+  endpoint?: string;
+  base?: string;
+  bankBase?: string;
 }) {
-  const [d, set] = useState(existing?.draft ?? blankDraft);
-  const { busy, message, send } = useCommand();
+  const institutional = mode === "institution";
+  const [d, set] = useState(
+    existing?.draft ?? (institutional ? institutionBlankDraft : blankDraft),
+  );
+  const { busy, message, send } = useCommand(endpoint);
   const s = d.settings;
   function edit(fn: (next: Draft) => void) {
     const next = structuredClone(d);
@@ -90,7 +108,7 @@ export function Builder({
         content: d,
         action,
       },
-      (id) => `/learn/assessments/${id}`,
+      (id) => `${base}/${id}`,
     );
   }
   return (
@@ -123,7 +141,11 @@ export function Builder({
             <PickValue
               label="Purpose"
               value={d.purpose}
-              options={["mock", "practice"]}
+              options={
+                institutional
+                  ? ["formal", "mock", "practice"]
+                  : ["mock", "practice"]
+              }
               onChange={(purpose) =>
                 set({
                   ...d,
@@ -131,7 +153,7 @@ export function Builder({
                   settings: {
                     ...s,
                     evaluationIntent:
-                      purpose === "mock" ? "evaluated" : "self_practice",
+                      purpose === "practice" ? "self_practice" : "evaluated",
                   },
                 })
               }
@@ -154,7 +176,15 @@ export function Builder({
             <PickValue
               label="Domain"
               value={d.domain}
-              options={["general_language", "healthcare_language"]}
+              options={
+                institutional
+                  ? [
+                      "general_language",
+                      "healthcare_language",
+                      "medical_knowledge",
+                    ]
+                  : ["general_language", "healthcare_language"]
+              }
               onChange={(domain) => set({ ...d, domain })}
             />
             <PickValue
@@ -227,8 +257,10 @@ export function Builder({
         unlabelled section.
       </p>
       {!questions.length && (
-        <a className="underline" href="/learn/question-banks">
-          Add questions in your private bank first
+        <a className="underline" href={bankBase}>
+          {institutional
+            ? "Add questions in an organization question bank first"
+            : "Add questions in your private bank first"}
         </a>
       )}
       {d.sections.map((section, i) => {
@@ -420,7 +452,7 @@ export function Builder({
           Save draft
         </Button>
         <Button disabled={busy} onClick={() => save("activate")}>
-          Activate privately
+          {institutional ? "Publish examination" : "Activate privately"}
         </Button>
         {existing && (
           <Button

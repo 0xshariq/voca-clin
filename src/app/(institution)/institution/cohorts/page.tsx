@@ -7,6 +7,7 @@ import { Input } from "@/components/vocaclin/input";
 import { InstitutionShell } from "@/components/vocaclin/institution-shell";
 import { PageHeading } from "@/components/vocaclin/page-heading";
 import { Textarea } from "@/components/vocaclin/textarea";
+import { buildInstitutionNavigation } from "@/features/organizations/components/institution-navigation";
 import { createCohortAction } from "@/server/actions/organizations/manage-cohort";
 import { manageCohortMembershipAction } from "@/server/actions/organizations/manage-cohort-membership";
 import { updateCohortAction } from "@/server/actions/organizations/update-cohort";
@@ -88,31 +89,11 @@ export default async function CohortsPage({
       learnerCount: learnerCountsByCohort?.[cohort.id] ?? learnerIds.length,
     };
   });
-  const organizationQuery = `organizationId=${encodeURIComponent(organizationId)}`;
-  const navigation = [
-    { href: "/institution", label: "Organizations" },
-    ...(membershipHasPermission(membership, organizationId, "members:read")
-      ? [
-          {
-            href: `/institution/members?${organizationQuery}`,
-            label: "Members",
-          },
-        ]
-      : []),
-    {
-      href: `/institution/cohorts?${organizationQuery}`,
-      label: "Cohorts",
-      active: true,
-    },
-    ...(membershipHasPermission(membership, organizationId, "assignments:read")
-      ? [
-          {
-            href: `/institution/assignments?${organizationQuery}`,
-            label: "Assignments",
-          },
-        ]
-      : []),
-  ];
+  const navigation = buildInstitutionNavigation({
+    organizationId,
+    membership,
+    activeLabel: "Cohorts",
+  });
   return (
     <InstitutionShell activeLabel="Cohorts" navigation={navigation}>
       <main
@@ -230,6 +211,12 @@ export default async function CohortsPage({
                 <p className="mt-5 text-sm text-muted-foreground">
                   {learnerCount} {learnerCount === 1 ? "learner" : "learners"}
                 </p>
+                <Link
+                  className="mt-2 inline-block text-sm font-medium text-primary hover:underline"
+                  href={`/institution/cohorts/${cohort.id}?organizationId=${encodeURIComponent(organizationId)}`}
+                >
+                  View cohort overview
+                </Link>
                 {canManage ? (
                   <details className="mt-3 rounded-lg border border-border p-3">
                     <summary className="cursor-pointer text-sm font-medium text-primary">

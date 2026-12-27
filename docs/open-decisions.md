@@ -111,3 +111,20 @@ The product owner approved a bounded Phase 12 boundary recorded in [`decisions/p
 - **Migration:** Phase 12 migrations are code-only and were not run against development, shared or production databases.
 
 **Implementation status (2026-12-26):** Phase 12 is complete at this approved bounded scope; the implementation, review follow-up fixes and verification are recorded in [`decisions/phase-12-credentials.md`](decisions/phase-12-credentials.md) and `scope.md` §18.7/§27. Authenticated browser verification of signed-in screens remains an explicit outstanding verification item because no Clerk learner session was available, and the pre-existing repository-wide lint baseline outside `src`/`tests` is recorded but not waived. All gates listed above remain open.
+
+## Phase 13 owner decisions (2026-12-27)
+
+The product owner approved all 11 work items of `scope.md` §19.2. Decisions Q1–Q30 are recorded in [`decisions/phase-13-institutional-workflows.md`](decisions/phase-13-institutional-workflows.md), including:
+
+- **Institutional authoring:** Owner, Admin and Coordinator may author institution question banks and examinations; Teacher is read-only; Evaluator has no permission. Institution banks and examinations are tenant-scoped, separate from personal banks, with immutable published versions and private keys never shown to participants.
+- **R05 (bounded):** a valid published institutional assignment is the explicit authorization source for its exact resource version. Assignment access never bypasses platform content rights, grants ownership, or replaces personal entitlement. Self-directed institutional enrolment remains denied.
+- **R11 (bounded):** institutional assignment enrolments are mandatory; learners cannot self-withdraw or change deadlines. Institutional participation never interferes with personal learning.
+- **R10 extension:** the Phase 12 completion rule applies to institutional enrolments (all required activities completed in the same enrolment); institutional completion is reported, never credentialled.
+- **R06 (bounded):** Owner/Admin role management with last-owner protection, no self-elevation, Admin limits on Owner/Admin targets, audited changes. SPEC-26 remains open; Evaluator classification does not authorize evaluation work (SPEC-06 open).
+- **Q6 completion without credentials:** institutions do not issue credentials; institutional completion never creates a VocaClin credential.
+- **R14 audit coverage:** mandatory audit events for assignment, enrolment, access revocation, bank/exam, cohort, role and removal, plus denied export/download/share and unauthorized access attempts.
+- **Reporting:** view-only institution and learner reports, centrally defined versioned metrics, raw counts without percentages or rankings, no export/download/share for any role, and platform metrics behind a deny-by-default staff policy deferred to Phase 14A.
+- **Closed gates confirmed:** SPEC-05, SPEC-20, SPEC-06/SPEC-26 staff matrix, payments, institution-issued credentials, manual/AI evaluation, placement, institution-created full courses and public contributor workflows remain open.
+- **Migration:** Phase 13 migrations are code-only, guarded by `PHASE13_MIGRATION_ENVIRONMENT`, and were not run against development, shared or production databases.
+
+**Implementation status (2026-12-27):** Phase 13 is implemented at the approved boundary; verification is recorded in `scope.md` §19.7 and §27. Authenticated browser verification of signed-in institution and learner screens remains outstanding (no Clerk test session available) and Playwright browser E2E could not launch its Chromium executable; request-level E2E and unauthenticated agent-browser checks passed. All gates listed above remain open.

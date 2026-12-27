@@ -14,6 +14,11 @@ export interface LearningRepository {
   listCompletedForLearner(
     learnerUserId: string,
   ): Promise<readonly LearningEnrolment[]>;
+  listForLearner(learnerUserId: string): Promise<readonly LearningEnrolment[]>;
+  listInstitutionalForOrganization(input: {
+    organizationId: string;
+  }): Promise<readonly LearningEnrolment[]>;
+  countInstitutional(): Promise<Readonly<{ total: number; completed: number }>>;
   findActiveByIdentity(
     identity: LearningEnrolmentIdentity,
   ): Promise<LearningEnrolment | null>;

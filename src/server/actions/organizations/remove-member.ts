@@ -6,8 +6,6 @@ import { redirect } from "next/navigation";
 import { getIdentityAccessRuntime } from "@/server/application/composition/identity-access";
 import { getOrganizationsRuntime } from "@/server/application/composition/organizations";
 import { resolveAuthenticatedActor } from "@/server/modules/identity-access";
-import { membershipHasPermission } from "@/server/modules/organizations";
-import { LastOrganizationOwnerError } from "@/server/modules/organizations/domain/membership/membership";
 
 export async function removeOrganizationMemberAction(
   formData: FormData,
@@ -22,47 +20,39 @@ export async function removeOrganizationMemberAction(
   )
     redirect("/institution/members?error=invalid");
   const encodedOrganizationId = encodeURIComponent(organizationId);
+  const location = `/institution/members?organizationId=${encodedOrganizationId}`;
   const user = await currentUser();
-  if (!user)
-    redirect(
-      `/sign-in?redirect_url=%2Finstitution%2Fmembers%3ForganizationId%3D${encodedOrganizationId}`,
-    );
+  if (!user) redirect(`/sign-in?redirect_url=${encodeURIComponent(location)}`);
   const actor = await resolveAuthenticatedActor(
     await getIdentityAccessRuntime(),
   );
-  if (!actor) redirect("/sign-in");
-  if (actor.userId === targetUserId)
-    redirect(
-      `/institution/members?organizationId=${encodedOrganizationId}&error=self-removal`,
-    );
+  if (!actor) redirect(`/sign-in?redirect_url=${encodeURIComponent(location)}`);
+  if (actor.userId === targetUserId) redirect(`${location}&error=self-removal`);
   const runtime = await getOrganizationsRuntime();
   const membership = await runtime.memberships.findActiveInOrganization({
     organizationId,
     userId: actor.userId,
   });
-  if (
-    !membership ||
-    !membershipHasPermission(membership, organizationId, "members:manage")
-  )
-    redirect("/institution?error=forbidden");
-  let removed: boolean;
-  try {
-    removed = await runtime.memberships.removeFromOrganization({
-      organizationId,
-      userId: targetUserId,
-      at: new Date(),
-    });
-  } catch (error) {
-    redirect(
-      `/institution/members?organizationId=${encodedOrganizationId}&error=${error instanceof LastOrganizationOwnerError ? "owner-required" : "remove-failed"}`,
-    );
+  if (!membership) redirect("/institution?error=forbidden");
+  const result = await runtime.removeMember({
+    organizationId,
+    actorUserId: actor.userId,
+    actor: membership,
+    targetUserId,
+    confirmed: formData.get("confirmed") === "yes",
+  });
+  if (!result.ok) {
+    const error =
+      result.error === "last_owner"
+        ? "owner-required"
+        : result.error === "confirmation_required"
+          ? "confirm"
+          : result.error === "forbidden"
+            ? "forbidden"
+            : "remove-failed";
+    redirect(`${location}&error=${error}`);
   }
-  if (!removed)
-    redirect(
-      `/institution/members?organizationId=${encodedOrganizationId}&error=not-found`,
-    );
   revalidatePath("/institution/members");
-  redirect(
-    `/institution/members?organizationId=${encodedOrganizationId}&removed=1`,
-  );
+  revalidatePath("/institution/reports");
+  redirect(`${location}&removed=1`);
 }

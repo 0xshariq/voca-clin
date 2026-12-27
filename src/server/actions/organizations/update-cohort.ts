@@ -71,6 +71,19 @@ export async function updateCohortAction(formData: FormData): Promise<never> {
     redirect(
       `/institution/cohorts?organizationId=${encodeURIComponent(parsed.data.organizationId)}&error=not-found`,
     );
+  try {
+    await runtime.audit.record({
+      actorUserId: actor.userId,
+      organizationId: parsed.data.organizationId,
+      action: "organization.cohort.updated",
+      resourceType: "organization-cohort",
+      resourceId: cohortId,
+      outcome: "success",
+      reason: `Cohort updated; name=${parsed.data.name}`,
+    });
+  } catch {
+    // Cohort update remains completed when audit storage is unavailable.
+  }
   revalidatePath("/institution/cohorts");
   redirect(`${location}&cohortUpdated=1`);
 }

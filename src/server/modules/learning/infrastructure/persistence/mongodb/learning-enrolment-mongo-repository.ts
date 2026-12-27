@@ -63,6 +63,42 @@ export class LearningEnrolmentMongoRepository implements LearningRepository {
     return Object.freeze(documents.map(toLearningEnrolment));
   }
 
+  async listForLearner(
+    learnerUserId: string,
+  ): Promise<readonly LearningEnrolment[]> {
+    const documents = await this.collection
+      .find({ learnerUserId })
+      .sort({ enrolledAt: -1, _id: -1 })
+      .toArray();
+    return Object.freeze(documents.map(toLearningEnrolment));
+  }
+
+  async listInstitutionalForOrganization(input: {
+    organizationId: string;
+  }): Promise<readonly LearningEnrolment[]> {
+    const documents = await this.collection
+      .find({
+        "context.kind": "institutional",
+        "context.organizationId": input.organizationId,
+      })
+      .sort({ enrolledAt: 1, _id: 1 })
+      .toArray();
+    return Object.freeze(documents.map(toLearningEnrolment));
+  }
+
+  async countInstitutional(): Promise<
+    Readonly<{ total: number; completed: number }>
+  > {
+    const [total, completed] = await Promise.all([
+      this.collection.countDocuments({ "context.kind": "institutional" }),
+      this.collection.countDocuments({
+        "context.kind": "institutional",
+        status: "completed",
+      }),
+    ]);
+    return Object.freeze({ total, completed });
+  }
+
   async findActiveByIdentity(
     identity: LearningEnrolmentIdentity,
   ): Promise<LearningEnrolment | null> {

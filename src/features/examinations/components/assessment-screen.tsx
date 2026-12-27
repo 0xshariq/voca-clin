@@ -201,7 +201,15 @@ export async function AssessmentScreen({
             </CardContent>
           </Card>
         </div>
-        <h2 className="text-xl font-semibold">Attempt history</h2>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h2 className="text-xl font-semibold">Attempt history</h2>
+          <a
+            className="text-sm font-semibold text-brand-teal underline-offset-4 hover:underline"
+            href="/learn/results"
+          >
+            View my results
+          </a>
+        </div>
         {!history.length && <p>No attempts yet.</p>}
         {history.map((a) => (
           <div key={a.id} className="rounded-xl border bg-card p-4">

@@ -1,6 +1,6 @@
 import "server-only";
 
-import { createHash } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import { getCurriculumRuntime } from "@/server/application/composition/curriculum";
 import { getGovernanceRuntime } from "@/server/application/composition/governance";
 import { logger } from "@/server/infrastructure/observability";
@@ -32,6 +32,7 @@ import {
   LearningActivityMongoRepository,
   LearningEnrolmentMongoRepository,
   listLearningEvidenceSources,
+  provisionInstitutionalEnrolment,
   requiredActivityReferences,
   resumeActivityAttempt,
   saveActivityResponse,
@@ -307,6 +308,41 @@ export async function getLearningDeliveryRuntime() {
     });
   };
 
+  const resolveInstitutionalAccess = async (
+    learnerUserId: string,
+    enrolment: LearningEnrolment,
+    at: Date,
+  ): Promise<boolean> => {
+    if (
+      enrolment.context.kind !== "institutional" ||
+      enrolment.context.assignmentId === null
+    ) {
+      return false;
+    }
+    const organizations = await (
+      await import("./organizations")
+    ).getOrganizationsRuntime();
+    const resolved = await organizations.resolveAssignmentAccess({
+      organizationId: enrolment.context.organizationId,
+      assignmentId: enrolment.context.assignmentId,
+      learnerUserId,
+      at,
+      startedBeforeDeadline: false,
+    });
+    if (resolved.access.allowed) return true;
+    if (
+      resolved.access.reason === "past_deadline" &&
+      resolved.assignment?.dueAt
+    ) {
+      return attempts.hasAttemptStartedBefore({
+        learnerUserId,
+        learningEnrolmentId: enrolment.id,
+        before: resolved.assignment.dueAt,
+      });
+    }
+    return false;
+  };
+
   const authorizedActivities = {
     async getForLearner(input: {
       learnerUserId: string;
@@ -315,25 +351,68 @@ export async function getLearningDeliveryRuntime() {
       learningEnrolmentId: string | null;
       organizationAssignmentId: string | null;
     }): Promise<LearningActivityVersion | null> {
+      const now = new Date();
       if (
-        input.organizationAssignmentId !== null ||
-        !(await hasPersonalLearningAccess(input.learnerUserId))
+        input.learningEnrolmentId === null &&
+        input.organizationAssignmentId === null
       ) {
+        // Personal practice activities outside an enrolment.
+        if (!(await hasPersonalLearningAccess(input.learnerUserId))) {
+          return null;
+        }
+      } else if (input.learningEnrolmentId === null) {
+        // Institutional activity access always requires its enrolment context.
         return null;
-      }
-
-      if (input.learningEnrolmentId !== null) {
+      } else {
         const enrolment = await enrolments.findByIdForLearner({
           enrolmentId: input.learningEnrolmentId,
           learnerUserId: input.learnerUserId,
         });
-        if (
-          !enrolment ||
-          enrolment.status !== "active" ||
-          enrolment.context.kind !== "personal"
-        ) {
-          return null;
+        if (!enrolment || enrolment.status !== "active") return null;
+
+        if (enrolment.context.kind === "institutional") {
+          if (
+            input.organizationAssignmentId !== null &&
+            input.organizationAssignmentId !== enrolment.context.assignmentId
+          ) {
+            return null;
+          }
+          const assignmentId = enrolment.context.assignmentId;
+          if (!assignmentId) return null;
+          const organizations = await (
+            await import("./organizations")
+          ).getOrganizationsRuntime();
+          const resolved = await organizations.resolveAssignmentAccess({
+            organizationId: enrolment.context.organizationId,
+            assignmentId,
+            learnerUserId: input.learnerUserId,
+            at: now,
+            startedBeforeDeadline: false,
+          });
+          if (!resolved.access.allowed) {
+            if (
+              resolved.access.reason !== "past_deadline" ||
+              !resolved.assignment?.dueAt
+            ) {
+              return null;
+            }
+            // A learner who legitimately started before the deadline may finish.
+            const started = await attempts.hasAttemptStartedBefore({
+              learnerUserId: input.learnerUserId,
+              learningEnrolmentId: enrolment.id,
+              before: resolved.assignment.dueAt,
+            });
+            if (!started) return null;
+          }
+        } else {
+          if (
+            input.organizationAssignmentId !== null ||
+            !(await hasPersonalLearningAccess(input.learnerUserId))
+          ) {
+            return null;
+          }
         }
+
         const curriculum = await getDeliverableCurriculum({
           curriculumId: enrolment.curriculumId,
           curriculumVersion: enrolment.curriculumVersion,
@@ -377,12 +456,35 @@ export async function getLearningDeliveryRuntime() {
     entitlements,
     hasPersonalLearningAccess,
     async listPublishedCurriculaForLearner(learnerUserId: string) {
-      if (!(await hasPersonalLearningAccess(learnerUserId))) return [];
-      const publishedCurricula = await listPublishedCurricula({
-        repository: curriculumRuntime.curricula,
-      });
+      const personalAccess = await hasPersonalLearningAccess(learnerUserId);
+      const publishedCurricula = personalAccess
+        ? await listPublishedCurricula({
+            repository: curriculumRuntime.curricula,
+          })
+        : [];
       const activeEnrolments =
         await enrolments.listActiveForLearner(learnerUserId);
+      const now = new Date();
+      const institutionalAllowed = (
+        await Promise.all(
+          activeEnrolments
+            .filter(
+              (enrolment) =>
+                enrolment.context.kind === "institutional" &&
+                enrolment.context.assignmentId !== null,
+            )
+            .map(async (enrolment) => {
+              const allowed = await resolveInstitutionalAccess(
+                learnerUserId,
+                enrolment,
+                now,
+              );
+              return allowed ? enrolment : null;
+            }),
+        )
+      ).filter(
+        (enrolment): enrolment is LearningEnrolment => enrolment !== null,
+      );
       const [latestVersions, enrolledVersions] = await Promise.all([
         Promise.all(
           publishedCurricula.map(async (curriculum) =>
@@ -390,14 +492,17 @@ export async function getLearningDeliveryRuntime() {
           ),
         ),
         Promise.all(
-          activeEnrolments
-            .filter((enrolment) => enrolment.context.kind === "personal")
-            .map((enrolment) =>
-              getDeliverableCurriculum({
-                curriculumId: enrolment.curriculumId,
-                curriculumVersion: enrolment.curriculumVersion,
-              }),
+          [
+            ...activeEnrolments.filter(
+              (enrolment) => enrolment.context.kind === "personal",
             ),
+            ...institutionalAllowed,
+          ].map((enrolment) =>
+            getDeliverableCurriculum({
+              curriculumId: enrolment.curriculumId,
+              curriculumVersion: enrolment.curriculumVersion,
+            }),
+          ),
         ),
       ]);
       const byVersion = new Map<string, Curriculum>();
@@ -415,8 +520,26 @@ export async function getLearningDeliveryRuntime() {
       learnerUserId: string,
       input: { curriculumId: string; curriculumVersion: number },
     ) {
-      if (!(await hasPersonalLearningAccess(learnerUserId))) return null;
-      return getDeliverableCurriculum(input);
+      if (await hasPersonalLearningAccess(learnerUserId)) {
+        const personal = await getDeliverableCurriculum(input);
+        if (personal) return personal;
+      }
+      const active = await enrolments.listActiveForLearner(learnerUserId);
+      const now = new Date();
+      for (const enrolment of active) {
+        if (
+          enrolment.context.kind !== "institutional" ||
+          enrolment.context.assignmentId === null ||
+          enrolment.curriculumId !== input.curriculumId ||
+          enrolment.curriculumVersion !== input.curriculumVersion
+        ) {
+          continue;
+        }
+        if (await resolveInstitutionalAccess(learnerUserId, enrolment, now)) {
+          return getDeliverableCurriculum(input);
+        }
+      }
+      return null;
     },
     async listPublishedActivitiesForLearner(
       learnerUserId: string,
@@ -694,6 +817,7 @@ export async function getLearningDeliveryRuntime() {
       activityId: string;
       publishedVersionId: string;
       learningEnrolmentId?: string | null;
+      organizationAssignmentId?: string | null;
     }) {
       return getLearningContent(input, { activities: authorizedActivities });
     },
@@ -702,6 +826,7 @@ export async function getLearningDeliveryRuntime() {
       activityId: string;
       publishedVersionId: string;
       learningEnrolmentId?: string | null;
+      organizationAssignmentId?: string | null;
       idempotencyKey: string;
     }) {
       return startActivityAttempt(input, {
@@ -741,11 +866,7 @@ export async function getLearningDeliveryRuntime() {
           attemptId: input.attemptId,
           learnerUserId: input.learnerUserId,
         });
-        if (
-          stored?.status === "completed" &&
-          stored.learningEnrolmentId &&
-          stored.organizationAssignmentId === null
-        ) {
+        if (stored?.status === "completed" && stored.learningEnrolmentId) {
           try {
             const evaluation = await evaluateEnrolmentCompletion({
               learnerUserId: input.learnerUserId,
@@ -817,6 +938,177 @@ export async function getLearningDeliveryRuntime() {
         return refreshed ? buildCompletedEvidence(refreshed) : null;
       }
       return buildCompletedEvidence(enrolment);
+    },
+    async provisionInstitutionalEnrolment(input: {
+      learnerUserId: string;
+      curriculumId: string;
+      curriculumVersion: number;
+      organizationId: string;
+      assignmentId: string;
+      at: Date;
+    }) {
+      return provisionInstitutionalEnrolment(
+        { ...input, id: randomBytes(12).toString("hex") },
+        { curricula: curriculaReader, enrolments },
+      );
+    },
+    async listAssignmentEnrolmentLearners(input: {
+      organizationId: string;
+      assignmentId: string;
+    }) {
+      const list = await enrolments.listInstitutionalForOrganization({
+        organizationId: input.organizationId,
+      });
+      return Object.freeze([
+        ...new Set(
+          list
+            .filter(
+              (enrolment) =>
+                enrolment.context.kind === "institutional" &&
+                enrolment.context.assignmentId === input.assignmentId,
+            )
+            .map((enrolment) => enrolment.learnerUserId),
+        ),
+      ]);
+    },
+    async listLearnerEnrolments(learnerUserId: string) {
+      return enrolments.listForLearner(learnerUserId);
+    },
+    async listEnrolmentsForCourse(input: {
+      learnerUserId: string;
+      curriculumId: string;
+      curriculumVersion: number;
+    }) {
+      const matching = (
+        await enrolments.listForLearner(input.learnerUserId)
+      ).filter(
+        (enrolment) =>
+          enrolment.curriculumId === input.curriculumId &&
+          enrolment.curriculumVersion === input.curriculumVersion,
+      );
+      const at = new Date();
+      const organizations = await (
+        await import("./organizations")
+      ).getOrganizationsRuntime();
+      return Promise.all(
+        matching.map(async (enrolment) => {
+          if (enrolment.context.kind === "personal") {
+            return Object.freeze({
+              enrolment,
+              allowed:
+                enrolment.status === "active" &&
+                (await hasPersonalLearningAccess(input.learnerUserId)),
+              institutional: false,
+              organizationName: null,
+              assignmentTitle: null,
+              dueAt: null,
+            });
+          }
+          const organizationId = enrolment.context.organizationId;
+          const assignmentId = enrolment.context.assignmentId;
+          const [organization, assignment, allowed] = await Promise.all([
+            organizations.organizations.findByIdForTenant({ organizationId }),
+            assignmentId
+              ? organizations.assignments.findByIdForTenant({
+                  organizationId,
+                  assignmentId,
+                })
+              : Promise.resolve(null),
+            enrolment.status === "active"
+              ? resolveInstitutionalAccess(input.learnerUserId, enrolment, at)
+              : Promise.resolve(false),
+          ]);
+          return Object.freeze({
+            enrolment,
+            allowed,
+            institutional: true,
+            organizationName: organization?.name ?? null,
+            assignmentTitle: assignment?.title || null,
+            dueAt: assignment?.dueAt ?? null,
+          });
+        }),
+      );
+    },
+    async listOrganizationInstitutionalEnrolments(organizationId: string) {
+      return enrolments.listInstitutionalForOrganization({ organizationId });
+    },
+    async describeEnrolmentProgress(input: {
+      learnerUserId: string;
+      enrolment: LearningEnrolment;
+    }) {
+      const curriculum = await curriculumRuntime.curricula.findById({
+        id: input.enrolment.curriculumId,
+        version: input.enrolment.curriculumVersion,
+      });
+      const required = curriculum
+        ? await resolveRequiredActivities(curriculum, false)
+        : null;
+      const completed = await attempts.listCompletedForEnrolment({
+        learnerUserId: input.learnerUserId,
+        learningEnrolmentId: input.enrolment.id,
+      });
+      const authority =
+        input.enrolment.context.kind === "institutional"
+          ? input.enrolment.context.assignmentId
+          : null;
+      return Object.freeze({
+        curriculumTitle: curriculum?.name ?? null,
+        requiredCount: required?.length ?? 0,
+        completedCount: required
+          ? countCompletedRequiredActivities(required, completed, authority)
+          : 0,
+      });
+    },
+    async countInstitutionalEnrolments() {
+      return enrolments.countInstitutional();
+    },
+    async resolveInstitutionalActivityAccess(input: {
+      learnerUserId: string;
+      learningEnrolmentId: string;
+      at: Date;
+    }) {
+      const enrolment = await enrolments.findByIdForLearner({
+        enrolmentId: input.learningEnrolmentId,
+        learnerUserId: input.learnerUserId,
+      });
+      if (
+        !enrolment ||
+        enrolment.status !== "active" ||
+        enrolment.context.kind !== "institutional" ||
+        !enrolment.context.assignmentId
+      ) {
+        return Object.freeze({ allowed: false, reason: "not_enrolled" });
+      }
+      const organizations = await (
+        await import("./organizations")
+      ).getOrganizationsRuntime();
+      const resolved = await organizations.resolveAssignmentAccess({
+        organizationId: enrolment.context.organizationId,
+        assignmentId: enrolment.context.assignmentId,
+        learnerUserId: input.learnerUserId,
+        at: input.at,
+        startedBeforeDeadline: false,
+      });
+      if (resolved.access.allowed) {
+        return Object.freeze({ allowed: true, reason: "allowed" });
+      }
+      if (
+        resolved.access.reason === "past_deadline" &&
+        resolved.assignment?.dueAt
+      ) {
+        const started = await attempts.hasAttemptStartedBefore({
+          learnerUserId: input.learnerUserId,
+          learningEnrolmentId: enrolment.id,
+          before: resolved.assignment.dueAt,
+        });
+        if (started) {
+          return Object.freeze({ allowed: true, reason: "allowed" });
+        }
+      }
+      return Object.freeze({
+        allowed: false,
+        reason: resolved.access.reason,
+      });
     },
   } as const;
 }

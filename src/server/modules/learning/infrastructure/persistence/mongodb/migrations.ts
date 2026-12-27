@@ -132,4 +132,25 @@ export const learningMigrations: readonly MongoMigration[] = [
         );
     },
   },
+  {
+    version: "2026-12-27-learning-institutional-001",
+    description:
+      "Index institutional assignment enrolments and deadline start checks",
+    async up(database) {
+      await database.collection(learningEnrolmentsCollectionName).createIndex(
+        {
+          "context.kind": 1,
+          "context.organizationId": 1,
+          "context.assignmentId": 1,
+        },
+        { name: "learning_enrolment_institutional_assignment" },
+      );
+      await database
+        .collection(activityAttemptsCollectionName)
+        .createIndex(
+          { learnerUserId: 1, learningEnrolmentId: 1, startedAt: 1 },
+          { name: "activity_attempt_enrolment_started" },
+        );
+    },
+  },
 ];

@@ -35,10 +35,6 @@ export default async function LearnerCourseDetailPage({
   }
 
   const runtime = await getLearningDeliveryRuntime();
-  if (!(await runtime.hasPersonalLearningAccess(learner.actor.userId))) {
-    redirect("/learn/courses");
-  }
-
   const curriculum = curriculumVersion
     ? await runtime.getPublishedCurriculumForLearner(learner.actor.userId, {
         curriculumId: courseId,
@@ -49,22 +45,37 @@ export default async function LearnerCourseDetailPage({
       ).find((item) => item.id === courseId) ?? null);
   if (!curriculum) notFound();
 
-  const identity = {
+  const enrolmentsForCourse = await runtime.listEnrolmentsForCourse({
     learnerUserId: learner.actor.userId,
     curriculumId: curriculum.id,
     curriculumVersion: curriculum.version,
-    context: { kind: "personal" as const },
-  };
-  const [enrolment, completedEnrolment] = await Promise.all([
-    runtime.enrolments.findActiveByIdentity(identity),
-    runtime.enrolments.findCompletedByIdentity(identity),
-  ]);
+  });
+  const personalEnrolments = enrolmentsForCourse.filter(
+    (entry) => !entry.institutional,
+  );
+  const enrolment =
+    personalEnrolments.find((entry) => entry.enrolment.status === "active")
+      ?.enrolment ?? null;
+  const completedEnrolment =
+    personalEnrolments.find((entry) => entry.enrolment.status === "completed")
+      ?.enrolment ?? null;
+  const institutionalEnrolments = enrolmentsForCourse
+    .filter((entry) => entry.institutional)
+    .map((entry) => ({
+      enrolmentId: entry.enrolment.id,
+      organizationName: entry.organizationName,
+      assignmentTitle: entry.assignmentTitle,
+      dueAt: entry.dueAt,
+      allowed: entry.allowed,
+      status: entry.enrolment.status,
+    }));
   return (
     <CourseDetailScreen
       completedEnrolment={completedEnrolment}
       courseCompleted={query.completed === "1"}
       curriculum={curriculum}
       enrolment={enrolment}
+      institutionalEnrolments={institutionalEnrolments}
       enrolmentError={
         query.error === "access" ||
         query.error === "unavailable" ||

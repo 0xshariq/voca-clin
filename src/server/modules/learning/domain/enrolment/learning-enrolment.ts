@@ -128,9 +128,12 @@ export function completeLearningEnrolment(
 ): LearningEnrolment {
   assertActive(enrolment);
   assertDate(input.at);
-  if (enrolment.context.kind !== "personal") {
+  if (
+    enrolment.context.kind === "institutional" &&
+    enrolment.context.assignmentId === null
+  ) {
     throw new LearningEnrolmentInvariantError(
-      "Only personal enrolments can complete through learner activity.",
+      "An institutional enrolment without an assignment cannot complete.",
     );
   }
   if (input.at.getTime() < enrolment.enrolledAt.getTime()) {

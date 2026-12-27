@@ -59,6 +59,31 @@ export const examinationMigrations: MongoMigration[] = [
         .createIndex({ status: 1, "deadlineRetry.at": 1, deadline: 1, _id: 1 });
     },
   },
+  {
+    version: "2026-12-27-examination-003",
+    description:
+      "Index institutional examination participation and assignment attempts",
+    async up(db) {
+      await db
+        .collection("examination_eligibility")
+        .createIndex(
+          { learner: 1, examId: 1, version: 1, provenance: 1 },
+          { unique: true, name: "unique_examination_eligibility_provenance" },
+        );
+      await db
+        .collection("examination_eligibility")
+        .createIndex(
+          { organizationId: 1, assignmentId: 1, revokedAt: 1 },
+          { name: "institution_participation_by_assignment" },
+        );
+      await db
+        .collection("examination_attempts")
+        .createIndex(
+          { assignmentId: 1, learner: 1 },
+          { name: "attempts_by_assignment" },
+        );
+    },
+  },
 ];
 type DeadlineRetry = { failures: number; failedAt: number; at: number | null };
 type Candidate = Pick<Attempt, "id" | "learner" | "examId" | "revision"> & {

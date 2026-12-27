@@ -6,11 +6,14 @@ import { redirect } from "next/navigation";
 import { getIdentityAccessRuntime } from "@/server/application/composition/identity-access";
 import { getOrganizationsRuntime } from "@/server/application/composition/organizations";
 import { resolveAuthenticatedActor } from "@/server/modules/identity-access";
-import {
-  createOrganizationAssignment,
-  membershipHasPermission,
-} from "@/server/modules/organizations";
+import { DeadlineDateFormatError } from "@/server/modules/organizations";
 import { createAssignmentSchema } from "@/shared/contracts/organizations/create-assignment";
+import {
+  parseDateOnlyField,
+  parseOptionalAttemptLimit,
+  parseResourceSelection,
+  resolveAssignmentDates,
+} from "./assignment-input";
 
 export async function createAssignmentAction(
   formData: FormData,
@@ -22,33 +25,32 @@ export async function createAssignmentAction(
     rawOrganizationId.trim().length <= 80
       ? rawOrganizationId.trim()
       : null;
-  const parsed = createAssignmentSchema.safeParse({
-    organizationId: rawOrganizationId,
-    module: formData.get("module"),
-    resourceId: formData.get("resourceId"),
-    versionId: formData.get("versionId"),
-    owner: formData.get("owner"),
-    ownerId:
-      formData.get("owner") === "platform"
-        ? ""
-        : (formData.get("ownerId") ?? ""),
-    cohortIds: formData.getAll("cohortIds"),
-    learnerUserIds: formData.getAll("learnerUserIds"),
-  });
-  if (!parsed.success) {
-    const hasRecipients =
-      formData.getAll("cohortIds").length > 0 ||
-      formData.getAll("learnerUserIds").length > 0;
-    const error = hasRecipients ? "invalid" : "recipients";
-    redirect(
-      organizationId
-        ? `/institution/assignments?organizationId=${encodeURIComponent(organizationId)}&error=${error}`
-        : `/institution/assignments?error=${error}`,
-    );
-  }
   const location = organizationId
     ? `/institution/assignments?organizationId=${encodeURIComponent(organizationId)}`
     : "/institution/assignments";
+  const attemptLimit = parseOptionalAttemptLimit(formData.get("attemptLimit"));
+  if (attemptLimit === "invalid") redirect(`${location}&error=invalid`);
+  const selected = parseResourceSelection(formData.get("resourceKey"));
+  const parsed = createAssignmentSchema.safeParse({
+    organizationId: rawOrganizationId,
+    title: formData.get("title") ?? "",
+    description: formData.get("description") ?? "",
+    module: selected?.module ?? formData.get("module"),
+    resourceId: selected?.resourceId ?? formData.get("resourceId"),
+    versionId: selected?.versionId ?? formData.get("versionId"),
+    owner: selected?.owner ?? formData.get("owner"),
+    ownerId:
+      (selected?.owner ?? formData.get("owner")) === "platform"
+        ? ""
+        : (selected?.ownerId ?? formData.get("ownerId") ?? ""),
+    cohortIds: formData.getAll("cohortIds"),
+    learnerUserIds: formData.getAll("learnerUserIds"),
+    availableFromDate: parseDateOnlyField(formData.get("availableFromDate")),
+    dueAtDate: parseDateOnlyField(formData.get("dueAtDate")),
+    attemptLimit,
+  });
+  if (!parsed.success) redirect(`${location}&error=invalid`);
+
   const user = await currentUser();
   if (!user) redirect(`/sign-in?redirect_url=${encodeURIComponent(location)}`);
   const actor = await resolveAuthenticatedActor(
@@ -60,19 +62,28 @@ export async function createAssignmentAction(
     organizationId: parsed.data.organizationId,
     userId: actor.userId,
   });
-  if (
-    !membership ||
-    !membershipHasPermission(
-      membership,
-      parsed.data.organizationId,
-      "assignments:manage",
-    )
-  )
-    redirect("/institution?error=forbidden");
+  if (!membership) redirect("/institution?error=forbidden");
+
+  let dates: Readonly<{ availableFrom: Date | null; dueAt: Date | null }>;
   try {
-    const assignment = createOrganizationAssignment({
-      id: runtime.newId(),
-      organizationId: parsed.data.organizationId,
+    dates = resolveAssignmentDates({
+      availableFromDate: parsed.data.availableFromDate,
+      dueAtDate: parsed.data.dueAtDate,
+    });
+  } catch (error) {
+    if (error instanceof DeadlineDateFormatError) {
+      redirect(`${location}&error=invalid-dates`);
+    }
+    throw error;
+  }
+
+  const result = await runtime.createDraftAssignment({
+    organizationId: parsed.data.organizationId,
+    actorUserId: actor.userId,
+    actor: membership,
+    draft: {
+      title: parsed.data.title,
+      description: parsed.data.description,
       resource: {
         module: parsed.data.module,
         resourceId: parsed.data.resourceId,
@@ -85,17 +96,21 @@ export async function createAssignmentAction(
       },
       cohortIds: parsed.data.cohortIds,
       learnerUserIds: parsed.data.learnerUserIds,
-      createdByUserId: actor.userId,
-      at: new Date(),
-    });
-    await runtime.assignments.create(assignment);
-  } catch {
-    redirect(
-      `/institution/assignments?organizationId=${encodeURIComponent(parsed.data.organizationId)}&error=save`,
-    );
+      availableFrom: dates.availableFrom,
+      dueAt: dates.dueAt,
+      attemptLimit: parsed.data.attemptLimit,
+    },
+  });
+  if (!result.ok) {
+    const error =
+      result.error === "forbidden"
+        ? "forbidden"
+        : result.error === "unavailable_resource"
+          ? "resource"
+          : "save";
+    redirect(`${location}&error=${error}`);
   }
   revalidatePath("/institution/assignments");
-  redirect(
-    `/institution/assignments?organizationId=${encodeURIComponent(parsed.data.organizationId)}&created=1`,
-  );
+  revalidatePath("/institution/reports");
+  redirect(`${location}&created=1`);
 }

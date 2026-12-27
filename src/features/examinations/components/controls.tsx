@@ -68,7 +68,7 @@ function useEditorReady() {
     () => false,
   );
 }
-export function useCommand() {
+export function useCommand(endpoint = "/learn/assessments/commands") {
   const ready = useEditorReady();
   const key = useRef<string | null>(null);
   const [error, setError] = useState("");
@@ -78,7 +78,7 @@ export function useCommand() {
     setError("");
     try {
       key.current ??= crypto.randomUUID();
-      const response = await fetch("/learn/assessments/commands", {
+      const response = await fetch(endpoint, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",

@@ -68,6 +68,25 @@ All 28 `src/app/**/page.tsx` entries in the supplied repository are included. Ro
 | `/learn/assessments/create` | [exam-builder](../designs/desktop/learner/exam-builder.png) | Partial. Show exam settings, grouped material and validation. |
 | `/learn/assessments/[examinationId]/edit` | [exam-builder](../designs/desktop/learner/exam-builder.png) · [private-exams](../designs/desktop/learner/private-exams.png) | Reuse creation layout. Add version changes, activation and historical attempt protection. |
 
+### Phase 13 institutional workflows (implemented 2026-12-27)
+
+New routes built by the Phase 13 localized responsive composition. Where no screen-specific mockup existed, the layout follows `designs/design-system.png` and the matching Phase 10/12 institution or learner patterns; those screens are marked as design-system fallbacks below and can be refined against a supplied reference.
+
+| Route | Reference | Implementation boundary |
+|---|---|---|
+| `/institution/question-banks` | [question-bank](../designs/desktop/learner/question-bank.png) (design-system fallback) | Organization-scoped list; create bank form only for roles with the authoring capability. Separate from personal banks. |
+| `/institution/question-banks/[bankId]` | [question-bank](../designs/desktop/learner/question-bank.png) (design-system fallback) | Bank detail with questions; read-only for Teacher, no access for Evaluator/Learner. |
+| `/institution/examinations` | [exam-builder](../designs/desktop/learner/exam-builder.png) (design-system fallback) | Organization-owned examinations with lifecycle state (draft/published/retired). |
+| `/institution/examinations/create` | [exam-builder](../designs/desktop/learner/exam-builder.png) (design-system fallback) | Authoring form bound to this institution's question banks only. |
+| `/institution/examinations/[examinationId]` | [exam-builder](../designs/desktop/learner/exam-builder.png) (design-system fallback) | Detail and lifecycle actions; keys never shown outside the owner editor. |
+| `/institution/examinations/[examinationId]/edit` | [exam-builder](../designs/desktop/learner/exam-builder.png) (design-system fallback) | Draft editing; published versions stay immutable. |
+| `/institution/cohorts/[cohortId]` | [institution-cohort-detail](../designs/desktop/institution/institution-cohort-detail.png) | Cohort detail with membership controls, role and last-owner restrictions, and contextual link to cohort report. |
+| `/institution/reports` | [institution reports reference missing → design-system fallback](../designs/design-system.png) | View-only filter form (`cohortId`, `learnerId`), learner/cohort reports as raw counts with explicit numerator/denominator text. No export/download/share actions. |
+| `/institution/members` (extended) | [institution-member-detail](../designs/desktop/institution/institution-member-detail.png) | Role controls authorized by the requester's role, confirmation for privileged changes, last-owner feedback. |
+| `/learn/results` | [assessment](../designs/desktop/learner/assessment.png) (design-system fallback) | Learner's own assessment attempts and results; reachable from Assessments and dashboard, no sidebar entry. |
+
+Responsive states created without dedicated mockups (Q27): first-use empty lists, restricted/no-permission states, invalid filter states, past-due labels, pending vs released evaluation states, and role-control confirmation states. Verified unauthenticated redirect and sign-in responsiveness in the browser; authenticated screen verification remains outstanding (see `scope.md` §19.7).
+
 ## Design backlog
 
 ### Fix first
@@ -93,7 +112,7 @@ All 28 `src/app/**/page.tsx` entries in the supplied repository are included. Ro
 |---|---|---|
 | 11 · §17 | `/learn/assessments/results/[attemptId]`; placement and `/institution/evaluations` deferred | The result-detail route implements pending/released/corrected lifecycle for the approved deterministic objective core. Placement is deferred until SPEC-07 and owned-goal requirements are resolved. Human evaluator qualification, permissions and screen remain blocked by SPEC-06/SPEC-26; AI assistance remains blocked by SPEC-15/LEG-05. |
 | 12 · §18 | `/learn` and `/learn/credentials` | Add first use, no eligible completions, issuer-aware detail and external claim states. Preserve course completion boundaries. No verified placement award or public verifier. |
-| 13 · §19 | `/institution/assignments/new`, `/institution/cohorts/[cohortId]`, `/institution/reports`, `/learn/results` | Validate assignment detail, scoped exam authoring, publication, delivery, insufficient data and export restrictions. The results index differs from Phase 11 detail. Institution-created full courses remain deferred. |
+| 13 · §19 | `/institution/assignments/new`, `/institution/cohorts/[cohortId]`, `/institution/reports`, `/learn/results` | Implemented 2026-12-27 with the localized responsive composition above. Assignment detail, scoped exam authoring, publication, delivery, insufficient data and export restrictions are present; screens lacking a dedicated mockup use the design-system fallback. Institution-created full courses remain deferred and authenticated visual verification is still pending a signed-in session. |
 | 14A · §20 | [Operations collection](design-catalogue.md#platform-operations-37-pairs) | Map staff access to the approved functional areas under SPEC-26. Add real authorized queues and read-only, denied, blocked self-approval, independent review and rejection states. Staff material intake depends on SPEC-22. Exclude the public contributor workspace. |
 | 14B · §21 | Discovery, notifications, experience switcher, search and session examples | Confirm authorized destinations and cross-experience visibility. Library, onboarding, privacy, search and institution settings examples do not create new routes. |
 

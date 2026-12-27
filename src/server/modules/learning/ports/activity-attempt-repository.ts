@@ -69,6 +69,16 @@ export interface ActivityAttemptRepository {
     since: Date;
     recentLimit: number;
   }): Promise<CompletedActivitySummary>;
+  /**
+   * True when at least one activity attempt in this enrolment was started at
+   * or before the given instant. A provisioned enrolment alone is never proof
+   * that the learner started before an assignment deadline.
+   */
+  hasAttemptStartedBefore(input: {
+    learnerUserId: string;
+    learningEnrolmentId: string;
+    before: Date;
+  }): Promise<boolean>;
   createOrGet(
     attempt: ActivityAttempt,
   ): Promise<Readonly<{ attempt: ActivityAttempt; created: boolean }>>;

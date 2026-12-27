@@ -5,7 +5,13 @@ import {
   sameOwner,
 } from "@/server/modules/question-bank";
 import type { Reference } from "@/shared/contracts/question-bank/question";
-import { type Attempt, delivery, start, update } from "../domain/attempt";
+import {
+  type Attempt,
+  delivery,
+  type InstitutionAttemptCaps,
+  start,
+  update,
+} from "../domain/attempt";
 import {
   type Examination,
   freezeVersion,
@@ -41,6 +47,12 @@ export interface Access {
   eligible(v: Version, user: string, at?: number): Promise<boolean>;
   publish(v: Version): Promise<boolean>;
   framework(ref: Reference): Promise<boolean>;
+  institutional?(input: {
+    exam: Examination;
+    version: Version;
+    user: string;
+    at: number;
+  }): Promise<InstitutionAttemptCaps | null>;
 }
 export function engine(
   repo: Repository,
@@ -48,6 +60,14 @@ export function engine(
   policy: Access,
   now = Date.now,
 ) {
+  async function institutional(
+    exam: Examination,
+    version: Version,
+    at: number,
+  ): Promise<InstitutionAttemptCaps | null> {
+    if (version.owner.kind === "personal" || !policy.institutional) return null;
+    return policy.institutional({ exam, version, user, at });
+  }
   async function authorized(exam: Examination, version: string, at = now()) {
     const v = await repo.version(exam.id, version);
     requireExam(
@@ -56,11 +76,13 @@ export function engine(
         v.id === exam.id &&
         v.version === version,
     );
-    requireExam(
-      v.owner.kind === "personal"
-        ? v.owner.id === user
-        : await policy.eligible(v, user, at),
-    );
+    if (v.owner.kind === "personal") {
+      requireExam(v.owner.id === user);
+    } else {
+      const personally =
+        v.owner.kind === "platform" && (await policy.eligible(v, user, at));
+      requireExam(personally || (await institutional(exam, v, at)) !== null);
+    }
     return v;
   }
   async function read(id: string, attemptId: string) {
@@ -182,24 +204,65 @@ export function engine(
     async begin(id: string, request: string) {
       const exam = await repo.get(id);
       requireExam(exam);
-      const context = `${exam.owner.kind}:${exam.owner.id}`;
+      const at = now();
       const replay = await repo.replay(user, id, request);
-      const previous = replay ?? (await repo.active(user, id, context));
+      if (replay) {
+        requireExam(replay.status !== "frozen");
+        await authorized(exam, replay.version, at);
+        return replay.id;
+      }
+      const activeVersion = exam.active
+        ? await repo.version(exam.id, exam.active)
+        : null;
+      const v =
+        activeVersion &&
+        sameOwner(activeVersion.owner, exam.owner) &&
+        activeVersion.id === exam.id &&
+        activeVersion.version === exam.active
+          ? activeVersion
+          : null;
+      let context = `${exam.owner.kind}:${exam.owner.id}`;
+      let caps: InstitutionAttemptCaps | null = null;
+      let personalAuthorized = false;
+      if (exam.owner.kind === "personal") {
+        requireExam(exam.owner.id === user);
+        personalAuthorized = true;
+      } else if (
+        exam.owner.kind === "platform" &&
+        v &&
+        (await policy.eligible(v, user, at))
+      ) {
+        personalAuthorized = true;
+      }
+      // Institutional authorization is resolved before resuming a previous
+      // attempt so an existing attempt can continue after the examination is
+      // retired; new starts still require a live, unretired examination.
+      if (exam.owner.kind !== "personal" && !personalAuthorized && v) {
+        caps = await institutional(exam, v, at);
+        if (caps) context = `institution:${caps.organizationId}`;
+      }
+      const previous = await repo.active(user, id, context);
       if (previous) {
         requireExam(previous.status !== "frozen");
-        await authorized(exam, previous.version);
-        if (!replay) await repo.remember(user, id, request, previous.id);
+        await authorized(exam, previous.version, at);
+        await repo.remember(user, id, request, previous.id);
         return previous.id;
       }
-      requireExam(!exam.retired && exam.active);
-      const at = now();
-      const v = await authorized(exam, exam.active, at);
-      const limit = v.definition.settings.attemptLimit;
+      requireExam(!exam.retired && exam.active && v);
       requireExam(
-        limit === null || (await repo.count(user, id, context)) < limit,
-        "No attempts remain.",
+        personalAuthorized || caps !== null,
+        "This assessment is unavailable.",
       );
-      const a = start(v, user, context, request, at);
+      const count = await repo.count(user, id, context);
+      const limit = v.definition.settings.attemptLimit;
+      requireExam(limit === null || count < limit, "No attempts remain.");
+      if (caps?.attemptLimit != null) {
+        requireExam(
+          caps.attemptLimit === null || count < caps.attemptLimit,
+          "No attempts remain for this assignment.",
+        );
+      }
+      const a = start(v, user, context, request, at, caps ?? undefined);
       await repo.insert(a);
       await repo.remember(user, id, request, a.id);
       return a.id;
