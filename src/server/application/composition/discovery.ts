@@ -70,7 +70,11 @@ export async function discoveryTitle(
     : null;
 }
 
-export async function searchPublicDiscovery(query: string, page: number) {
+export async function searchPublicDiscovery(
+  query: string,
+  page: number,
+  learner = false,
+) {
   const database = await getDatabase();
   const approvals = new ApprovalMongoRepository(database);
   if (!Number.isInteger(page) || page < 1 || page > 50)
@@ -83,15 +87,20 @@ export async function searchPublicDiscovery(query: string, page: number) {
   }[] = [];
   let eligible = 0;
   for (let offset = 0; offset < 1000; offset += 50) {
-    const candidates = await provider.search(query, offset);
+    const candidates = await provider.search(query, offset, learner);
     for (const candidate of candidates) {
       const { kind, resourceId, version, approvalId } = candidate;
+      if (candidate.audience === "learner" && !learner) continue;
       const approval = await approvals.latestDiscovery(
         kind,
         resourceId,
         version,
       );
-      if (approval?.id !== approvalId || approval.payload.discoverable !== true)
+      if (
+        approval?.id !== approvalId ||
+        approval.payload.discoverable !== true ||
+        approval.scope !== (candidate.audience ?? "public")
+      )
         continue;
       const title = await discoveryTitle(kind, resourceId, version);
       if (!title || title !== candidate.title) continue;

@@ -38,7 +38,14 @@ type AssignmentDocument = Document & {
 
 export class AssignmentMongoRepository implements AssignmentRepository {
   private readonly collection: Collection<AssignmentDocument>;
-  constructor(private readonly database: Db) {
+  constructor(
+    private readonly database: Db,
+    private readonly onChange?: (
+      assignment: OrganizationAssignment,
+      previous: OrganizationAssignment,
+      session: import("mongodb").ClientSession,
+    ) => Promise<void>,
+  ) {
     this.collection = database.collection(
       organizationAssignmentsCollectionName,
     );
@@ -119,6 +126,9 @@ export class AssignmentMongoRepository implements AssignmentRepository {
           // Legacy active records are still published; allow in-place updates.
           delete filter.status;
         }
+        const previous = this.onChange
+          ? await this.collection.findOne(filter, { session })
+          : null;
         const result = await this.collection.updateOne(
           filter,
           {
@@ -142,6 +152,8 @@ export class AssignmentMongoRepository implements AssignmentRepository {
           { session },
         );
         modified = result.modifiedCount === 1;
+        if (modified && previous && this.onChange)
+          await this.onChange(assignment, toAssignment(previous), session);
       });
       return modified;
     } finally {

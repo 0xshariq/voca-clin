@@ -131,6 +131,26 @@ export function institutionParticipationStore(db: Db, session?: ClientSession) {
   };
 }
 
+export async function readAttemptResponses(
+  db: Db,
+  learner: string,
+  id: string,
+  organizationId: string | null,
+) {
+  return db
+    .collection<Attempt & { _id: string }>("examination_attempts")
+    .findOne(
+      {
+        _id: id,
+        learner,
+        context: organizationId
+          ? `institution:${organizationId}`
+          : `personal:${learner}`,
+      },
+      { projection: { _id: 0, status: 1, "state.answers": 1 } },
+    );
+}
+
 export async function listAttemptsForLearner(
   db: Db,
   learnerUserId: string,

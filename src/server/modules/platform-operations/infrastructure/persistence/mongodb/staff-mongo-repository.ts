@@ -363,6 +363,7 @@ function toIndividualRestriction(
 
 function serializeInvitation(invitation: StaffInvitation) {
   return {
+    intendedUserId: invitation.intendedUserId,
     intendedEmail: invitation.intendedEmail,
     roles: [...invitation.roles],
     status: invitation.status,
@@ -383,6 +384,7 @@ function serializeInvitation(invitation: StaffInvitation) {
 function toInvitation(document: InvitationDocument): StaffInvitation {
   return {
     id: document._id,
+    intendedUserId: document.intendedUserId,
     intendedEmail: document.intendedEmail,
     roles: document.roles,
     status: document.status,

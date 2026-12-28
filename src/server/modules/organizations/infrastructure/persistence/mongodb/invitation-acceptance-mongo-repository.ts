@@ -16,6 +16,7 @@ import { organizationsCollectionName } from "./organization-mongo-repository";
 type StoredInvitation = {
   _id: ObjectId;
   organizationId: string;
+  intendedUserId?: string;
   email: string;
   roles: OrganizationRole[];
   tokenDigest: string;
@@ -69,6 +70,8 @@ export class InvitationAcceptanceMongoRepository {
         }
 
         if (
+          (invitation.intendedUserId &&
+            invitation.intendedUserId !== input.userId) ||
           !input.verifiedEmails.some(
             (email) => email.trim().toLowerCase() === invitation.email,
           )

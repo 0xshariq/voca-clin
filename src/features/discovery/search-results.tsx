@@ -18,7 +18,11 @@ export async function SearchResults({
     query.length > 100 || !Number.isInteger(page) || page < 1 || page > 50;
   const result =
     query && !invalid
-      ? await searchPublicDiscovery(query, page).catch(() => null)
+      ? await searchPublicDiscovery(
+          query,
+          page,
+          path === "/learn/search",
+        ).catch(() => null)
       : null;
   const link = (page: number) =>
     `${path}?${new URLSearchParams({ q: query, page: String(page) })}`;

@@ -23,6 +23,8 @@ import {
   type StaffRole,
   setStaffMemberStatus,
 } from "@/server/modules/platform-operations";
+import { notify } from "../../application/notifications/events";
+import { verifiedInvitationRecipient } from "../../application/notifications/invitation-recipient";
 import {
   mapAdminActionError,
   readFormDate,
@@ -59,8 +61,17 @@ export async function createStaffInvitationAction(
       return { status: "error", message: "Not authorized." };
     }
     const runtime = await getPlatformOperationsRuntime();
+    const intendedUserId = await verifiedInvitationRecipient(
+      readFormString(formData, "intendedEmail"),
+    );
+    if (!intendedUserId)
+      return {
+        status: "error",
+        message: "A verified recipient account is required.",
+      };
     const { invitation, token } = await createStaffInvitationForTarget(
       {
+        intendedUserId,
         intendedEmail: readFormString(formData, "intendedEmail"),
         roles: readFormList(formData, "roles") as StaffRole[],
         reason: readFormString(formData, "reason"),
@@ -77,6 +88,12 @@ export async function createStaffInvitationAction(
       outcome: "success",
       reason: `Pending staff invitation created for ${invitation.roles.join(", ")}.`,
     });
+    await notify(
+      "staff-invitation",
+      intendedUserId,
+      invitation.id,
+      invitation.expiresAt,
+    ).catch(() => undefined);
     return {
       status: "created",
       message: `Pending invitation created for ${invitation.intendedEmail}. Share this single-use link out of band; it expires ${invitation.expiresAt.toISOString()}.`,

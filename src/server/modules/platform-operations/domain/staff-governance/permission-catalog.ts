@@ -276,6 +276,20 @@ export const staffPermissionDefinitions = [
     true,
   ),
   definition(
+    "reminders.assignment",
+    "write",
+    "operations",
+    "Evaluate reminders for a specific institutional assignment.",
+    true,
+  ),
+  definition(
+    "reminders.privileged",
+    "write",
+    "operations",
+    "Evaluate reminders for a specific privileged grant.",
+    true,
+  ),
+  definition(
     "operations.read",
     "read",
     "operations",
@@ -316,6 +330,7 @@ export const staffRolePermissions: Readonly<
   Record<StaffRole, readonly StaffPermissionCode[]>
 > = {
   platform_owner: [
+    "reminders.privileged",
     "staff.read",
     "staff.manage",
     "staff.owner_manage",
@@ -350,6 +365,8 @@ export const staffRolePermissions: Readonly<
     "search.staff",
   ],
   platform_administrator: [
+    "reminders.assignment",
+    "reminders.privileged",
     "enquiries.handle",
     "enquiries.assign",
     "staff.read",
@@ -433,6 +450,7 @@ export const staffRolePermissions: Readonly<
     "search.staff",
   ],
   operations_analyst: [
+    "reminders.assignment",
     "analytics.read",
     "operations.read",
     "operations.manage",

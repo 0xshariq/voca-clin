@@ -10,10 +10,12 @@ import { getPlatformOperationsRuntime } from "../composition/platform-operations
 import { NotificationStore } from "./notification-store";
 import { assignmentReminder, privilegedReminder } from "./reminders";
 
-export async function evaluateGrantReminders() {
+export async function evaluateGrantReminders(grantId: string) {
   const runtime = await getPlatformOperationsRuntime();
   const store = new NotificationStore(runtime.database);
-  for (const grant of await runtime.privilegedAccess.listGrants()) {
+  const grant = await runtime.privilegedAccess.findGrantById(grantId);
+  if (!grant) throw new Error("Grant unavailable.");
+  {
     const staff = await runtime.staff.findByUserId(grant.recipientUserId);
     const caseStatus = grant.caseId
       ? await runtime.privilegedDeps.caseStatusReader?.getCaseStatus(

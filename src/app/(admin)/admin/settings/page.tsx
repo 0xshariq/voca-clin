@@ -30,6 +30,7 @@ import {
   setChangeRequestStatusAction,
   submitProcedureAction,
 } from "@/server/actions/admin/operations-actions";
+import { runReminderEvaluation } from "@/server/actions/admin/reminders";
 import { getPlatformOperationsRuntime } from "@/server/application/composition/platform-operations";
 import { evaluateCurrentStaffAccess } from "@/server/application/composition/staff-access";
 import {
@@ -396,6 +397,50 @@ export default async function AdminSettingsPage(
           ) : null}
         </AdminSection>
 
+        {(has("reminders.assignment") || has("reminders.privileged")) && (
+          <AdminSection title="Reminder evaluation">
+            {has("reminders.assignment") && (
+              <form action={runReminderEvaluation} className="grid gap-3">
+                <input type="hidden" name="operation" value="assignment" />
+                <label>
+                  Institution ID
+                  <input
+                    required
+                    name="organizationId"
+                    className="rounded border p-2"
+                  />
+                </label>
+                <label>
+                  Assignment ID
+                  <input
+                    required
+                    name="resourceId"
+                    className="rounded border p-2"
+                  />
+                </label>
+                <button type="submit" className="button button-primary">
+                  Evaluate assignment reminders
+                </button>
+              </form>
+            )}
+            {has("reminders.privileged") && (
+              <form action={runReminderEvaluation} className="grid gap-3">
+                <input type="hidden" name="operation" value="privileged" />
+                <label>
+                  Grant ID
+                  <input
+                    required
+                    name="resourceId"
+                    className="rounded border p-2"
+                  />
+                </label>
+                <button type="submit" className="button button-primary">
+                  Evaluate access reminders
+                </button>
+              </form>
+            )}
+          </AdminSection>
+        )}
         <AdminSection title="Incidents">
           {incidents.length === 0 ? (
             <AdminEmpty>No platform incidents are recorded.</AdminEmpty>

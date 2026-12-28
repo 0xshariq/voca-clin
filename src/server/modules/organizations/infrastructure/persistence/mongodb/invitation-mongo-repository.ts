@@ -10,6 +10,7 @@ export const organizationInvitationsCollectionName = "organization_invitations";
 type InvitationDocument = Document & {
   _id: ObjectId;
   organizationId: string;
+  intendedUserId?: string;
   email: string;
   roles: OrganizationRole[];
   tokenDigest: string;
@@ -35,6 +36,7 @@ export class InvitationMongoRepository {
     const document: InvitationDocument = {
       _id: new ObjectId(input.id),
       organizationId: input.organizationId,
+      intendedUserId: input.intendedUserId,
       email: input.email,
       roles: [...input.roles],
       tokenDigest: input.tokenDigest,
@@ -129,6 +131,7 @@ function toInvitation(document: InvitationDocument): OrganizationInvitation {
   const invitation = createOrganizationInvitation({
     id: document._id.toHexString(),
     organizationId: document.organizationId,
+    intendedUserId: document.intendedUserId,
     email: document.email,
     roles: document.roles,
     tokenDigest: document.tokenDigest,

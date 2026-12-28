@@ -16,6 +16,7 @@ import {
 import {
   notify,
   notifyApprovers,
+  notifyEmergency,
 } from "../../application/notifications/events";
 import {
   readFormInt,
@@ -239,7 +240,7 @@ export async function invokeEmergencyAccessAction(formData: FormData) {
         );
       }
       const runtime = await getPlatformOperationsRuntime();
-      return runtime.withPrivilegedTransaction(
+      const invoked = await runtime.withPrivilegedTransaction(
         async (privilegedDeps, audit) => {
           const grant = await invokeEmergencyAccess(
             {
@@ -270,9 +271,11 @@ export async function invokeEmergencyAccessAction(formData: FormData) {
             outcome: "success",
             reason: `Emergency access invoked for Category ${grant.category}; retrospective review due ${grant.retrospectiveReview.dueAt.toISOString()}.`,
           });
-          return "Emergency access recorded. Independent retrospective review is due within 24 hours.";
+          return grant;
         },
       );
+      await notifyEmergency(invoked);
+      return "Emergency access recorded. Independent retrospective review is due within 24 hours.";
     },
   });
 }
@@ -343,4 +346,17 @@ export async function revokeEmergencyAccessAction(formData: FormData) {
       return "The emergency access grant was revoked.";
     },
   });
+}
+
+export async function viewProtectedRecord(grantId: string, emergency: boolean) {
+  if (
+    typeof grantId !== "string" ||
+    grantId.length > 160 ||
+    typeof emergency !== "boolean"
+  )
+    return null;
+  const { readProtectedRecord } = await import(
+    "../../application/composition/protected-reader"
+  );
+  return readProtectedRecord(grantId, emergency);
 }

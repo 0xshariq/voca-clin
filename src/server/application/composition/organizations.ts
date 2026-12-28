@@ -49,13 +49,18 @@ import {
   createInvitationToken,
   digestInvitationToken,
 } from "@/server/modules/organizations/infrastructure/security/invitation-token";
+import { enqueueAssignment } from "../notifications/assignment-outbox";
 
 export async function getOrganizationsRuntime() {
   const database = await getDatabase();
   const organizations = new OrganizationMongoRepository(database);
   const cohorts = new CohortMongoRepository(database);
   const cohortMemberships = new CohortMembershipMongoRepository(database);
-  const assignments = new AssignmentMongoRepository(database);
+  const assignments = new AssignmentMongoRepository(
+    database,
+    (assignment, previous, session) =>
+      enqueueAssignment(database, assignment, previous, session),
+  );
   const memberships = new MembershipMongoRepository(database);
   const invitations = new InvitationMongoRepository(database);
   const invitationAcceptance = new InvitationAcceptanceMongoRepository(

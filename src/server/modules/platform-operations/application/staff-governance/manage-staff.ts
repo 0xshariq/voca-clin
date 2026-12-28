@@ -137,6 +137,7 @@ async function authorizeStaffOperation(
 
 export async function createStaffInvitationForTarget(
   input: Readonly<{
+    intendedUserId?: string;
     intendedEmail: string;
     roles: readonly StaffRole[];
     reason: string;
@@ -163,6 +164,7 @@ export async function createStaffInvitationForTarget(
   try {
     invitation = createStaffInvitation({
       id: randomUUID(),
+      intendedUserId: input.intendedUserId,
       intendedEmail: input.intendedEmail,
       roles,
       reason: input.reason,

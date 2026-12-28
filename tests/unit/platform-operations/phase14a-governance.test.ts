@@ -91,6 +91,7 @@ describe("Phase 14A permission matrix", () => {
   it("denies Operations Analyst security administration and raw learner data", () => {
     const oa = getRolePermissionCodes("operations_analyst");
     expect(oa).toEqual([
+      "reminders.assignment",
       "analytics.read",
       "operations.read",
       "operations.manage",

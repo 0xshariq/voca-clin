@@ -15,6 +15,7 @@ import {
   labelize,
   statusTone,
 } from "@/features/admin/components/admin-ui";
+import { ProtectedView } from "@/features/admin/components/protected-view";
 import { requestDiscovery } from "@/server/actions/admin/discovery";
 import {
   invokeEmergencyAccessAction,
@@ -50,6 +51,7 @@ export default async function ApprovalCenterPage(
       />
     );
   }
+  const actorUserId = context.outcome.actor.userId;
   const capabilities = context.permissions.map((permission) => permission.code);
   const has = (code: string) => capabilities.includes(code);
   const runtime = await getPlatformOperationsRuntime();
@@ -89,6 +91,16 @@ export default async function ApprovalCenterPage(
               action={requestDiscovery}
               className="grid gap-3 sm:grid-cols-2"
             >
+              <label>
+                Audience
+                <select
+                  name="audience"
+                  className="block w-full rounded border p-2"
+                >
+                  <option value="public">Public</option>
+                  <option value="learner">Signed-in learners</option>
+                </select>
+              </label>
               <label>
                 Resource type
                 <select className="block w-full rounded border p-2" name="kind">
@@ -258,6 +270,10 @@ export default async function ApprovalCenterPage(
                       Recipient {grant.recipientUserId} · expires{" "}
                       {formatDateTime(grant.expiresAt)}
                     </p>
+                    {grant.recipientUserId === actorUserId &&
+                      grant.status === "active" && (
+                        <ProtectedView grantId={grant.id} />
+                      )}
                   </li>
                 ))}
               </ul>
@@ -307,6 +323,10 @@ export default async function ApprovalCenterPage(
                         ]}
                       />
                     </div>
+                    {grant.recipientUserId === actorUserId &&
+                      grant.status === "active" && (
+                        <ProtectedView grantId={grant.id} emergency />
+                      )}
                     {grant.retrospectiveReview.status === "pending" &&
                     has("emergency_access.review") ? (
                       <form

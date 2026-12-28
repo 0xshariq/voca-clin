@@ -5,11 +5,15 @@ import type { Reminder } from "./reminders";
 export type Notice = Omit<Reminder, "type" | "deadline"> & {
   type:
     | Reminder["type"]
+    | "staff-invitation"
+    | "institution-invitation"
+    | "assignment-withdrawn"
     | "assignment-published"
     | "assignment-updated"
     | "approval-request"
     | "approval-decision"
     | "case-assigned"
+    | "emergency-access"
     | "queue-handoff"
     | "appeal-outcome";
   deadline: Date | null;
@@ -78,6 +82,9 @@ export class NotificationStore {
             type: {
               $in: [
                 "assignment-due",
+                "staff-invitation",
+                "institution-invitation",
+                "assignment-withdrawn",
                 "assignment-published",
                 "assignment-updated",
                 "appeal-outcome",
@@ -89,7 +96,12 @@ export class NotificationStore {
       $or: [
         {
           type: {
-            $nin: ["assignment-due", "access-expiring"] as Notice["type"][],
+            $nin: [
+              "assignment-due",
+              "access-expiring",
+              "staff-invitation",
+              "institution-invitation",
+            ] as Notice["type"][],
           },
         },
         { deadline: { $gt: at } },

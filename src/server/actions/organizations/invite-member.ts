@@ -7,6 +7,9 @@ import { getOrganizationsRuntime } from "@/server/application/composition/organi
 import { resolveAuthenticatedActor } from "@/server/modules/identity-access";
 import { inviteOrganizationMember } from "@/server/modules/organizations";
 import { inviteOrganizationMemberSchema } from "@/shared/contracts/organizations/invite-member";
+import { notify } from "../../application/notifications/events";
+import { verifiedInvitationRecipient } from "../../application/notifications/invitation-recipient";
+import { membershipHasPermission } from "../../modules/organizations";
 
 export type InviteMemberState = Readonly<{
   inviteUrl: string | null;
@@ -36,10 +39,33 @@ export async function inviteMemberAction(
   const runtime = await getOrganizationsRuntime();
   let result: Awaited<ReturnType<typeof inviteOrganizationMember>>;
   try {
+    const membership = await runtime.memberships.findActiveInOrganization({
+      organizationId: parsed.data.organizationId,
+      userId: actor.userId,
+    });
+    if (
+      !membership ||
+      !membershipHasPermission(
+        membership,
+        parsed.data.organizationId,
+        "members:invite",
+      )
+    )
+      return {
+        inviteUrl: null,
+        error: "You do not have permission to invite members.",
+      };
+    const intendedUserId = await verifiedInvitationRecipient(parsed.data.email);
+    if (!intendedUserId)
+      return {
+        inviteUrl: null,
+        error: "A verified recipient account is required.",
+      };
     result = await inviteOrganizationMember(
       {
         id: runtime.newId(),
         organizationId: parsed.data.organizationId,
+        intendedUserId,
         email: parsed.data.email,
         actorUserId: actor.userId,
         at: new Date(),
@@ -63,6 +89,14 @@ export async function inviteMemberAction(
     };
   }
 
+  const invitation = result.invitation;
+  if (invitation.intendedUserId)
+    await notify(
+      "institution-invitation",
+      invitation.intendedUserId,
+      invitation.id,
+      invitation.expiresAt,
+    ).catch(() => undefined);
   revalidatePath(
     `/institution/members?organizationId=${parsed.data.organizationId}`,
   );

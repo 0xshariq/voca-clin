@@ -28,6 +28,9 @@ export async function requestDiscovery(form: FormData) {
       const resourceId = readFormString(form, "resourceId");
       const version = readFormString(form, "version");
       const action = readFormString(form, "action");
+      const audience = readFormString(form, "audience");
+      if (audience !== "public" && audience !== "learner")
+        throw new Error("Invalid audience.");
       if (
         !["curriculum", "learning", "examinations"].includes(kind) ||
         !["authorize", "revoke"].includes(action)
@@ -43,7 +46,7 @@ export async function requestDiscovery(form: FormData) {
           targetType: kind,
           targetId: resourceId,
           targetVersion: version,
-          scope: "public",
+          scope: audience,
           payload: { discoverable },
           requesterUserId: actorUserId,
           summary: discoverable
@@ -83,7 +86,7 @@ export async function executeDiscovery(form: FormData) {
       if (
         !record?.targetVersion ||
         record.requesterUserId !== actorUserId ||
-        record.scope !== "public" ||
+        (record.scope !== "public" && record.scope !== "learner") ||
         typeof record.payload.discoverable !== "boolean"
       )
         throw new Error("Invalid discovery approval.");
@@ -100,7 +103,7 @@ export async function executeDiscovery(form: FormData) {
           targetType: kind,
           targetId: resourceId,
           targetVersion: version,
-          scope: "public",
+          scope: record.scope,
           payload: record.payload,
         },
         runtime.approvalDeps,
@@ -115,6 +118,7 @@ export async function executeDiscovery(form: FormData) {
         const title = await discoveryTitle(kind, resourceId, version);
         if (!title) throw new Error("Version unavailable.");
         await indexDiscovery({
+          audience: record.scope,
           approvalId: request.id,
           kind,
           resourceId,
