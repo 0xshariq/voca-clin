@@ -1,0 +1,339 @@
+"use server";
+
+import { getPlatformOperationsRuntime } from "@/server/application/composition/platform-operations";
+import { ApplicationError } from "@/server/application/errors/application-error";
+import { applicationErrorCodes } from "@/server/application/errors/error-code";
+import {
+  decideApproval,
+  decidePrivilegedLearnerDataAccess,
+  executePrivilegedLearnerDataAccessGrant,
+  invokeEmergencyAccess,
+  requestPrivilegedLearnerDataAccess,
+  reviewEmergencyAccessById,
+  revokeEmergencyAccessById,
+  revokePrivilegedAccessGrantById,
+} from "@/server/modules/platform-operations";
+import {
+  readFormInt,
+  readFormOptionalString,
+  readFormString,
+  requireStaffCapability,
+  runAdminAction,
+  safeAdminReturnPath,
+} from "./action-helpers";
+
+export async function decideApprovalRequestAction(formData: FormData) {
+  await runAdminAction({
+    returnTo: safeAdminReturnPath(formData, "/admin/approvals"),
+    run: async () => {
+      const context = await requireStaffCapability("approvals.read", {
+        sensitive: true,
+      });
+      const decision = readFormString(formData, "decision");
+      if (decision !== "approved" && decision !== "rejected") {
+        throw new ApplicationError(
+          applicationErrorCodes.validation,
+          "Choose approve or reject.",
+        );
+      }
+      const runtime = await getPlatformOperationsRuntime();
+      const request = await decideApproval(
+        {
+          requestId: readFormString(formData, "requestId"),
+          decision,
+          approverUserId: context.actorUserId,
+          note: readFormOptionalString(formData, "note") ?? undefined,
+        },
+        runtime.approvalDeps,
+      );
+      await runtime.recordAudit({
+        actorId: context.actorUserId,
+        actorKind: "user",
+        action: `approval.${request.status}`,
+        resourceType: "approval_request",
+        resourceId: request.id,
+        outcome: "success",
+        reason: `Approval request ${request.status} for ${request.actionType}.`,
+      });
+      return `Approval request ${request.status}.`;
+    },
+  });
+}
+
+export async function requestPrivilegedAccessAction(formData: FormData) {
+  await runAdminAction({
+    returnTo: safeAdminReturnPath(formData, "/admin/approvals"),
+    run: async () => {
+      const context = await requireStaffCapability("privileged_access.request");
+      const category = readFormString(formData, "category");
+      const hours = readFormInt(formData, "durationHours") ?? 1;
+      if (!["A", "B", "C", "D", "E", "F"].includes(category)) {
+        throw new ApplicationError(
+          applicationErrorCodes.validation,
+          "Choose an approved learner-data category.",
+        );
+      }
+      const runtime = await getPlatformOperationsRuntime();
+      const { request } = await requestPrivilegedLearnerDataAccess(
+        {
+          requestedByUserId: context.actorUserId,
+          recipientUserId: readFormString(formData, "recipientUserId"),
+          category: category as "A" | "B" | "C" | "D" | "E" | "F",
+          caseId: readFormOptionalString(formData, "caseId"),
+          durationMs: Math.max(1, hours) * 60 * 60 * 1000,
+          reason: readFormString(formData, "reason"),
+        },
+        runtime.privilegedDeps,
+      );
+      await runtime.recordAudit({
+        actorId: context.actorUserId,
+        actorKind: "user",
+        action: "privileged_access.requested",
+        resourceType: "approval_request",
+        resourceId: request.id,
+        outcome: "success",
+        reason: `Privileged access requested for Category ${category}.`,
+      });
+      return "Privileged access request submitted for independent approval.";
+    },
+  });
+}
+
+export async function decidePrivilegedAccessAction(formData: FormData) {
+  await runAdminAction({
+    returnTo: safeAdminReturnPath(formData, "/admin/approvals"),
+    run: async () => {
+      const context = await requireStaffCapability("approvals.read", {
+        sensitive: true,
+      });
+      const decision = readFormString(formData, "decision");
+      if (decision !== "approved" && decision !== "rejected") {
+        throw new ApplicationError(
+          applicationErrorCodes.validation,
+          "Choose approve or reject.",
+        );
+      }
+      const runtime = await getPlatformOperationsRuntime();
+      const request = await decidePrivilegedLearnerDataAccess(
+        {
+          requestId: readFormString(formData, "requestId"),
+          decision,
+          approverUserId: context.actorUserId,
+          note: readFormOptionalString(formData, "note") ?? undefined,
+        },
+        runtime.privilegedDeps,
+      );
+      await runtime.recordAudit({
+        actorId: context.actorUserId,
+        actorKind: "user",
+        action: `approval.${request.status}`,
+        resourceType: "approval_request",
+        resourceId: request.id,
+        outcome: "success",
+        reason: `Privileged learner-data access ${request.status}.`,
+      });
+      return `Privileged access request ${request.status}.`;
+    },
+  });
+}
+
+export async function executePrivilegedAccessGrantAction(formData: FormData) {
+  await runAdminAction({
+    returnTo: safeAdminReturnPath(formData, "/admin/approvals"),
+    run: async () => {
+      const context = await requireStaffCapability(
+        "privileged_access.request",
+        { sensitive: true },
+      );
+      const runtime = await getPlatformOperationsRuntime();
+      const grant = await executePrivilegedLearnerDataAccessGrant(
+        {
+          approvalRequestId: readFormString(formData, "approvalRequestId"),
+          executorUserId: context.actorUserId,
+        },
+        runtime.privilegedDeps,
+      );
+      await runtime.recordAudit({
+        actorId: context.actorUserId,
+        actorKind: "user",
+        action: "privileged_access.granted",
+        resourceType: "privileged_access_grant",
+        resourceId: grant.id,
+        outcome: "success",
+        reason: `Privileged learner-data access granted: Category ${grant.category}, view only, expires ${grant.expiresAt.toISOString()}.`,
+      });
+      await runtime.recordAudit({
+        actorId: context.actorUserId,
+        actorKind: "user",
+        action: "approval.executed",
+        resourceType: "approval_request",
+        resourceId: grant.approvalRequestId,
+        outcome: "success",
+        reason:
+          "Privileged learner-data access approval executed for the named recipient.",
+      });
+      return "The time-bound privileged access grant is active for the named recipient.";
+    },
+  });
+}
+
+export async function revokePrivilegedAccessGrantAction(formData: FormData) {
+  await runAdminAction({
+    returnTo: safeAdminReturnPath(formData, "/admin/approvals"),
+    run: async () => {
+      const context = await requireStaffCapability("approvals.read", {
+        sensitive: true,
+      });
+      const runtime = await getPlatformOperationsRuntime();
+      const grant = await revokePrivilegedAccessGrantById(
+        {
+          grantId: readFormString(formData, "grantId"),
+          revokedByUserId: context.actorUserId,
+          reason: readFormString(formData, "reason"),
+        },
+        runtime.privilegedDeps,
+      );
+      await runtime.recordAudit({
+        actorId: context.actorUserId,
+        actorKind: "user",
+        action: "privileged_access.revoked",
+        resourceType: "privileged_access_grant",
+        resourceId: grant.id,
+        outcome: "success",
+        reason: "Privileged learner-data access revoked.",
+      });
+      return "The privileged access grant was revoked.";
+    },
+  });
+}
+
+export async function recordPrivilegedAccessDeniedAction(formData: FormData) {
+  await runAdminAction({
+    returnTo: safeAdminReturnPath(formData, "/admin/approvals"),
+    run: async () => {
+      const context = await requireStaffCapability("approvals.read");
+      const runtime = await getPlatformOperationsRuntime();
+      await runtime.recordAudit({
+        actorId: context.actorUserId,
+        actorKind: "user",
+        action: "privileged_access.denied",
+        resourceType: "privileged_access_grant",
+        resourceId: readFormString(formData, "grantId") || "unspecified",
+        outcome: "denied",
+        reason:
+          "Privileged learner-data access denied by server-side revalidation.",
+      });
+      return "The denied access attempt was recorded for review.";
+    },
+  });
+}
+
+export async function invokeEmergencyAccessAction(formData: FormData) {
+  await runAdminAction({
+    returnTo: safeAdminReturnPath(formData, "/admin/approvals"),
+    run: async () => {
+      const context = await requireStaffCapability("emergency_access.invoke", {
+        sensitive: true,
+      });
+      const category = readFormString(formData, "category");
+      const minutes = readFormInt(formData, "durationMinutes") ?? 60;
+      if (!["A", "B", "C", "D", "E"].includes(category)) {
+        throw new ApplicationError(
+          applicationErrorCodes.validation,
+          "Choose an approved emergency data category (Category F is prohibited).",
+        );
+      }
+      const runtime = await getPlatformOperationsRuntime();
+      const grant = await invokeEmergencyAccess(
+        {
+          invokerUserId: context.actorUserId,
+          recipientUserId: readFormString(formData, "recipientUserId"),
+          category: category as "A" | "B" | "C" | "D" | "E",
+          caseId: readFormOptionalString(formData, "caseId"),
+          durationMs: Math.min(Math.max(1, minutes), 240) * 60 * 1000,
+          reason: readFormString(formData, "reason"),
+          scope: readFormString(formData, "scope"),
+        },
+        runtime.privilegedDeps,
+      );
+      await runtime.recordAudit({
+        actorId: context.actorUserId,
+        actorKind: "user",
+        action: "emergency_access.invoked",
+        resourceType: "emergency_access_grant",
+        resourceId: grant.id,
+        outcome: "success",
+        reason: `Emergency access invoked for Category ${grant.category}; retrospective review due ${grant.retrospectiveReview.dueAt.toISOString()}.`,
+      });
+      return "Emergency access recorded. Independent retrospective review is due within 24 hours.";
+    },
+  });
+}
+
+export async function reviewEmergencyAccessAction(formData: FormData) {
+  await runAdminAction({
+    returnTo: safeAdminReturnPath(formData, "/admin/approvals"),
+    run: async () => {
+      const context = await requireStaffCapability("emergency_access.review", {
+        sensitive: true,
+      });
+      const decision = readFormString(formData, "decision");
+      if (!["upheld", "modified", "overturned"].includes(decision)) {
+        throw new ApplicationError(
+          applicationErrorCodes.validation,
+          "Choose the retrospective review outcome.",
+        );
+      }
+      const runtime = await getPlatformOperationsRuntime();
+      const grant = await reviewEmergencyAccessById(
+        {
+          grantId: readFormString(formData, "grantId"),
+          reviewerUserId: context.actorUserId,
+          decision: decision as "upheld" | "modified" | "overturned",
+          notes: readFormString(formData, "notes"),
+        },
+        runtime.privilegedDeps,
+      );
+      await runtime.recordAudit({
+        actorId: context.actorUserId,
+        actorKind: "user",
+        action: "emergency_access.reviewed",
+        resourceType: "emergency_access_grant",
+        resourceId: grant.id,
+        outcome: "success",
+        reason: `Emergency access retrospective review: ${decision}.`,
+      });
+      return "The retrospective review was recorded.";
+    },
+  });
+}
+
+export async function revokeEmergencyAccessAction(formData: FormData) {
+  await runAdminAction({
+    returnTo: safeAdminReturnPath(formData, "/admin/approvals"),
+    run: async () => {
+      const context = await requireStaffCapability("emergency_access.invoke", {
+        sensitive: true,
+      });
+      const runtime = await getPlatformOperationsRuntime();
+      const grant = await revokeEmergencyAccessById(
+        {
+          grantId: readFormString(formData, "grantId"),
+          revokedByUserId: context.actorUserId,
+          reason: readFormString(formData, "reason"),
+        },
+        runtime.privilegedDeps,
+      );
+      await runtime.recordAudit({
+        actorId: context.actorUserId,
+        actorKind: "user",
+        action: "emergency_access.revoked",
+        resourceType: "emergency_access_grant",
+        resourceId: grant.id,
+        outcome: "success",
+        reason: "Emergency access revoked.",
+      });
+      return "The emergency access grant was revoked.";
+    },
+  });
+}

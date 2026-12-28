@@ -19,15 +19,37 @@ import {
   removeCredentialClaim,
   updateCredentialClaimVerification,
 } from "@/server/modules/credentials";
+import {
+  resolveStaffCapabilities,
+  StaffMongoRepository,
+  StaticStaffPermissionCatalog,
+} from "@/server/modules/platform-operations";
 import { getLearningDeliveryRuntime } from "./learning-delivery";
 
-function createDenyAllAdministrationGate(): CredentialAdministrationGate {
+/**
+ * Phase 14A credential administration gate: only an active staff member whose
+ * effective capabilities include `credentials.manage` (and MFA-assured session
+ * enforced at the action boundary) may change a VocaClin completion record.
+ */
+function createStaffAdministrationGate(
+  database: Awaited<ReturnType<typeof getDatabase>>,
+): CredentialAdministrationGate {
+  const staff = new StaffMongoRepository(database);
+  const catalog = new StaticStaffPermissionCatalog();
   return {
-    async authorize() {
-      return Object.freeze({
-        allowed: false,
-        reason: "Credential administration is not authorized in this release.",
+    async authorize(input) {
+      const resolved = await resolveStaffCapabilities(input.actorUserId, {
+        staff,
+        catalog,
       });
+      if (!resolved.capabilityCodes.includes("credentials.manage")) {
+        return Object.freeze({
+          allowed: false,
+          reason:
+            "Only authorized credential administrators may perform this operation.",
+        });
+      }
+      return Object.freeze({ allowed: true });
     },
   };
 }
@@ -57,7 +79,7 @@ export async function getCredentialsRuntime() {
     listCompletedForLearner: (learnerUserId) =>
       learning.listCompletedCourseCompletionEvidence(learnerUserId),
   };
-  const administrationGate = createDenyAllAdministrationGate();
+  const administrationGate = createStaffAdministrationGate(database);
   const verificationGate = createDenyAllVerificationGate();
 
   return {

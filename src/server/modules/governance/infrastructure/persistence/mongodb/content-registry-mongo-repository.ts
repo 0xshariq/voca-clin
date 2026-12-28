@@ -68,6 +68,16 @@ export class ContentRegistryMongoRepository
     return document ? toContentRecord(document) : null;
   }
 
+  /** Bounded governance listing used by the Platform Operations workspace. */
+  async listRecent(limit = 100): Promise<readonly ContentRecord[]> {
+    const documents = await this.collection
+      .find({}, { session: this.session })
+      .sort({ updatedAt: -1 })
+      .limit(Math.max(1, Math.min(200, limit)))
+      .toArray();
+    return documents.map(toContentRecord);
+  }
+
   async updateStatus(input: {
     id: string;
     expectedStatus: ContentRecord["status"];

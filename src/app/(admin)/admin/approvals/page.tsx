@@ -1,0 +1,391 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { Badge } from "@/components/vocaclin/badge";
+import { PageHeading } from "@/components/vocaclin/page-heading";
+import { AdminAccessState } from "@/features/admin/components/admin-access-state";
+import { AdminFeedback } from "@/features/admin/components/admin-feedback";
+import { AdminShell } from "@/features/admin/components/admin-shell";
+import {
+  AdminEmpty,
+  AdminKeyValues,
+  AdminSection,
+  formatDateTime,
+  labelize,
+  statusTone,
+} from "@/features/admin/components/admin-ui";
+import {
+  invokeEmergencyAccessAction,
+  requestPrivilegedAccessAction,
+  reviewEmergencyAccessAction,
+} from "@/server/actions/admin/governance-actions";
+import { getPlatformOperationsRuntime } from "@/server/application/composition/platform-operations";
+import { evaluateCurrentStaffAccess } from "@/server/application/composition/staff-access";
+import {
+  approvalActionPolicies,
+  getApprovalRequestState,
+  learnerDataCategoryPolicies,
+} from "@/server/modules/platform-operations";
+
+export const metadata: Metadata = {
+  title: "Approval Center | Platform Operations | VocaClin",
+  description:
+    "Independent two-person approval requests, privileged learner-data access and emergency access review.",
+};
+
+export const instant = false;
+
+export default async function ApprovalCenterPage(
+  props: PageProps<"/admin/approvals">,
+) {
+  const searchParams = await props.searchParams;
+  const context = await evaluateCurrentStaffAccess("approvals.read");
+  if (context.outcome.status !== "authorized") {
+    return (
+      <AdminAccessState
+        outcome={context.outcome}
+        signInRedirectPath="/admin/approvals"
+      />
+    );
+  }
+  const capabilities = context.permissions.map((permission) => permission.code);
+  const has = (code: string) => capabilities.includes(code);
+  const runtime = await getPlatformOperationsRuntime();
+  const now = new Date();
+  const [requests, grants, emergencyGrants] = await Promise.all([
+    runtime.approvals.list(),
+    runtime.privilegedAccess.listGrants(),
+    runtime.privilegedAccess.listEmergencyGrants(),
+  ]);
+
+  return (
+    <AdminShell
+      activeLabel="Approval Center"
+      activePath="/admin/approvals"
+      capabilities={capabilities}
+      sessionStartedAtIso={
+        context.outcome.actor.sessionStartedAt?.toISOString() ?? null
+      }
+    >
+      <PageHeading
+        description="Two-person control: an authorized requester and one separate, independently authorized approver. Requesting, deciding and executing are separate steps."
+        title="Approval Center"
+      />
+      <AdminFeedback searchParams={searchParams} />
+
+      <div className="grid gap-6">
+        <AdminSection
+          description="Requests keep their 72-hour validity. Expired requests cannot be approved, executed or silently renewed."
+          title="Approval requests"
+        >
+          {requests.length === 0 ? (
+            <AdminEmpty>No approval requests are recorded.</AdminEmpty>
+          ) : (
+            <ul className="grid gap-3">
+              {requests.map((request) => {
+                const state = getApprovalRequestState(request, now);
+                return (
+                  <li
+                    className="rounded-lg border border-border px-3 py-3"
+                    key={request.id}
+                  >
+                    <div className="flex flex-wrap items-start justify-between gap-2">
+                      <Link
+                        className="font-semibold text-brand-teal hover:underline"
+                        href={`/admin/approvals/${request.id}`}
+                      >
+                        {request.summary}
+                      </Link>
+                      <Badge tone={statusTone(state)}>{labelize(state)}</Badge>
+                    </div>
+                    <p className="mt-1 text-xs text-muted-foreground">
+                      {approvalActionPolicies[request.actionType].label} ·
+                      Requested {formatDateTime(request.createdAt)} · Expires{" "}
+                      {formatDateTime(request.expiresAt)}
+                    </p>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </AdminSection>
+
+        {has("privileged_access.request") ? (
+          <AdminSection
+            description="Category A–E data is view-only, time-bound and limited to the named recipient. Category F is unavailable in Release 1."
+            title="Privileged learner-data access request"
+          >
+            <form action={requestPrivilegedAccessAction} className="grid gap-4">
+              <input name="returnTo" type="hidden" value="/admin/approvals" />
+              <div className="grid gap-4 sm:grid-cols-2">
+                <label className="grid gap-1 text-sm">
+                  Recipient staff user ID
+                  <input
+                    className="h-10 rounded-lg border border-input bg-background px-3"
+                    name="recipientUserId"
+                    required
+                  />
+                </label>
+                <label className="grid gap-1 text-sm">
+                  Data category
+                  <select
+                    className="h-10 rounded-lg border border-input bg-background px-3"
+                    name="category"
+                  >
+                    {Object.values(learnerDataCategoryPolicies).map(
+                      (policy) => (
+                        <option
+                          disabled={policy.unavailableInRelease1}
+                          key={policy.category}
+                          value={policy.category}
+                        >
+                          {policy.category} — {policy.classification}
+                          {policy.unavailableInRelease1 ? " (unavailable)" : ""}
+                        </option>
+                      ),
+                    )}
+                  </select>
+                </label>
+                <label className="grid gap-1 text-sm">
+                  Case ID (required for C–E)
+                  <input
+                    className="h-10 rounded-lg border border-input bg-background px-3"
+                    name="caseId"
+                  />
+                </label>
+                <label className="grid gap-1 text-sm">
+                  Duration (hours, shortest required)
+                  <input
+                    className="h-10 rounded-lg border border-input bg-background px-3"
+                    defaultValue="1"
+                    min="1"
+                    name="durationHours"
+                    required
+                    type="number"
+                  />
+                </label>
+              </div>
+              <label className="grid gap-1 text-sm">
+                Reason
+                <textarea
+                  className="rounded-lg border border-input bg-background px-3 py-2"
+                  name="reason"
+                  required
+                  rows={2}
+                />
+              </label>
+              <button
+                className="min-h-10 w-fit rounded-lg bg-brand-teal px-4 text-sm font-semibold text-white"
+                type="submit"
+              >
+                Submit for independent approval
+              </button>
+            </form>
+          </AdminSection>
+        ) : null}
+
+        <div className="grid gap-6 md:grid-cols-2">
+          <AdminSection
+            description="Active and historical time-bound grants. Access is revalidated on every protected request."
+            title="Privileged access grants"
+          >
+            {grants.length === 0 ? (
+              <AdminEmpty>No privileged access grants are recorded.</AdminEmpty>
+            ) : (
+              <ul className="grid gap-3">
+                {grants.map((grant) => (
+                  <li
+                    className="rounded-lg border border-border px-3 py-2"
+                    key={grant.id}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <Link
+                        className="font-semibold text-brand-teal hover:underline"
+                        href={`/admin/approvals/${grant.approvalRequestId}`}
+                      >
+                        Category {grant.category} · view only
+                      </Link>
+                      <Badge tone={statusTone(grant.status)}>
+                        {grant.status}
+                      </Badge>
+                    </div>
+                    <p className="mt-1 text-xs text-muted-foreground">
+                      Recipient {grant.recipientUserId} · expires{" "}
+                      {formatDateTime(grant.expiresAt)}
+                    </p>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </AdminSection>
+
+          <AdminSection
+            description="Exceptional access limited to 4 hours with an independent retrospective review due within 24 hours."
+            title="Emergency access"
+          >
+            {emergencyGrants.length === 0 ? (
+              <AdminEmpty>
+                No emergency access invocations are recorded.
+              </AdminEmpty>
+            ) : (
+              <ul className="grid gap-3">
+                {emergencyGrants.map((grant) => (
+                  <li
+                    className="rounded-lg border border-border px-3 py-2"
+                    key={grant.id}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-semibold">
+                        Category {grant.category} for {grant.recipientUserId}
+                      </span>
+                      <Badge tone={statusTone(grant.status)}>
+                        {grant.status}
+                      </Badge>
+                    </div>
+                    <div className="mt-2">
+                      <AdminKeyValues
+                        entries={[
+                          ["Invoker", grant.invokerUserId],
+                          ["Expires", formatDateTime(grant.expiresAt)],
+                          [
+                            "Retrospective review",
+                            `${labelize(grant.retrospectiveReview.status)}${
+                              grant.retrospectiveReview.decision
+                                ? ` — ${grant.retrospectiveReview.decision}`
+                                : ""
+                            }`,
+                          ],
+                          [
+                            "Review due",
+                            formatDateTime(grant.retrospectiveReview.dueAt),
+                          ],
+                        ]}
+                      />
+                    </div>
+                    {grant.retrospectiveReview.status === "pending" &&
+                    has("emergency_access.review") ? (
+                      <form
+                        action={reviewEmergencyAccessAction}
+                        className="mt-3 grid gap-2"
+                      >
+                        <input
+                          name="returnTo"
+                          type="hidden"
+                          value="/admin/approvals"
+                        />
+                        <input name="grantId" type="hidden" value={grant.id} />
+                        <select
+                          aria-label="Retrospective review outcome"
+                          className="h-9 rounded-lg border border-input bg-background px-3 text-sm"
+                          name="decision"
+                        >
+                          <option value="upheld">Upheld</option>
+                          <option value="modified">Modified</option>
+                          <option value="overturned">Overturned</option>
+                        </select>
+                        <textarea
+                          aria-label="Review notes"
+                          className="rounded-lg border border-input bg-background px-3 py-2 text-sm"
+                          name="notes"
+                          placeholder="Documented review notes"
+                          required
+                          rows={2}
+                        />
+                        <button
+                          className="min-h-9 w-fit rounded-lg bg-brand-teal px-3 text-sm font-semibold text-white"
+                          type="submit"
+                        >
+                          Record retrospective review
+                        </button>
+                      </form>
+                    ) : null}
+                  </li>
+                ))}
+              </ul>
+            )}
+            {has("emergency_access.invoke") ? (
+              <details className="mt-4 rounded-lg border border-border p-3">
+                <summary className="cursor-pointer text-sm font-semibold">
+                  Invoke emergency access for another staff member
+                </summary>
+                <form
+                  action={invokeEmergencyAccessAction}
+                  className="mt-3 grid gap-3"
+                >
+                  <input
+                    name="returnTo"
+                    type="hidden"
+                    value="/admin/approvals"
+                  />
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <label className="grid gap-1 text-sm">
+                      Recipient user ID (not yourself)
+                      <input
+                        className="h-9 rounded-lg border border-input bg-background px-3"
+                        name="recipientUserId"
+                        required
+                      />
+                    </label>
+                    <label className="grid gap-1 text-sm">
+                      Category (F prohibited)
+                      <select
+                        className="h-9 rounded-lg border border-input bg-background px-3"
+                        name="category"
+                      >
+                        {["A", "B", "C", "D", "E"].map((category) => (
+                          <option key={category} value={category}>
+                            {category}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <label className="grid gap-1 text-sm">
+                      Case ID (required for C–E)
+                      <input
+                        className="h-9 rounded-lg border border-input bg-background px-3"
+                        name="caseId"
+                      />
+                    </label>
+                    <label className="grid gap-1 text-sm">
+                      Duration (minutes, max 240)
+                      <input
+                        className="h-9 rounded-lg border border-input bg-background px-3"
+                        defaultValue="60"
+                        max="240"
+                        min="1"
+                        name="durationMinutes"
+                        type="number"
+                      />
+                    </label>
+                  </div>
+                  <label className="grid gap-1 text-sm">
+                    Minimum necessary scope
+                    <input
+                      className="h-9 rounded-lg border border-input bg-background px-3"
+                      name="scope"
+                      required
+                    />
+                  </label>
+                  <label className="grid gap-1 text-sm">
+                    Mandatory reason
+                    <textarea
+                      className="rounded-lg border border-input bg-background px-3 py-2"
+                      name="reason"
+                      required
+                      rows={2}
+                    />
+                  </label>
+                  <button
+                    className="min-h-9 w-fit rounded-lg bg-coral px-3 text-sm font-semibold text-white"
+                    type="submit"
+                  >
+                    Invoke emergency access
+                  </button>
+                </form>
+              </details>
+            ) : null}
+          </AdminSection>
+        </div>
+      </div>
+    </AdminShell>
+  );
+}

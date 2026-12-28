@@ -12,7 +12,9 @@ export default clerkMiddleware(
       pathname === "/institution/invitations/accept";
 
     if (isWithinRoute(pathname, "/admin") && !isStaffSignIn) {
-      return new Response(null, { status: 404 });
+      // Authentication is required; staff authorization, MFA assurance and
+      // session limits are enforced server-side by each admin operation.
+      await auth.protect();
     }
 
     if (

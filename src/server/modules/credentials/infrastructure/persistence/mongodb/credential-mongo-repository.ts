@@ -118,6 +118,18 @@ export class CredentialMongoRepository implements CredentialRepository {
     return this.collection.countDocuments({});
   }
 
+  /** Bounded listing used by authorized credential administration only. */
+  async listRecent(
+    limit = 100,
+  ): Promise<readonly CourseCompletionCredential[]> {
+    const documents = await this.collection
+      .find({})
+      .sort({ issuedAt: -1, _id: -1 })
+      .limit(Math.max(1, Math.min(200, limit)))
+      .toArray();
+    return Object.freeze(documents.map(toCredential));
+  }
+
   async listHistory(
     credentialId: string,
   ): Promise<readonly CredentialHistoryEvent[]> {

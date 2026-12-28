@@ -60,6 +60,16 @@ export class OrganizationMongoRepository {
       .toArray();
     return documents.map(toOrganization);
   }
+
+  /** Bounded platform administration listing used by Platform Operations. */
+  async listAll(limit = 100): Promise<readonly Organization[]> {
+    const documents = await this.collection
+      .find({})
+      .sort({ createdAt: -1 })
+      .limit(Math.max(1, Math.min(200, limit)))
+      .toArray();
+    return documents.map(toOrganization);
+  }
 }
 
 function toOrganization(document: OrganizationDocument): Organization {

@@ -2,6 +2,7 @@ import type { MongoMigration } from "@/server/infrastructure/persistence/mongodb
 import { authIdentitiesCollection } from "./auth-identity-mongo-repository";
 import { clerkWebhookReceiptsCollection } from "./clerk-webhook-receipt-mongo-repository";
 import { identitySubjectStatesCollection } from "./identity-subject-state-mongo-repository";
+import { meaningfulActivityCollection } from "./meaningful-activity-mongo-repository";
 
 export const identityAccessMigrations: readonly MongoMigration[] = [
   {
@@ -37,6 +38,18 @@ export const identityAccessMigrations: readonly MongoMigration[] = [
         .createIndex(
           { provider: 1, subjectId: 1 },
           { unique: true, name: "unique_provider_subject_state" },
+        );
+    },
+  },
+  {
+    version: "2026-12-28-identity-access-003",
+    description: "Track meaningful session activity per user session",
+    async up(database) {
+      await database
+        .collection(meaningfulActivityCollection)
+        .createIndex(
+          { userId: 1, sessionId: 1 },
+          { unique: true, name: "unique_session_meaningful_activity" },
         );
     },
   },
