@@ -231,7 +231,7 @@ function PublicFooter() {
           </div>
           <div className="footer-link-group">
             <h3>Contact</h3>
-            <a href="mailto:hello@vocaclin.com">hello@vocaclin.com</a>
+            <Link href="/discovery/search">Search learning resources</Link>
             <span>Privacy notice</span>
             <span>Terms of use</span>
           </div>

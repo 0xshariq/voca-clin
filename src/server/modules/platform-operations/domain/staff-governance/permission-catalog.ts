@@ -262,6 +262,20 @@ export const staffPermissionDefinitions = [
     true,
   ),
   definition(
+    "enquiries.handle",
+    "write",
+    "operations",
+    "Handle authorized institutional enquiries.",
+    true,
+  ),
+  definition(
+    "enquiries.assign",
+    "write",
+    "operations",
+    "Assign institutional enquiries.",
+    true,
+  ),
+  definition(
     "operations.read",
     "read",
     "operations",
@@ -336,6 +350,8 @@ export const staffRolePermissions: Readonly<
     "search.staff",
   ],
   platform_administrator: [
+    "enquiries.handle",
+    "enquiries.assign",
     "staff.read",
     "staff.manage",
     "access_review.manage",
@@ -391,6 +407,7 @@ export const staffRolePermissions: Readonly<
     "search.staff",
   ],
   support_specialist: [
+    "enquiries.handle",
     "approvals.request",
     "approvals.read",
     "privileged_access.request",

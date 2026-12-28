@@ -8,6 +8,8 @@ import { getOrganizationsRuntime } from "@/server/application/composition/organi
 import { resolveAuthenticatedActor } from "@/server/modules/identity-access";
 import { DeadlineDateFormatError } from "@/server/modules/organizations";
 import { createAssignmentSchema } from "@/shared/contracts/organizations/create-assignment";
+import { notifyAssignment } from "../../application/notifications/events";
+import { evaluateAssignmentReminders } from "../../application/notifications/run-reminders";
 import {
   parseDateOnlyField,
   parseOptionalAttemptLimit,
@@ -60,6 +62,8 @@ export async function publishOrganizationAssignmentAction(
   if (!result.ok) redirect(`${location}&error=${result.error}`);
   revalidatePath("/institution/assignments");
   revalidatePath("/institution/reports");
+  if (result.changed)
+    await notifyAssignment(result.assignment, "assignment-published");
   redirect(`${location}&published=1`);
 }
 
@@ -84,6 +88,7 @@ export async function cancelOrganizationAssignmentAction(
   if (!result.ok) redirect(`${location}&error=${result.error}`);
   revalidatePath("/institution/assignments");
   revalidatePath("/institution/reports");
+  await evaluateAssignmentReminders(organizationId, assignmentId);
   redirect(`${location}&cancelled=1`);
 }
 
@@ -139,6 +144,8 @@ export async function updatePublishedAssignmentAction(
   if (!result.ok) redirect(`${location}&error=${result.error}`);
   revalidatePath("/institution/assignments");
   revalidatePath("/institution/reports");
+  if (result.changed)
+    await notifyAssignment(result.assignment, "assignment-updated");
   redirect(`${location}&updated=1`);
 }
 

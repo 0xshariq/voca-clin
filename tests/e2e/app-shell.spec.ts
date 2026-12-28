@@ -134,8 +134,8 @@ test("institution cohort and assignment workspaces require authentication", asyn
 test("private routes redirect members and keep staff pages closed", async ({
   page,
 }) => {
-  const adminResponse = await page.goto("/admin");
-  expect(adminResponse?.status()).toBe(404);
+  await page.goto("/admin");
+  await expect(page).toHaveURL(/\/sign-in\?redirect_url=/);
 
   await page.goto("/learn");
   await expect(page).toHaveURL(/\/sign-in\?redirect_url=/);

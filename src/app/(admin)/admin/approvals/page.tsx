@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Badge } from "@/components/vocaclin/badge";
+import { Button } from "@/components/vocaclin/button";
+import { Input } from "@/components/vocaclin/input";
 import { PageHeading } from "@/components/vocaclin/page-heading";
 import { AdminAccessState } from "@/features/admin/components/admin-access-state";
 import { AdminFeedback } from "@/features/admin/components/admin-feedback";
@@ -13,6 +15,7 @@ import {
   labelize,
   statusTone,
 } from "@/features/admin/components/admin-ui";
+import { requestDiscovery } from "@/server/actions/admin/discovery";
 import {
   invokeEmergencyAccessAction,
   requestPrivilegedAccessAction,
@@ -73,6 +76,48 @@ export default async function ApprovalCenterPage(
       <AdminFeedback searchParams={searchParams} />
 
       <div className="grid gap-6">
+        {has("content.governance") &&
+        context.outcome.actor.userId &&
+        (
+          await runtime.staff.findByUserId(context.outcome.actor.userId)
+        )?.roles.includes("content_academic_administrator") ? (
+          <AdminSection
+            title="Public discovery"
+            description="Request independent review for one published version."
+          >
+            <form
+              action={requestDiscovery}
+              className="grid gap-3 sm:grid-cols-2"
+            >
+              <label>
+                Resource type
+                <select className="block w-full rounded border p-2" name="kind">
+                  <option value="curriculum">Curriculum</option>
+                  <option value="learning">Activity</option>
+                  <option value="examinations">Examination</option>
+                </select>
+              </label>
+              <label htmlFor="discovery-resourceId">
+                Resource ID
+                <Input id="discovery-resourceId" name="resourceId" required />
+              </label>
+              <label htmlFor="discovery-version">
+                Version
+                <Input id="discovery-version" name="version" required />
+              </label>
+              <label htmlFor="discovery-reason">
+                Reason
+                <Input id="discovery-reason" name="reason" required />
+              </label>
+              <Button name="action" value="authorize" type="submit">
+                Request authorization
+              </Button>
+              <Button name="action" value="revoke" type="submit">
+                Request revocation
+              </Button>
+            </form>
+          </AdminSection>
+        ) : null}
         <AdminSection
           description="Requests keep their 72-hour validity. Expired requests cannot be approved, executed or silently renewed."
           title="Approval requests"

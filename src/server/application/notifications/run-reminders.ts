@@ -1,0 +1,120 @@
+import "server-only";
+import {
+  institutionParticipationStore,
+  listAttemptsForLearner,
+} from "../../modules/examinations";
+import { LearningEnrolmentMongoRepository } from "../../modules/learning";
+import { listTargetedLearnerUserIds } from "../../modules/organizations";
+import { getOrganizationsRuntime } from "../composition/organizations";
+import { getPlatformOperationsRuntime } from "../composition/platform-operations";
+import { NotificationStore } from "./notification-store";
+import { assignmentReminder, privilegedReminder } from "./reminders";
+
+export async function evaluateGrantReminders() {
+  const runtime = await getPlatformOperationsRuntime();
+  const store = new NotificationStore(runtime.database);
+  for (const grant of await runtime.privilegedAccess.listGrants()) {
+    const staff = await runtime.staff.findByUserId(grant.recipientUserId);
+    const caseStatus = grant.caseId
+      ? await runtime.privilegedDeps.caseStatusReader?.getCaseStatus(
+          grant.caseId,
+        )
+      : null;
+    const current = privilegedReminder({
+      grant,
+      at: new Date(),
+      activeStaff: staff?.status === "active",
+      caseStatus: caseStatus ?? null,
+    });
+    await store.reconcile(
+      grant.recipientUserId,
+      "access-expiring",
+      grant.id,
+      current,
+    );
+  }
+}
+
+export async function evaluateAssignmentReminders(
+  organizationId: string,
+  assignmentId: string,
+) {
+  const runtime = await getOrganizationsRuntime();
+  const store = new NotificationStore(runtime.database);
+  const assignment = await runtime.assignments.findByIdForTenant({
+    organizationId,
+    assignmentId,
+  });
+  const organization = await runtime.organizations.findByIdForTenant({
+    organizationId,
+  });
+  if (
+    !assignment ||
+    organization?.status !== "active" ||
+    assignment.status !== "published"
+  ) {
+    await store.invalidateAssignment(assignmentId);
+    return;
+  }
+  const targets = await listTargetedLearnerUserIds(
+    assignment,
+    runtime.participation,
+  );
+  await store.invalidateAssignment(assignmentId, targets);
+  const eligibility =
+    assignment.resource.module === "examinations"
+      ? await institutionParticipationStore(
+          runtime.database,
+        ).listForOrganization({ organizationId })
+      : [];
+  const enrolments = new LearningEnrolmentMongoRepository(runtime.database);
+  for (const learnerUserId of targets) {
+    const cohortIdsForLearner =
+      await runtime.cohortMemberships.listCohortsForUser({
+        organizationId,
+        userId: learnerUserId,
+      });
+    const at = new Date();
+    let completed = false;
+    let accessible = false;
+    if (assignment.resource.module === "curriculum") {
+      const record = (await enrolments.listForLearner(learnerUserId)).find(
+        (e) =>
+          e.context.kind === "institutional" &&
+          e.context.organizationId === organizationId &&
+          e.context.assignmentId === assignmentId,
+      );
+      completed = record?.status === "completed";
+      accessible = record?.status === "active";
+    } else {
+      accessible = eligibility.some(
+        (e) =>
+          e.learner === learnerUserId &&
+          e.assignmentId === assignmentId &&
+          !e.revokedAt &&
+          e.startsAt <= at &&
+          (!e.endsAt || at < e.endsAt),
+      );
+      completed = (
+        await listAttemptsForLearner(runtime.database, learnerUserId)
+      ).some(
+        (a) => a.assignmentId === assignmentId && a.status === "submitted",
+      );
+    }
+    const current = assignmentReminder({
+      assignment,
+      learnerUserId,
+      cohortIdsForLearner,
+      accessible,
+      completed,
+      at,
+      deadlineSetAt: assignment.deadlineSetAt ?? assignment.updatedAt,
+    });
+    await store.reconcile(
+      learnerUserId,
+      "assignment-due",
+      assignmentId,
+      current,
+    );
+  }
+}

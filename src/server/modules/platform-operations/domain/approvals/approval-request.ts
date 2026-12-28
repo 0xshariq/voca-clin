@@ -7,6 +7,7 @@ export const privilegedApprovalActionTypes = [
   "privileged_learner_data_access",
   "credential_status_change",
   "credential_correction",
+  "discovery_authorization",
   "content_publication",
   "content_unpublication_or_retirement",
   "enforcement_decision",
@@ -58,6 +59,13 @@ export const approvalActionPolicies: Readonly<
     label: "Credential correction",
     requiredRequesterCapability: "credentials.manage",
     requiredApproverCapability: "credentials.approve",
+    alwaysRequiresIndependentApproval: true,
+  },
+  discovery_authorization: {
+    actionType: "discovery_authorization",
+    label: "Exact-version discovery authorization",
+    requiredRequesterCapability: "content.governance",
+    requiredApproverCapability: "content.publish.approve",
     alwaysRequiresIndependentApproval: true,
   },
   content_publication: {

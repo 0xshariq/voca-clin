@@ -14,6 +14,10 @@ import {
   revokePrivilegedAccessGrantById,
 } from "@/server/modules/platform-operations";
 import {
+  notify,
+  notifyApprovers,
+} from "../../application/notifications/events";
+import {
   readFormInt,
   readFormOptionalString,
   readFormString,
@@ -55,6 +59,7 @@ export async function decideApprovalRequestAction(formData: FormData) {
         outcome: "success",
         reason: `Approval request ${request.status} for ${request.actionType}.`,
       });
+      await notify("approval-decision", request.requesterUserId, request.id);
       return `Approval request ${request.status}.`;
     },
   });
@@ -94,6 +99,7 @@ export async function requestPrivilegedAccessAction(formData: FormData) {
         outcome: "success",
         reason: `Privileged access requested for Category ${category}.`,
       });
+      await notifyApprovers(request);
       return "Privileged access request submitted for independent approval.";
     },
   });
@@ -132,6 +138,7 @@ export async function decidePrivilegedAccessAction(formData: FormData) {
         outcome: "success",
         reason: `Privileged learner-data access ${request.status}.`,
       });
+      await notify("approval-decision", request.requesterUserId, request.id);
       return `Privileged access request ${request.status}.`;
     },
   });

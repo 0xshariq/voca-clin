@@ -39,3 +39,7 @@ Run `pnpm test:database` with `MONGODB_URI` pointed at a development Atlas deplo
 ## Phase 10
 
 See [the examination operations record](../decisions/phase-10-examinations.md#operations) before any authorized use of the migration or one-batch worker commands. Both write to MongoDB. Automated database checks use disposable test databases. Production scheduling and eligibility issuance are not configured.
+
+## Phase 14B
+
+The code-only migration command pnpm db:migrate:phase14b requires PHASE14B_MIGRATION_ENVIRONMENT=test, PHASE14B_TEST_URI pointing to a dedicated loopback MongoDB instance and PHASE14B_TEST_DATABASE matching vc_test_ plus 26 lowercase hexadecimal digits. Persistent execution remains unauthorized. Authenticated browser coverage requires isolated Clerk learner, multi-institution member, CAA, independent approver, PA, assigned and unassigned SS accounts with approved staff MFA and fresh reauthentication.

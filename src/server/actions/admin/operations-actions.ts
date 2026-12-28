@@ -24,6 +24,7 @@ import {
   setOperationalWorkItemDueDate,
   submitOperationalProcedureDraft,
 } from "@/server/modules/platform-operations";
+import { notify } from "../../application/notifications/events";
 import {
   readFormDate,
   readFormInt,
@@ -127,6 +128,12 @@ export async function assignWorkItemAction(formData: FormData) {
         outcome: "success",
         reason: "Operational work item assigned or handed off.",
       });
+      if (item.assignedUserId)
+        await notify(
+          "queue-handoff",
+          item.assignedUserId,
+          `${item.id}:${item.revision}`,
+        );
       return "The task assignment was recorded.";
     },
   });

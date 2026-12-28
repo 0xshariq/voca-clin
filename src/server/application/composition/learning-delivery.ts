@@ -451,6 +451,7 @@ export async function getLearningDeliveryRuntime() {
   };
 
   return {
+    getDeliverableCurriculum,
     activityAttempts: attempts,
     enrolments,
     entitlements,

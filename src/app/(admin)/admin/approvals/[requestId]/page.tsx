@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { Button } from "@/components/vocaclin/button";
 import { PageHeading } from "@/components/vocaclin/page-heading";
 import { AdminAccessState } from "@/features/admin/components/admin-access-state";
 import { AdminFeedback } from "@/features/admin/components/admin-feedback";
@@ -13,6 +14,7 @@ import {
   statusTone,
 } from "@/features/admin/components/admin-ui";
 import { executeCredentialApprovalAction } from "@/server/actions/admin/credentials-admin-actions";
+import { executeDiscovery } from "@/server/actions/admin/discovery";
 import {
   decideApprovalRequestAction,
   executePrivilegedAccessGrantAction,
@@ -176,6 +178,14 @@ export default async function ApprovalRequestPage(
           </AdminSection>
         ) : null}
 
+        {state === "approved" &&
+        request.actionType === "discovery_authorization" &&
+        actorUserId === request.requesterUserId ? (
+          <form action={executeDiscovery}>
+            <input type="hidden" name="requestId" value={request.id} />
+            <Button type="submit">Apply approved discovery change</Button>
+          </form>
+        ) : null}
         {state === "approved" ? (
           <AdminSection
             description="Approval alone never executes the operation. Execution validates the exact approved action, target, version, scope and current permissions, and prevents replay."

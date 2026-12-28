@@ -24,6 +24,26 @@ export class ApprovalMongoRepository implements ApprovalRepository {
     return document ? toApprovalRequest(document) : null;
   }
 
+  async latestDiscovery(
+    targetType: string,
+    targetId: string,
+    targetVersion: string,
+  ) {
+    const document = await this.database
+      .collection<ApprovalDocument>(approvalRequestsCollection)
+      .findOne(
+        {
+          actionType: "discovery_authorization",
+          status: "executed",
+          targetType,
+          targetId,
+          targetVersion,
+        },
+        { sort: { executedAt: -1, _id: -1 } },
+      );
+    return document ? toApprovalRequest(document) : null;
+  }
+
   async list(): Promise<readonly ApprovalRequest[]> {
     const documents = await this.database
       .collection<ApprovalDocument>(approvalRequestsCollection)

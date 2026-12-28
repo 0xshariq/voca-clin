@@ -12,10 +12,12 @@ import {
 } from "lucide-react";
 import type { ReactNode } from "react";
 import { AppBrand } from "@/components/shell/app-brand";
+import { ExperienceTools } from "@/components/shell/experience-tools";
 import { Card, CardContent } from "@/components/vocaclin/card";
 
 const links = [
   { href: "/learn", label: "Dashboard", icon: House },
+  { href: "/learn/search", label: "Explore learning", icon: BookOpen },
   { href: "/learn/courses", label: "Courses", icon: BookOpen },
   { href: "/learn/practice", label: "Practice", icon: ClipboardList },
   { href: "/learn/assessments", label: "Assessments", icon: ClipboardList },
@@ -50,6 +52,7 @@ export function LearnerLearningShell({
       </a>
       <header className="flex min-h-16 items-center justify-between border-b border-border bg-card px-5 lg:hidden">
         <AppBrand />
+        <ExperienceTools />
         <details className="relative">
           <summary className="flex size-11 cursor-pointer list-none items-center justify-center rounded-full bg-soft-teal text-brand-teal focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
             <Menu aria-hidden="true" />
@@ -81,8 +84,9 @@ export function LearnerLearningShell({
       </header>
 
       <div className="mx-auto flex min-h-screen max-w-[1600px]">
-        <aside className="sticky top-0 hidden h-screen w-64 shrink-0 flex-col border-r border-border bg-card px-5 py-5 lg:flex">
+        <aside className="sticky top-0 hidden h-screen overflow-auto w-64 shrink-0 flex-col border-r border-border bg-card px-5 py-5 lg:flex">
           <AppBrand />
+          <ExperienceTools />
           <nav
             aria-label="Learner navigation"
             className="mt-10 flex flex-col gap-2"

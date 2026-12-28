@@ -25,6 +25,7 @@ export type OrganizationAssignment = Readonly<{
   createdAt: Date;
   updatedAt: Date;
   publishedAt: Date | null;
+  deadlineSetAt?: Date | null;
   cancelledAt: Date | null;
 }>;
 
@@ -218,6 +219,9 @@ export function updatePublishedOrganizationAssignment(
       description,
       cohortIds,
       ...schedule,
+      deadlineSetAt: sameTime(schedule.dueAt, assignment.dueAt)
+        ? assignment.deadlineSetAt
+        : edit.at,
       revision: assignment.revision + 1,
       updatedAt: edit.at,
     }),

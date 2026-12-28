@@ -108,7 +108,7 @@ async function InstitutionWorkspaceList({
       {organizations.length ? (
         <ul className="grid list-none gap-4 p-0 md:grid-cols-2">
           {organizations
-            .filter(({ organization }) => organization)
+            .filter(({ organization }) => organization?.status === "active")
             .map(({ membership, organization }) =>
               organization ? (
                 <li
