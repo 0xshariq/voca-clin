@@ -20,6 +20,7 @@ import {
   triageTrustSafetyReport,
   trustSafetyReportCategories,
 } from "@/server/modules/trust-safety";
+import { notify } from "../../application/notifications/events";
 import {
   readFormDate,
   readFormOptionalString,
@@ -206,6 +207,12 @@ export async function assignTrustSafetyCaseAction(formData: FormData) {
         outcome: "success",
         reason: "Case assigned to a lead investigator.",
       });
+      if (item.leadInvestigatorUserId)
+        await notify(
+          "case-assigned",
+          item.leadInvestigatorUserId,
+          `${item.id}:${item.revision}`,
+        );
       return "The case was assigned.";
     },
   });
@@ -434,6 +441,8 @@ export async function decideTrustSafetyAppealAction(formData: FormData) {
         outcome: "success",
         reason: `Appeal decided: ${outcome}.`,
       });
+      if (appeal.filedByKind === "learner")
+        await notify("appeal-outcome", appeal.filedByReference, appeal.id);
       return "The appeal decision was recorded.";
     },
   });

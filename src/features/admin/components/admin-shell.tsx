@@ -2,6 +2,7 @@ import { Menu } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { AppBrand } from "@/components/shell/app-brand";
+import { ExperienceTools } from "@/components/shell/experience-tools";
 import {
   type AdminNavigationItem,
   isAdminNavigationActive,
@@ -68,6 +69,7 @@ export function AdminShell({
       </a>
       <header className="sticky top-0 z-10 flex min-h-16 items-center justify-between border-b border-border bg-card px-4 lg:hidden">
         <AppBrand />
+        <ExperienceTools />
         <details className="relative">
           <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-lg border border-border px-3 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
             <Menu aria-hidden="true" />
@@ -85,6 +87,7 @@ export function AdminShell({
       <div className="mx-auto flex min-h-screen max-w-[1600px]">
         <aside className="hidden w-64 shrink-0 flex-col bg-admin-slate px-5 py-6 text-inverse-foreground lg:flex">
           <AppBrand tone="inverse" />
+          <ExperienceTools />
           <p className="mb-8 mt-3 font-heading text-lg font-semibold">
             Platform Operations
           </p>

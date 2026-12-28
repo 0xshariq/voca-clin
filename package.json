@@ -22,6 +22,7 @@
     "db:migrate:phase11": "node --conditions=react-server --import tsx scripts/migrate-phase11.ts",
     "db:migrate:phase12": "node --conditions=react-server --import tsx scripts/migrate-phase12.ts",
     "db:migrate:phase13": "node --conditions=react-server --import tsx scripts/migrate-phase13.ts",
+    "db:migrate:phase14b": "node --conditions=react-server --import tsx scripts/migrate-phase14b.ts",
     "db:migrate:phase14a": "node --conditions=react-server --import tsx scripts/migrate-phase14a.ts",
     "db:migrate:phase9": "node --conditions=react-server --import tsx scripts/migrate-phase9.ts"
   },

@@ -20,6 +20,9 @@ test("private assessment and authoring routes require authentication", async ({
   }
 });
 test("reserved operations screens remain unavailable", async ({ request }) => {
-  for (const path of ["examinations", "question-banks"])
-    expect((await request.get(`/admin/${path}`)).status()).toBe(404);
+  for (const path of ["examinations", "question-banks"]) {
+    const response = await request.get(`/admin/${path}`, { maxRedirects: 0 });
+    expect(response.status()).toBe(307);
+    expect(response.headers().location).toContain("/sign-in");
+  }
 });

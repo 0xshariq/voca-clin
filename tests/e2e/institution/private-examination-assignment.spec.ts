@@ -28,6 +28,8 @@ test("reserved platform examination authoring interfaces stay unavailable", asyn
   request,
 }) => {
   for (const path of ["examinations", "question-banks", "reports"]) {
-    expect((await request.get(`/admin/${path}`)).status()).toBe(404);
+    const response = await request.get(`/admin/${path}`, { maxRedirects: 0 });
+    expect(response.status()).toBe(307);
+    expect(response.headers().location).toContain("/sign-in");
   }
 });

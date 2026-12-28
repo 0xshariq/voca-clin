@@ -20,11 +20,65 @@ export const platformSettingsCollection = "vc_platform_setting_entries";
 
 type Stored<T> = Document & T & { _id: string };
 
+export type Enquiry = {
+  organisation: string;
+  country: string;
+  contact: string;
+  email: string;
+  message: string;
+  notes?: { at: Date; actor: string; text: string }[];
+};
 export class OperationsMongoRepository implements OperationsRepository {
   constructor(private readonly database: Db) {}
 
   private collection<T>(name: string) {
     return this.database.collection<Stored<T>>(name);
+  }
+
+  async insertEnquiry(item: WorkItem, enquiry: Enquiry) {
+    await this.collection<
+      WorkItem & {
+        enquiry: Enquiry;
+        privateNotes: NonNullable<Enquiry["notes"]>;
+      }
+    >(workItemsCollection).insertOne({
+      ...item,
+      _id: item.id,
+      enquiry,
+      privateNotes: [],
+    });
+  }
+
+  async listEnquiries(assignedUserId: string | null) {
+    const records = await this.collection<
+      WorkItem & {
+        enquiry: Enquiry;
+        privateNotes: NonNullable<Enquiry["notes"]>;
+      }
+    >(workItemsCollection)
+      .find({
+        enquiry: { $exists: true },
+        ...(assignedUserId ? { assignedUserId } : {}),
+      })
+      .sort({ createdAt: -1 })
+      .limit(50)
+      .toArray();
+    return records.map((record) => ({
+      item: workItemFromDocument(record),
+      enquiry: { ...record.enquiry, notes: record.privateNotes },
+    }));
+  }
+
+  async findEnquiry(id: string, assignedUserId: string | null) {
+    const record = await this.collection<WorkItem>(workItemsCollection).findOne(
+      {
+        _id: id,
+        enquiry: { $exists: true },
+        ...(assignedUserId ? { assignedUserId } : {}),
+      },
+      { projection: { enquiry: 0, privateNotes: 0 } },
+    );
+    return record ? workItemFromDocument(record) : null;
   }
 
   async insertWorkItem(item: WorkItem): Promise<void> {
@@ -56,6 +110,50 @@ export class OperationsMongoRepository implements OperationsRepository {
     return documents.map(workItemFromDocument);
   }
 
+  async saveEnquiryTask(
+    item: WorkItem,
+    expectedRevision: number,
+    note?: string,
+  ) {
+    const result = await this.database
+      .collection<
+        WorkItem & {
+          _id: string;
+          enquiry: Enquiry;
+          privateNotes: NonNullable<Enquiry["notes"]>;
+        }
+      >(workItemsCollection)
+      .updateOne(
+        {
+          _id: item.id,
+          revision: expectedRevision,
+          enquiry: { $exists: true },
+        },
+        {
+          ...(note
+            ? {
+                $push: {
+                  privateNotes: {
+                    at: item.updatedAt,
+                    actor: item.history.at(-1)?.actorUserId ?? "",
+                    text: note,
+                  },
+                },
+              }
+            : {}),
+          $set: {
+            status: item.status,
+            assignedUserId: item.assignedUserId,
+            assignedRole: item.assignedRole,
+            history: item.history,
+            revision: item.revision,
+            updatedAt: item.updatedAt,
+          },
+        },
+      );
+    return result.matchedCount === 1;
+  }
+
   async saveWorkItem(
     item: WorkItem,
     expectedRevision: number,
@@ -63,7 +161,7 @@ export class OperationsMongoRepository implements OperationsRepository {
     const result = await this.collection<WorkItem>(
       workItemsCollection,
     ).updateOne(
-      { _id: item.id, revision: expectedRevision },
+      { _id: item.id, revision: expectedRevision, enquiry: { $exists: false } },
       {
         $set: {
           title: item.title,

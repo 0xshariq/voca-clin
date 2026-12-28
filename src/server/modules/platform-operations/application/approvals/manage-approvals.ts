@@ -54,6 +54,16 @@ export async function requestApproval(
     catalog: dependencies.catalog,
     at: dependencies.now?.(),
   });
+  if (
+    input.actionType === "discovery_authorization" &&
+    (!resolved.staff?.roles.includes("content_academic_administrator") ||
+      !input.targetVersion?.trim())
+  ) {
+    throw new ApplicationError(
+      applicationErrorCodes.forbidden,
+      "Discovery requires a Content & Academic Admin and an exact version.",
+    );
+  }
   if (!resolved.capabilityCodes.includes(policy.requiredRequesterCapability)) {
     throw new ApplicationError(
       applicationErrorCodes.forbidden,
@@ -180,6 +190,15 @@ export async function verifyApprovalExecution(
       at: dependencies.now?.(),
     }),
   ]);
+  if (
+    request.actionType === "discovery_authorization" &&
+    !requester.staff?.roles.includes("content_academic_administrator")
+  ) {
+    throw new ApplicationError(
+      applicationErrorCodes.forbidden,
+      "The discovery requester is no longer authorized.",
+    );
+  }
   const validation = validateApprovalExecution({
     request,
     at: dependencies.now?.() ?? new Date(),

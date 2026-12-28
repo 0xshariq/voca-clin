@@ -7,6 +7,15 @@ export const metadata: Metadata = {
     "Explore VocaClin's approach to healthcare English learning for institutions.",
 };
 
-export default function EnquiryPage() {
-  return <InstitutionEnquiryPage />;
+export const instant = false;
+
+export default async function EnquiryPage({
+  searchParams,
+}: PageProps<"/institutions/enquiry">) {
+  const { status } = await searchParams;
+  return (
+    <InstitutionEnquiryPage
+      status={typeof status === "string" ? status : undefined}
+    />
+  );
 }

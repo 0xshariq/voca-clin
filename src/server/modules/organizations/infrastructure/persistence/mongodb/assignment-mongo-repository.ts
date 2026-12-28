@@ -32,6 +32,7 @@ type AssignmentDocument = Document & {
   createdAt: Date;
   updatedAt: Date;
   publishedAt?: Date | null;
+  deadlineSetAt?: Date | null;
   cancelledAt?: Date | null;
 };
 
@@ -129,6 +130,7 @@ export class AssignmentMongoRepository implements AssignmentRepository {
               learnerUserIds: [...assignment.learnerUserIds],
               availableFrom: assignment.availableFrom,
               dueAt: assignment.dueAt,
+              deadlineSetAt: assignment.deadlineSetAt ?? null,
               attemptLimit: assignment.attemptLimit,
               revision: assignment.revision,
               status: assignment.status,
@@ -229,6 +231,7 @@ function toDocument(a: OrganizationAssignment): AssignmentDocument {
     learnerUserIds: [...a.learnerUserIds],
     availableFrom: a.availableFrom,
     dueAt: a.dueAt,
+    deadlineSetAt: a.deadlineSetAt ?? null,
     attemptLimit: a.attemptLimit,
     revision: a.revision,
     createdByUserId: a.createdByUserId,
@@ -251,6 +254,7 @@ function toAssignment(d: AssignmentDocument): OrganizationAssignment {
     learnerUserIds: d.learnerUserIds,
     availableFrom: d.availableFrom ?? null,
     dueAt: d.dueAt ?? null,
+
     attemptLimit: d.attemptLimit ?? null,
     createdByUserId: d.createdByUserId,
     at: d.createdAt,
@@ -259,6 +263,7 @@ function toAssignment(d: AssignmentDocument): OrganizationAssignment {
     d.status === "active" ? "published" : d.status;
   return Object.freeze({
     ...base,
+    deadlineSetAt: d.deadlineSetAt ?? null,
     status,
     revision: d.revision ?? 0,
     updatedAt: d.updatedAt,
