@@ -56,7 +56,12 @@ export class NotificationStore {
   async insert(reminder: Notice) {
     const { recipientUserId, type, sourceId, deadline } = reminder;
     await this.records.updateOne(
-      { recipientUserId, type, sourceId, deadline },
+      {
+        recipientUserId,
+        type,
+        sourceId,
+        ...(type === "assignment-published" ? {} : { deadline }),
+      },
       {
         $setOnInsert: { ...reminder, readAt: null },
         $set: { superseded: false },
@@ -81,6 +86,14 @@ export class NotificationStore {
           }
         : {}),
       superseded: false,
+      $or: [
+        {
+          type: {
+            $nin: ["assignment-due", "access-expiring"] as Notice["type"][],
+          },
+        },
+        { deadline: { $gt: at } },
+      ],
       createdAt: { $gt: new Date(at.getTime() - retention), $lte: at },
     };
   }

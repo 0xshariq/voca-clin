@@ -1,4 +1,5 @@
 import "server-only";
+import { logger } from "../../infrastructure/observability";
 import { getDatabase } from "../../infrastructure/persistence/mongodb";
 import {
   listTargetedLearnerUserIds,
@@ -46,20 +47,30 @@ export async function notifyAssignment(
   assignment: OrganizationAssignment,
   type: "assignment-published" | "assignment-updated",
 ) {
-  const runtime = await getOrganizationsRuntime();
-  const targets = await listTargetedLearnerUserIds(
-    assignment,
-    runtime.participation,
-  );
-  for (const userId of targets) {
-    await notify(
-      type,
-      userId,
-      `${assignment.id}:${assignment.revision}`,
-      assignment.dueAt,
+  try {
+    const runtime = await getOrganizationsRuntime();
+    const targets = await listTargetedLearnerUserIds(
+      assignment,
+      runtime.participation,
     );
+    for (const userId of targets) {
+      try {
+        await notify(
+          type,
+          userId,
+          type === "assignment-published"
+            ? assignment.id
+            : `${assignment.id}:${assignment.revision}`,
+          assignment.dueAt,
+        );
+      } catch {
+        logger.warn("assignment.notification.failed", { operation: type });
+      }
+    }
+    await evaluateAssignmentReminders(assignment.organizationId, assignment.id);
+  } catch {
+    logger.warn("assignment.notification.failed", { operation: type });
   }
-  await evaluateAssignmentReminders(assignment.organizationId, assignment.id);
 }
 
 export async function notifyApprovers(request: ApprovalRequest) {

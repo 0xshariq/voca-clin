@@ -6,7 +6,8 @@ import type { ApprovalRepository } from "../../../ports/approval-repository";
 
 export const approvalRequestsCollection = "vc_approval_requests";
 
-type ApprovalDocument = Document & ApprovalRequest & { _id: string };
+type ApprovalDocument = Document &
+  ApprovalRequest & { _id: string; executionOrder?: number };
 
 export class ApprovalMongoRepository implements ApprovalRepository {
   constructor(private readonly database: Db) {}
@@ -29,19 +30,28 @@ export class ApprovalMongoRepository implements ApprovalRepository {
     targetId: string,
     targetVersion: string,
   ) {
-    const document = await this.database
+    const decisions = await this.database
       .collection<ApprovalDocument>(approvalRequestsCollection)
-      .findOne(
-        {
-          actionType: "discovery_authorization",
-          status: "executed",
-          targetType,
-          targetId,
-          targetVersion,
-        },
-        { sort: { executedAt: -1, _id: -1 } },
-      );
-    return document ? toApprovalRequest(document) : null;
+      .find({
+        actionType: "discovery_authorization",
+        status: "executed",
+        targetType,
+        targetId,
+        targetVersion,
+      })
+      .sort({ executionOrder: -1, executedAt: -1 })
+      .limit(2)
+      .toArray();
+    const [latest, previous] = decisions;
+    if (!latest?.executedAt) return null;
+    if (
+      previous &&
+      latest.executionOrder === previous.executionOrder &&
+      (latest.executionOrder !== undefined ||
+        latest.executedAt.getTime() === previous.executedAt?.getTime())
+    )
+      return null;
+    return toApprovalRequest(latest);
   }
 
   async list(): Promise<readonly ApprovalRequest[]> {
@@ -57,13 +67,47 @@ export class ApprovalMongoRepository implements ApprovalRepository {
     request: ApprovalRequest,
     expectedRevision: number,
   ): Promise<boolean> {
-    const result = await this.database
-      .collection<ApprovalDocument>(approvalRequestsCollection)
-      .updateOne(
-        { _id: request.id, revision: expectedRevision },
-        { $set: serializeApprovalRequest(request) },
+    const approvals = this.database.collection<ApprovalDocument>(
+      approvalRequestsCollection,
+    );
+    const filter = { _id: request.id, revision: expectedRevision };
+    const data = serializeApprovalRequest(request);
+    if (
+      request.actionType !== "discovery_authorization" ||
+      request.status !== "executed"
+    ) {
+      return (
+        (await approvals.updateOne(filter, { $set: data })).matchedCount === 1
       );
-    return result.matchedCount === 1;
+    }
+    const session = this.database.client.startSession();
+    try {
+      return await session.withTransaction(async () => {
+        const key = JSON.stringify([
+          request.targetType,
+          request.targetId,
+          request.targetVersion,
+        ]);
+        const sequence = await this.database
+          .collection<{ _id: string; order: number }>(
+            "discovery_execution_order",
+          )
+          .findOneAndUpdate(
+            { _id: key },
+            { $inc: { order: 1 } },
+            { upsert: true, returnDocument: "after", session },
+          );
+        if (!sequence) throw new Error("Discovery order unavailable.");
+        const result = await approvals.updateOne(
+          filter,
+          { $set: { ...data, executionOrder: sequence.order } },
+          { session },
+        );
+        return result.matchedCount === 1;
+      });
+    } finally {
+      await session.endSession();
+    }
   }
 }
 

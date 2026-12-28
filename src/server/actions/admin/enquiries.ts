@@ -1,5 +1,7 @@
 "use server";
 import { getPlatformOperationsRuntime } from "../../application/composition/platform-operations";
+import { ApplicationError } from "../../application/errors/application-error";
+import { applicationErrorCodes } from "../../application/errors/error-code";
 import {
   assignWorkItem,
   changeWorkItemStatus,
@@ -19,9 +21,9 @@ export async function updateEnquiry(form: FormData) {
         sensitive: true,
       });
       const { actorUserId, staff } = context;
-      const admin =
-        staff?.roles.includes("platform_administrator") &&
-        context.permissions.some((p) => p.code === "enquiries.assign");
+      const admin = staff?.roles.includes("platform_administrator");
+      const canAssign =
+        admin && context.permissions.some((p) => p.code === "enquiries.assign");
       if (!admin && !staff?.roles.includes("support_specialist"))
         throw new Error("Access denied");
       const runtime = await getPlatformOperationsRuntime();
@@ -29,13 +31,27 @@ export async function updateEnquiry(form: FormData) {
         readFormString(form, "id"),
         admin ? null : actorUserId,
       );
-      if (!item || String(item.revision) !== form.get("revision"))
-        throw new Error("Enquiry unavailable");
+      if (!item) throw new Error("Enquiry unavailable");
+      if (String(item.revision) !== form.get("revision")) {
+        await runtime.recordAudit({
+          actorId: actorUserId,
+          actorKind: "user",
+          action: "enquiry.conflict",
+          resourceType: "operational_work_item",
+          resourceId: item.id,
+          outcome: "failure",
+          reason: "Enquiry revision conflict.",
+        });
+        throw new ApplicationError(
+          applicationErrorCodes.conflict,
+          "Enquiry changed",
+        );
+      }
       const at = new Date();
       const action = readFormString(form, "action");
       let updated: ReturnType<typeof assignWorkItem>;
       let note: string | undefined;
-      if (action === "assign" && admin) {
+      if (action === "assign" && canAssign) {
         const assignedUserId = readFormString(form, "assignee");
         const assignee = await resolveStaffCapabilities(
           assignedUserId,
@@ -60,26 +76,28 @@ export async function updateEnquiry(form: FormData) {
           throw new Error("Invalid status");
         updated = changeWorkItemStatus(item, { at, actorUserId, status });
       } else throw new Error("Invalid operation");
-      await runtime.recordAudit({
-        actorId: actorUserId,
-        actorKind: "user",
-        action: `enquiry.${action}`,
-        resourceType: "operational_work_item",
-        resourceId: item.id,
-        outcome: "success",
-        reason:
-          action === "assign"
-            ? "Enquiry assignment requested."
-            : "Enquiry follow-up requested.",
-      });
-      if (
-        !(await runtime.operations.saveEnquiryTask(
-          updated,
-          item.revision,
-          note,
-        ))
-      )
-        throw new Error("Enquiry changed");
+      const saved = await runtime.saveAuditedEnquiry(
+        updated,
+        item.revision,
+        note,
+        {
+          actorId: actorUserId,
+          actorKind: "user",
+          action: `enquiry.${action}`,
+          resourceType: "operational_work_item",
+          resourceId: item.id,
+          outcome: "success",
+          reason:
+            action === "assign"
+              ? "Enquiry assignment recorded."
+              : "Enquiry follow-up recorded.",
+        },
+      );
+      if (!saved)
+        throw new ApplicationError(
+          applicationErrorCodes.conflict,
+          "Enquiry changed",
+        );
       return "Enquiry updated.";
     },
   });

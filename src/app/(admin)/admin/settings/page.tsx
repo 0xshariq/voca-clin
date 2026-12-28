@@ -239,7 +239,9 @@ export default async function AdminSettingsPage(
                         : "unassigned"}{" "}
                     · due {formatDateTime(item.dueAt)}
                   </p>
-                  {has("operations.manage") && item.status !== "done" ? (
+                  {has("operations.manage") &&
+                  item.status !== "done" &&
+                  !item.sourceEventKey?.startsWith("enquiry:") ? (
                     <div className="mt-2 flex flex-wrap gap-2">
                       <form
                         action={changeWorkItemStatusAction}

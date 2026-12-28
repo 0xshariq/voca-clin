@@ -607,3 +607,17 @@ Reuse already approved infrastructure within its authorized purpose and capabili
 - pnpm test:database remains blocked pending an isolated target. tests/database-integration/phase14b-integrations.test.ts covers retention visibility, private notes, revision conflicts, deduplication and read acknowledgement. No migration was run. Authenticated browser access remains outstanding under C3.
 
 The branch remains in progress. Remaining work includes verified invitation recipient binding, material-update filtering, broader approval and handoff events, an authorized manual reminder entry point, operational queue polling, failure recovery and authenticated browser coverage. The production scheduler, live email, contributor intake and external AI remain gated.
+
+## Review follow-up, 2026-12-28
+
+The institution selector counts active workspaces only. Public enquiry inputs match server limits. The admin enquiry feature separates handling from assignment, scopes SS to assigned tasks, and pages by creation time and ID. Generic queue controls exclude enquiry tasks. Enquiry updates and audit outcomes commit together, with failed revision checks recorded as failures. Learner appeals bind the verified actor to the decision subject. Legacy unbound records cannot trigger notifications.
+
+Discovery counts only currently eligible exact-version titles, scans at most 1,000 candidates in batches of 50, and reports unavailable if the scan cannot establish a page boundary. Executed approvals receive a transactionally allocated per-target order. Legacy timestamp ties fail closed. The code-only migration adds lookup and queue indexes. The present rights model stores recorded and revoked evidence only. Expiring rights are deferred until the model supports an end time. Before introducing them, enforce the end time at every discovery read and test the exact expiry boundary.
+
+Expired reminders disappear at the deadline while historical events retain their 90-day window. Publication retries replay the recipient notice using the stable assignment ID, and delivery failures log operational metadata without changing the publication outcome. No live provider or scheduler is enabled.
+
+### Follow-up verification
+
+On 2026-12-28, pnpm typecheck, pnpm test (88 files, 377 tests), pnpm exec biome check src tests scripts (792 files), pnpm test:e2e --workers=2 --timeout=90000 (19 signed-out checks), pnpm build (74 pages) and git diff --check passed. Browser logs included Clerk development and sign-in hydration warnings. pnpm lint still failed on existing preview assets and Greptile configuration. No authenticated browser checks ran.
+
+The disposable loopback MongoDB 8.0.12 replica set ran pnpm test:database with MONGODB_URI explicitly overridden (22 files, 87 passing). Two more cases were added to tests/database-integration/phase14b-integrations.test.ts for tied approval execution and concurrent enquiry saves. The first targeted run failed because the concurrency fixture lacked the audit chain. Applying auditOversightMigrations in that fixture fixed it. pnpm test:database tests/database-integration/phase14b-integrations.test.ts --testTimeout=90000 passed all five cases. No persistent migration ran. tests/unit/phase14b-review.test.ts covers stale search windows and retryable publication notices. The AI policy tests cover granted consent with and without entitlement. The public browser test checks input limits.

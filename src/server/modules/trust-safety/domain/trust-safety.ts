@@ -563,6 +563,7 @@ export type TrustSafetyAppeal = Readonly<{
   appealReason: string;
   filedByKind: "learner" | "institution_representative";
   filedByReference: string;
+  authenticatedAppellantId?: string;
   filedAt: Date;
   windowExpiresAt: Date;
   status: "submitted" | "decided";
@@ -581,6 +582,7 @@ export function createTrustSafetyAppeal(
     appealReason: string;
     filedByKind: "learner" | "institution_representative";
     filedByReference: string;
+    authenticatedAppellantId?: string;
     filedAt: Date;
   }>,
 ): TrustSafetyAppeal {
@@ -617,6 +619,9 @@ export function createTrustSafetyAppeal(
     appealReason: bounded(input.appealReason, 4000, "Appeal reason"),
     filedByKind: input.filedByKind,
     filedByReference: input.filedByReference.trim(),
+    ...(input.authenticatedAppellantId
+      ? { authenticatedAppellantId: input.authenticatedAppellantId }
+      : {}),
     filedAt: new Date(input.filedAt.getTime()),
     windowExpiresAt,
     status: "submitted" as const,

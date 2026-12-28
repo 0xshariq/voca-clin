@@ -1,6 +1,6 @@
 import "server-only";
 
-import type { Db, Document } from "mongodb";
+import type { ClientSession, Db, Document } from "mongodb";
 import type {
   ChangeRequest,
   OperationalProcedure,
@@ -49,7 +49,10 @@ export class OperationsMongoRepository implements OperationsRepository {
     });
   }
 
-  async listEnquiries(assignedUserId: string | null) {
+  async listEnquiries(
+    assignedUserId: string | null,
+    cursor?: { createdAt: Date; id: string },
+  ) {
     const records = await this.collection<
       WorkItem & {
         enquiry: Enquiry;
@@ -59,9 +62,17 @@ export class OperationsMongoRepository implements OperationsRepository {
       .find({
         enquiry: { $exists: true },
         ...(assignedUserId ? { assignedUserId } : {}),
+        ...(cursor
+          ? {
+              $or: [
+                { createdAt: { $lt: cursor.createdAt } },
+                { createdAt: cursor.createdAt, _id: { $lt: cursor.id } },
+              ],
+            }
+          : {}),
       })
-      .sort({ createdAt: -1 })
-      .limit(50)
+      .sort({ createdAt: -1, _id: -1 })
+      .limit(51)
       .toArray();
     return records.map((record) => ({
       item: workItemFromDocument(record),
@@ -114,6 +125,7 @@ export class OperationsMongoRepository implements OperationsRepository {
     item: WorkItem,
     expectedRevision: number,
     note?: string,
+    session?: ClientSession,
   ) {
     const result = await this.database
       .collection<
@@ -150,6 +162,7 @@ export class OperationsMongoRepository implements OperationsRepository {
             updatedAt: item.updatedAt,
           },
         },
+        { session },
       );
     return result.matchedCount === 1;
   }
