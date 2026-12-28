@@ -67,6 +67,7 @@ function createCredentialRepository(
         (item) => item.learnerUserId === learnerUserId,
       ),
     ),
+    listRecent: vi.fn(async () => [...credentials.values()]),
     listHistory: vi.fn(
       async (credentialId: string) => history.get(credentialId) ?? [],
     ),

@@ -83,11 +83,28 @@ function isAllowedForRoles(
   return roles.some((role) => isAllowedForRole(role, permission));
 }
 
+/**
+ * Auditor is read-only for every operational capability. The separately
+ * approved oversight operations (finding/corrective-action verification and
+ * emergency-access retrospective review) are the only non-read capabilities
+ * the Auditor role may hold, and they can never be issued as individual
+ * grants because individual grants only carry non-sensitive read capabilities.
+ */
+export const auditorOversightCapabilityCodes: readonly string[] = [
+  "audit.findings.manage",
+  "audit.corrective.verify",
+  "emergency_access.review",
+];
+
 function isAllowedForRole(
   role: StaffRole,
   permission: ScopedPermission,
 ): boolean {
-  return role !== "auditor" || permission.capability === "read";
+  if (role !== "auditor") return true;
+  return (
+    permission.capability === "read" ||
+    auditorOversightCapabilityCodes.includes(permission.code)
+  );
 }
 
 function isCurrent(expiresAt: Date | null, at: Date): boolean {

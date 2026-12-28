@@ -16,6 +16,7 @@ export interface CredentialRepository {
   listForLearner(
     learnerUserId: string,
   ): Promise<readonly CourseCompletionCredential[]>;
+  listRecent(limit?: number): Promise<readonly CourseCompletionCredential[]>;
   listHistory(credentialId: string): Promise<readonly CredentialHistoryEvent[]>;
   createOrGetIssued(input: {
     credential: CourseCompletionCredential;

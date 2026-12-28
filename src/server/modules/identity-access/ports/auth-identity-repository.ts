@@ -8,5 +8,6 @@ export interface AuthIdentityRepository {
     provider: AuthenticationProviderId,
     subjectId: string,
   ): Promise<AuthIdentity | null>;
+  findByUserId(userId: string): Promise<AuthIdentity | null>;
   create(identity: AuthIdentity): Promise<void>;
 }

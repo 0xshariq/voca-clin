@@ -65,6 +65,10 @@ class InMemoryIdentityUnitOfWork implements IdentityUnitOfWork {
         identities: {
           findByProviderSubject: async (provider, subjectId) =>
             this.identities.get(`${provider}:${subjectId}`) ?? null,
+          findByUserId: async (userId) =>
+            [...this.identities.values()].find(
+              (identity) => identity.userId === userId,
+            ) ?? null,
           create: async (identity) => {
             const key = `${identity.provider}:${identity.subjectId}`;
             if (this.identities.has(key))

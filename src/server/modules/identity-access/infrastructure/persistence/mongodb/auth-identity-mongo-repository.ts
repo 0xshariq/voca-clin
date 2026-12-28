@@ -34,6 +34,14 @@ export class AuthIdentityMongoRepository implements AuthIdentityRepository {
     return document ? fromDocument(document) : null;
   }
 
+  async findByUserId(userId: string): Promise<AuthIdentity | null> {
+    const document = await this.collection().findOne(
+      { userId },
+      { session: this.session },
+    );
+    return document ? fromDocument(document) : null;
+  }
+
   async create(identity: AuthIdentity): Promise<void> {
     try {
       await this.collection().insertOne(

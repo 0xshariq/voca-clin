@@ -19,6 +19,7 @@ describe("ClerkAuthenticationProvider", () => {
       provider: "clerk",
       subjectId: "clerk_user_1",
       secondFactorVerified: true,
+      secondFactorVerifiedAgeMinutes: 2,
     });
   });
 

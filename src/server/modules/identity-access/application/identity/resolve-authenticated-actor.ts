@@ -7,6 +7,9 @@ export type AuthenticatedActor = Readonly<{
   userId: string;
   status: "active" | "suspended" | "deactivated";
   secondFactorVerified: boolean;
+  secondFactorVerifiedAgeMinutes?: number;
+  sessionId?: string;
+  sessionStartedAt?: Date;
 }>;
 
 export async function resolveAuthenticatedActor(
@@ -25,12 +28,26 @@ export async function resolveAuthenticatedActor(
     const actor = await ensureInternalUser(identity, {
       unitOfWork: dependencies.unitOfWork,
     });
-    return actor.status === "active"
-      ? {
-          ...actor,
-          secondFactorVerified: identity.secondFactorVerified === true,
-        }
-      : null;
+    if (actor.status !== "active") {
+      return null;
+    }
+    const resolved: {
+      -readonly [K in keyof AuthenticatedActor]: AuthenticatedActor[K];
+    } = {
+      ...actor,
+      secondFactorVerified: identity.secondFactorVerified === true,
+    };
+    if (identity.secondFactorVerifiedAgeMinutes !== undefined) {
+      resolved.secondFactorVerifiedAgeMinutes =
+        identity.secondFactorVerifiedAgeMinutes;
+    }
+    if (identity.sessionId) {
+      resolved.sessionId = identity.sessionId;
+    }
+    if (identity.sessionStartedAt) {
+      resolved.sessionStartedAt = identity.sessionStartedAt;
+    }
+    return resolved;
   } catch (error) {
     if (error instanceof IdentitySubjectDeletedError) {
       return null;

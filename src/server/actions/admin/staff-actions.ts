@@ -1,0 +1,551 @@
+"use server";
+
+import { currentUser } from "@clerk/nextjs/server";
+import { getIdentityAccessRuntime } from "@/server/application/composition/identity-access";
+import { getPlatformOperationsRuntime } from "@/server/application/composition/platform-operations";
+import { ApplicationError } from "@/server/application/errors/application-error";
+import { applicationErrorCodes } from "@/server/application/errors/error-code";
+import { resolveAuthenticatedActor } from "@/server/modules/identity-access";
+import {
+  acceptStaffInvitationByToken,
+  addStaffAccessReviewCorrectiveAction,
+  assignStaffRoles,
+  completeStaffAccessReviewById,
+  createStaffInvitationForTarget,
+  grantIndividualCapability,
+  liftRestrictionById,
+  offboardStaffMember,
+  openStaffAccessReview,
+  recordStaffAccessReviewFindings,
+  restrictIndividualCapability,
+  revokeGrantById,
+  revokeStaffInvitationById,
+  type StaffRole,
+  setStaffMemberStatus,
+} from "@/server/modules/platform-operations";
+import {
+  mapAdminActionError,
+  readFormDate,
+  readFormInt,
+  readFormList,
+  readFormOptionalString,
+  readFormString,
+  requireStaffCapability,
+  runAdminAction,
+  safeAdminReturnPath,
+} from "./action-helpers";
+
+export type InvitationActionState = Readonly<{
+  status: "idle" | "created" | "error";
+  message?: string;
+  invitationLink?: string;
+}>;
+
+/**
+ * One-time invitation creation. The raw token is returned once to the
+ * authorized inviter for out-of-band sharing and only its SHA-256 hash is
+ * stored; possessing the link never grants authority without the matching
+ * verified identity.
+ */
+export async function createStaffInvitationAction(
+  _previous: InvitationActionState,
+  formData: FormData,
+): Promise<InvitationActionState> {
+  try {
+    const context = await requireStaffCapability("staff.manage", {
+      sensitive: true,
+    });
+    if (context.outcome.status !== "authorized") {
+      return { status: "error", message: "Not authorized." };
+    }
+    const runtime = await getPlatformOperationsRuntime();
+    const { invitation, token } = await createStaffInvitationForTarget(
+      {
+        intendedEmail: readFormString(formData, "intendedEmail"),
+        roles: readFormList(formData, "roles") as StaffRole[],
+        reason: readFormString(formData, "reason"),
+        actorUserId: context.actorUserId,
+      },
+      runtime.staffDeps,
+    );
+    await runtime.recordAudit({
+      actorId: context.actorUserId,
+      actorKind: "user",
+      action: "staff.invitation.created",
+      resourceType: "staff_invitation",
+      resourceId: invitation.id,
+      outcome: "success",
+      reason: `Pending staff invitation created for ${invitation.roles.join(", ")}.`,
+    });
+    return {
+      status: "created",
+      message: `Pending invitation created for ${invitation.intendedEmail}. Share this single-use link out of band; it expires ${invitation.expiresAt.toISOString()}.`,
+      invitationLink: `/admin/invitations/accept?token=${token}`,
+    };
+  } catch (error) {
+    return { status: "error", message: mapAdminActionError(error) };
+  }
+}
+
+export async function revokeStaffInvitationAction(formData: FormData) {
+  const fallback = "/admin/users";
+  await runAdminAction({
+    returnTo: safeAdminReturnPath(formData, fallback),
+    run: async () => {
+      const context = await requireStaffCapability("staff.manage", {
+        sensitive: true,
+      });
+      const runtime = await getPlatformOperationsRuntime();
+      const invitation = await revokeStaffInvitationById(
+        {
+          invitationId: readFormString(formData, "invitationId"),
+          reason: readFormString(formData, "reason"),
+          actorUserId: context.actorUserId,
+        },
+        runtime.staffDeps,
+      );
+      await runtime.recordAudit({
+        actorId: context.actorUserId,
+        actorKind: "user",
+        action: "staff.invitation.revoked",
+        resourceType: "staff_invitation",
+        resourceId: invitation.id,
+        outcome: "success",
+        reason: `Staff invitation revoked: ${invitation.revokedReason}`,
+      });
+      return "The staff invitation was revoked.";
+    },
+  });
+}
+
+export async function assignStaffRolesAction(formData: FormData) {
+  await runAdminAction({
+    returnTo: safeAdminReturnPath(formData, "/admin/users"),
+    run: async () => {
+      const context = await requireStaffCapability("staff.manage", {
+        sensitive: true,
+      });
+      const actorUserId = context.actorUserId;
+      const runtime = await getPlatformOperationsRuntime();
+      const staffId = readFormString(formData, "staffId");
+      const roles = readFormList(formData, "roles") as StaffRole[];
+      const updated = await assignStaffRoles(
+        {
+          staffId,
+          roles,
+          reason: readFormString(formData, "reason"),
+          actorUserId,
+          approvalRequestId: readFormOptionalString(
+            formData,
+            "approvalRequestId",
+          ),
+        },
+        runtime.staffDeps,
+      );
+      const privileged =
+        updated.roles.includes("platform_owner") ||
+        updated.roles.includes("platform_administrator");
+      await runtime.recordAudit({
+        actorId: actorUserId,
+        actorKind: "user",
+        action: privileged
+          ? "staff.role.protected-changed"
+          : "staff.role.changed",
+        resourceType: "staff_member",
+        resourceId: updated.id,
+        outcome: "success",
+        reason: `Staff roles set to ${updated.roles.join(", ") || "none"}.`,
+      });
+      return "Staff roles were updated.";
+    },
+  });
+}
+
+export async function setStaffStatusAction(formData: FormData) {
+  await runAdminAction({
+    returnTo: safeAdminReturnPath(formData, "/admin/users"),
+    run: async () => {
+      const context = await requireStaffCapability("staff.manage", {
+        sensitive: true,
+      });
+      const actorUserId = context.actorUserId;
+      const runtime = await getPlatformOperationsRuntime();
+      const status = readFormString(formData, "status");
+      if (status !== "active" && status !== "suspended") {
+        throw new ApplicationError(
+          applicationErrorCodes.validation,
+          "The requested staff status is not approved.",
+        );
+      }
+      const updated = await setStaffMemberStatus(
+        {
+          staffId: readFormString(formData, "staffId"),
+          status,
+          reason: readFormString(formData, "reason"),
+          actorUserId,
+          approvalRequestId: readFormOptionalString(
+            formData,
+            "approvalRequestId",
+          ),
+        },
+        runtime.staffDeps,
+      );
+      await runtime.recordAudit({
+        actorId: actorUserId,
+        actorKind: "user",
+        action: "staff.status.changed",
+        resourceType: "staff_member",
+        resourceId: updated.id,
+        outcome: "success",
+        reason: `Staff status changed to ${updated.status}.`,
+      });
+      return `Staff status set to ${updated.status}.`;
+    },
+  });
+}
+
+export async function offboardStaffMemberAction(formData: FormData) {
+  await runAdminAction({
+    returnTo: safeAdminReturnPath(formData, "/admin/users"),
+    run: async () => {
+      const context = await requireStaffCapability("staff.manage", {
+        sensitive: true,
+      });
+      const actorUserId = context.actorUserId;
+      const runtime = await getPlatformOperationsRuntime();
+      const result = await offboardStaffMember(
+        {
+          staffId: readFormString(formData, "staffId"),
+          reason: readFormString(formData, "reason"),
+          actorUserId,
+          approvalRequestId: readFormOptionalString(
+            formData,
+            "approvalRequestId",
+          ),
+        },
+        runtime.staffDeps,
+      );
+      await runtime.recordAudit({
+        actorId: actorUserId,
+        actorKind: "user",
+        action: "staff.offboarded",
+        resourceType: "staff_member",
+        resourceId: result.staffMember.id,
+        outcome: "success",
+        reason: `Staff offboarded; ${result.revokedGrants.length} grant(s) terminated; session revocation: ${result.sessionRevocation}.`,
+      });
+      return `Staff member offboarded. Session revocation: ${result.sessionRevocation}.`;
+    },
+  });
+}
+
+export async function grantIndividualCapabilityAction(formData: FormData) {
+  await runAdminAction({
+    returnTo: safeAdminReturnPath(formData, "/admin/users"),
+    run: async () => {
+      const context = await requireStaffCapability("staff.manage", {
+        sensitive: true,
+      });
+      const actorUserId = context.actorUserId;
+      const expiresAt = readFormDate(formData, "expiresAt");
+      if (!expiresAt) {
+        throw new ApplicationError(
+          applicationErrorCodes.validation,
+          "Individual grants require an expiration.",
+        );
+      }
+      const runtime = await getPlatformOperationsRuntime();
+      const grant = await grantIndividualCapability(
+        {
+          targetUserId: readFormString(formData, "targetUserId"),
+          code: readFormString(formData, "code"),
+          scope: readFormString(formData, "scope") || "platform",
+          reason: readFormString(formData, "reason"),
+          expiresAt,
+          actorUserId,
+          approvalRequestId: readFormOptionalString(
+            formData,
+            "approvalRequestId",
+          ),
+        },
+        runtime.staffDeps,
+      );
+      await runtime.recordAudit({
+        actorId: actorUserId,
+        actorKind: "user",
+        action: "staff.grant.added",
+        resourceType: "staff_grant",
+        resourceId: grant.id,
+        outcome: "success",
+        reason: `Individual capability ${grant.code} granted with expiration.`,
+      });
+      return "The individual grant was recorded.";
+    },
+  });
+}
+
+export async function revokeGrantAction(formData: FormData) {
+  await runAdminAction({
+    returnTo: safeAdminReturnPath(formData, "/admin/users"),
+    run: async () => {
+      const context = await requireStaffCapability("staff.manage", {
+        sensitive: true,
+      });
+      const actorUserId = context.actorUserId;
+      const runtime = await getPlatformOperationsRuntime();
+      const grant = await revokeGrantById(
+        {
+          grantId: readFormString(formData, "grantId"),
+          reason: readFormString(formData, "reason"),
+          actorUserId,
+        },
+        runtime.staffDeps,
+      );
+      await runtime.recordAudit({
+        actorId: actorUserId,
+        actorKind: "user",
+        action: "staff.grant.revoked",
+        resourceType: "staff_grant",
+        resourceId: grant.id,
+        outcome: "success",
+        reason: "Individual grant revoked.",
+      });
+      return "The individual grant was revoked.";
+    },
+  });
+}
+
+export async function restrictIndividualCapabilityAction(formData: FormData) {
+  await runAdminAction({
+    returnTo: safeAdminReturnPath(formData, "/admin/users"),
+    run: async () => {
+      const context = await requireStaffCapability("staff.manage", {
+        sensitive: true,
+      });
+      const actorUserId = context.actorUserId;
+      const runtime = await getPlatformOperationsRuntime();
+      const restriction = await restrictIndividualCapability(
+        {
+          targetUserId: readFormString(formData, "targetUserId"),
+          code: readFormString(formData, "code"),
+          scope: readFormString(formData, "scope") || "platform",
+          reason: readFormString(formData, "reason"),
+          expiresAt: readFormDate(formData, "expiresAt"),
+          actorUserId,
+        },
+        runtime.staffDeps,
+      );
+      await runtime.recordAudit({
+        actorId: actorUserId,
+        actorKind: "user",
+        action: "staff.restriction.added",
+        resourceType: "staff_restriction",
+        resourceId: restriction.id,
+        outcome: "success",
+        reason: `Individual restriction recorded for ${restriction.code}.`,
+      });
+      return "The individual restriction was recorded and applies immediately.";
+    },
+  });
+}
+
+export async function liftRestrictionAction(formData: FormData) {
+  await runAdminAction({
+    returnTo: safeAdminReturnPath(formData, "/admin/users"),
+    run: async () => {
+      const context = await requireStaffCapability("staff.manage", {
+        sensitive: true,
+      });
+      const actorUserId = context.actorUserId;
+      const runtime = await getPlatformOperationsRuntime();
+      const restriction = await liftRestrictionById(
+        {
+          restrictionId: readFormString(formData, "restrictionId"),
+          actorUserId,
+        },
+        runtime.staffDeps,
+      );
+      await runtime.recordAudit({
+        actorId: actorUserId,
+        actorKind: "user",
+        action: "staff.restriction.lifted",
+        resourceType: "staff_restriction",
+        resourceId: restriction.id,
+        outcome: "success",
+        reason: "Individual restriction lifted.",
+      });
+      return "The individual restriction was lifted.";
+    },
+  });
+}
+
+export async function openAccessReviewAction(formData: FormData) {
+  await runAdminAction({
+    returnTo: safeAdminReturnPath(formData, "/admin/settings/staff"),
+    run: async () => {
+      const context = await requireStaffCapability("access_review.manage");
+      const actorUserId = context.actorUserId;
+      const quarter = readFormString(formData, "periodQuarter");
+      const year =
+        readFormInt(formData, "periodYear") ?? new Date().getUTCFullYear();
+      if (!["Q1", "Q2", "Q3", "Q4"].includes(quarter)) {
+        throw new ApplicationError(
+          applicationErrorCodes.validation,
+          "Choose an approved review quarter.",
+        );
+      }
+      const runtime = await getPlatformOperationsRuntime();
+      const review = await openStaffAccessReview(
+        {
+          title: readFormString(formData, "title"),
+          periodQuarter: quarter as "Q1" | "Q2" | "Q3" | "Q4",
+          periodYear: year,
+          dueAt: readFormDate(formData, "dueAt"),
+          actorUserId,
+        },
+        runtime.staffDeps,
+      );
+      await runtime.recordAudit({
+        actorId: actorUserId,
+        actorKind: "user",
+        action: "access_review.opened",
+        resourceType: "staff_access_review",
+        resourceId: review.id,
+        outcome: "success",
+        reason: `Staff access review opened for ${review.periodQuarter} ${review.periodYear}.`,
+      });
+      return "The staff access review was opened.";
+    },
+  });
+}
+
+export async function recordAccessReviewFindingsAction(formData: FormData) {
+  await runAdminAction({
+    returnTo: safeAdminReturnPath(formData, "/admin/settings/staff"),
+    run: async () => {
+      const context = await requireStaffCapability("access_review.manage");
+      const actorUserId = context.actorUserId;
+      const runtime = await getPlatformOperationsRuntime();
+      const review = await recordStaffAccessReviewFindings(
+        {
+          reviewId: readFormString(formData, "reviewId"),
+          findings: readFormString(formData, "findings"),
+          actorUserId,
+        },
+        runtime.staffDeps,
+      );
+      await runtime.recordAudit({
+        actorId: actorUserId,
+        actorKind: "user",
+        action: "access_review.findings.recorded",
+        resourceType: "staff_access_review",
+        resourceId: review.id,
+        outcome: "success",
+        reason: "Access review findings recorded.",
+      });
+      return "Access review findings were recorded.";
+    },
+  });
+}
+
+export async function addAccessReviewCorrectiveActionAction(
+  formData: FormData,
+) {
+  await runAdminAction({
+    returnTo: safeAdminReturnPath(formData, "/admin/settings/staff"),
+    run: async () => {
+      const context = await requireStaffCapability("access_review.manage");
+      const actorUserId = context.actorUserId;
+      const runtime = await getPlatformOperationsRuntime();
+      const review = await addStaffAccessReviewCorrectiveAction(
+        {
+          reviewId: readFormString(formData, "reviewId"),
+          description: readFormString(formData, "description"),
+          actorUserId,
+        },
+        runtime.staffDeps,
+      );
+      await runtime.recordAudit({
+        actorId: actorUserId,
+        actorKind: "user",
+        action: "access_review.corrective-action.recorded",
+        resourceType: "staff_access_review",
+        resourceId: review.id,
+        outcome: "success",
+        reason: "Access review corrective action recorded.",
+      });
+      return "The corrective action was recorded.";
+    },
+  });
+}
+
+export async function completeAccessReviewAction(formData: FormData) {
+  await runAdminAction({
+    returnTo: safeAdminReturnPath(formData, "/admin/settings/staff"),
+    run: async () => {
+      const context = await requireStaffCapability("access_review.manage");
+      const actorUserId = context.actorUserId;
+      const runtime = await getPlatformOperationsRuntime();
+      const review = await completeStaffAccessReviewById(
+        {
+          reviewId: readFormString(formData, "reviewId"),
+          actorUserId,
+        },
+        runtime.staffDeps,
+      );
+      await runtime.recordAudit({
+        actorId: actorUserId,
+        actorKind: "user",
+        action: "access_review.completed",
+        resourceType: "staff_access_review",
+        resourceId: review.id,
+        outcome: "success",
+        reason: "Access review completed.",
+      });
+      return "The access review was completed.";
+    },
+  });
+}
+
+export async function acceptStaffInvitationAction(formData: FormData) {
+  await runAdminAction({
+    returnTo: safeAdminReturnPath(formData, "/admin"),
+    run: async () => {
+      const [identityRuntime] = await Promise.all([getIdentityAccessRuntime()]);
+      const actor = await resolveAuthenticatedActor(identityRuntime);
+      if (!actor) {
+        throw new ApplicationError(
+          applicationErrorCodes.unauthenticated,
+          "Sign in with the intended staff identity to accept the invitation.",
+        );
+      }
+      const user = await currentUser();
+      const verifiedEmail =
+        user?.emailAddresses.find(
+          (address) =>
+            address.id === user.primaryEmailAddressId &&
+            address.verification?.status === "verified",
+        )?.emailAddress ?? null;
+      const runtime = await getPlatformOperationsRuntime();
+      const result = await acceptStaffInvitationByToken(
+        {
+          token: readFormString(formData, "token"),
+          verifiedEmail,
+          userId: actor.userId,
+        },
+        runtime.staffDeps,
+      );
+      await runtime.recordAudit({
+        actorId: actor.userId,
+        actorKind: "user",
+        action: "staff.invitation.accepted",
+        resourceType: "staff_member",
+        resourceId: result.staffMember.id,
+        outcome: "success",
+        reason:
+          "Pending staff invitation activated for the verified recipient.",
+      });
+      return "Your staff access has been activated. Open Platform Operations to continue.";
+    },
+  });
+}
