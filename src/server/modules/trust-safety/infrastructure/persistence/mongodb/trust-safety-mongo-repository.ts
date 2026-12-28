@@ -242,6 +242,7 @@ function toAppeal(document: Stored<TrustSafetyAppeal>): TrustSafetyAppeal {
     appealReason: document.appealReason,
     filedByKind: document.filedByKind,
     filedByReference: document.filedByReference,
+    authenticatedAppellantId: document.authenticatedAppellantId,
     filedAt: document.filedAt,
     windowExpiresAt: document.windowExpiresAt,
     status: document.status,

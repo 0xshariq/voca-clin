@@ -62,8 +62,7 @@ export async function publishOrganizationAssignmentAction(
   if (!result.ok) redirect(`${location}&error=${result.error}`);
   revalidatePath("/institution/assignments");
   revalidatePath("/institution/reports");
-  if (result.changed)
-    await notifyAssignment(result.assignment, "assignment-published");
+  await notifyAssignment(result.assignment, "assignment-published");
   redirect(`${location}&published=1`);
 }
 

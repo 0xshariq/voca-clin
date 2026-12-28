@@ -73,12 +73,18 @@ export async function discoveryTitle(
 export async function searchPublicDiscovery(query: string, page: number) {
   const database = await getDatabase();
   const approvals = new ApprovalMongoRepository(database);
-  const candidates = await new MongoSearchProvider(database).search(
-    query,
-    page,
-  );
-  const items = await Promise.all(
-    candidates.slice(0, 20).map(async (candidate) => {
+  if (!Number.isInteger(page) || page < 1 || page > 50)
+    throw new RangeError("Invalid page.");
+  const provider = new MongoSearchProvider(database);
+  const items: {
+    kind: DiscoveryProjection["kind"];
+    title: string;
+    key: string;
+  }[] = [];
+  let eligible = 0;
+  for (let offset = 0; offset < 1000; offset += 50) {
+    const candidates = await provider.search(query, offset);
+    for (const candidate of candidates) {
       const { kind, resourceId, version, approvalId } = candidate;
       const approval = await approvals.latestDiscovery(
         kind,
@@ -86,17 +92,17 @@ export async function searchPublicDiscovery(query: string, page: number) {
         version,
       );
       if (approval?.id !== approvalId || approval.payload.discoverable !== true)
-        return null;
+        continue;
       const title = await discoveryTitle(kind, resourceId, version);
-      return title === candidate.title
-        ? { kind, title, key: approvalId }
-        : null;
-    }),
-  );
-  return {
-    items: items.filter((item) => item !== null),
-    next: candidates.length > 20 && page < 50,
-  };
+      if (!title || title !== candidate.title) continue;
+      if (++eligible <= (page - 1) * 20) continue;
+      if (items.length === 20) return { items, next: true };
+      items.push({ kind, title, key: approvalId });
+      if (page === 50 && items.length === 20) return { items, next: false };
+    }
+    if (candidates.length < 50) return { items, next: false };
+  }
+  throw new Error("Discovery scan limit reached.");
 }
 
 export async function indexDiscovery(projection: DiscoveryProjection) {

@@ -406,6 +406,7 @@ export async function fileTrustSafetyAppeal(
     appealReason: string;
     filedByKind: "learner" | "institution_representative";
     filedByReference: string;
+    authenticatedAppellantId?: string;
   }>,
   dependencies: TrustSafetyDependencies,
 ) {
@@ -413,6 +414,14 @@ export async function fileTrustSafetyAppeal(
     input.decisionId,
   );
   if (!decision) notFound("The enforcement decision was not found.");
+  if (
+    input.authenticatedAppellantId &&
+    (input.filedByKind !== "learner" ||
+      input.authenticatedAppellantId !== input.filedByReference ||
+      input.authenticatedAppellantId !== decision.subjectReference)
+  ) {
+    forbidden("Only the affected learner may file this appeal.");
+  }
   let appeal: TrustSafetyAppeal;
   try {
     appeal = createTrustSafetyAppeal({
@@ -421,6 +430,7 @@ export async function fileTrustSafetyAppeal(
       appealReason: input.appealReason,
       filedByKind: input.filedByKind,
       filedByReference: input.filedByReference,
+      authenticatedAppellantId: input.authenticatedAppellantId,
       filedAt: nowOf(dependencies),
     });
   } catch (error) {

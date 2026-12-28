@@ -5,6 +5,31 @@ import { phase14aMigrations } from "./phase-14a-migrations";
 export const phase14bMigrations: MongoMigration[] = [
   ...phase14aMigrations,
   {
+    version: "2026-12-28-discovery-order-002",
+    description: "Exact discovery execution lookup and bounded enquiry cursors",
+    async up(database) {
+      await database.collection("vc_approval_requests").createIndex({
+        actionType: 1,
+        status: 1,
+        targetType: 1,
+        targetId: 1,
+        targetVersion: 1,
+        executionOrder: -1,
+        executedAt: -1,
+      });
+      const tasks = database.collection("vc_operational_work_items");
+      const partialFilterExpression = { enquiry: { $exists: true } };
+      await tasks.createIndex(
+        { createdAt: -1, _id: -1 },
+        { partialFilterExpression, name: "enquiry_cursor" },
+      );
+      await tasks.createIndex(
+        { assignedUserId: 1, createdAt: -1, _id: -1 },
+        { partialFilterExpression, name: "assigned_enquiry_cursor" },
+      );
+    },
+  },
+  {
     version: "2026-12-28-enquiries-001",
     description: "Enquiry queue and temporary abuse controls",
     async up(database) {

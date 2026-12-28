@@ -101,6 +101,41 @@ export async function getPlatformOperationsRuntime() {
     operationsDeps,
     trustSafetyDeps,
     identity: await getIdentityAccessRuntime(),
+    async saveAuditedEnquiry(
+      item: import("../../modules/platform-operations").WorkItem,
+      revision: number,
+      note: string | undefined,
+      audit: Parameters<typeof appendAuditRecord>[0],
+    ) {
+      const session = database.client.startSession();
+      try {
+        return await session.withTransaction(async () => {
+          const saved = await operations.saveEnquiryTask(
+            item,
+            revision,
+            note,
+            session,
+          );
+          await appendAuditRecord(
+            {
+              ...audit,
+              outcome: saved ? "success" : "failure",
+              reason: saved ? audit.reason : "Enquiry revision conflict.",
+            },
+            {
+              repository: new AuditRecordMongoRepository(
+                database,
+                new Sha256AuditIntegrityVerifier(),
+                session,
+              ),
+            },
+          );
+          return saved;
+        });
+      } finally {
+        await session.endSession();
+      }
+    },
     recordAudit: (input: Parameters<typeof appendAuditRecord>[0]) =>
       appendAuditRecord(input, { repository: auditRecords }),
   } as const;

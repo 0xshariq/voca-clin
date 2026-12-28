@@ -26,7 +26,7 @@ All 28 `src/app/**/page.tsx` entries in the supplied repository are included. Ro
 |---|---|---|
 | `/` | [home](../designs/desktop/shared/home.png) · [discovery](../designs/desktop/shared/discovery.png) | Public entry. Confirm catalogue destinations and sample copy before use. |
 | /discovery/search and /learn/search | Public discovery search results | Exact-version public titles with learner shell access. |
-| /admin/enquiries | Operations queue | Assigned support and authorized platform administrators. |
+| /admin/enquiries | Operations queue | Assigned support and authorized platform administrators with cursor pagination and separate assignment permission. |
 | `/institutions/enquiry` | [enquiry](../designs/desktop/shared/enquiry.png) | Form layout only. Reconcile the inbox and delivery promise below. |
 | `/sign-in` | [signin](../designs/desktop/shared/signin.png) · [institution-signin](../designs/desktop/institution/institution-signin.png) · [recovery](../designs/desktop/shared/recovery.png) · [session](../designs/desktop/shared/session.png) | One Clerk identity. Context selection never grants membership. |
 | `/sign-up` | [signup](../designs/desktop/shared/signup.png) · [verification](../designs/desktop/shared/verification.png) | Provider-owned verification. Preserve configured methods and resend errors. |

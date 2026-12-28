@@ -70,7 +70,7 @@ function EnquiryField({
   required = false,
   className,
 }: {
-  id: string;
+  id: "organisation" | "country" | "contact-person" | "work-email";
   label: string;
   placeholder: string;
   type?: string;
@@ -84,7 +84,14 @@ function EnquiryField({
         {required ? " *" : ""}
       </FieldLabel>
       <Input
-        maxLength={254}
+        maxLength={
+          {
+            organisation: 160,
+            country: 100,
+            "contact-person": 120,
+            "work-email": 254,
+          }[id]
+        }
         id={id}
         name={id}
         placeholder={placeholder}

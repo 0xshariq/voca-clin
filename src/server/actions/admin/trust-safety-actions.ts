@@ -377,7 +377,12 @@ export async function fileTrustSafetyAppealAction(formData: FormData) {
           decisionId: readFormString(formData, "decisionId"),
           appealReason: readFormString(formData, "appealReason"),
           filedByKind,
-          filedByReference: readFormString(formData, "filedByReference"),
+          filedByReference:
+            filedByKind === "learner"
+              ? actor.userId
+              : readFormString(formData, "filedByReference"),
+          authenticatedAppellantId:
+            filedByKind === "learner" ? actor.userId : undefined,
         },
         runtime.trustSafetyDeps,
       );
@@ -441,8 +446,16 @@ export async function decideTrustSafetyAppealAction(formData: FormData) {
         outcome: "success",
         reason: `Appeal decided: ${outcome}.`,
       });
-      if (appeal.filedByKind === "learner")
-        await notify("appeal-outcome", appeal.filedByReference, appeal.id);
+      if (
+        appeal.filedByKind === "learner" &&
+        appeal.authenticatedAppellantId &&
+        appeal.authenticatedAppellantId === appeal.filedByReference
+      )
+        await notify(
+          "appeal-outcome",
+          appeal.authenticatedAppellantId,
+          appeal.id,
+        );
       return "The appeal decision was recorded.";
     },
   });

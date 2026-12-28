@@ -91,6 +91,9 @@ async function InstitutionWorkspaceList({
       }),
     })),
   );
+  const activeOrganizations = organizations.filter(
+    ({ organization }) => organization?.status === "active",
+  );
   const params = await searchParams;
 
   return (
@@ -105,78 +108,76 @@ async function InstitutionWorkspaceList({
           You joined the organization.
         </output>
       ) : null}
-      {organizations.length ? (
+      {activeOrganizations.length ? (
         <ul className="grid list-none gap-4 p-0 md:grid-cols-2">
-          {organizations
-            .filter(({ organization }) => organization?.status === "active")
-            .map(({ membership, organization }) =>
-              organization ? (
-                <li
-                  key={organization.id}
-                  className="rounded-2xl border border-border bg-card p-6"
-                >
-                  <div className="flex flex-wrap items-start justify-between gap-4">
-                    <div>
-                      <h2 className="font-heading text-xl text-foreground">
-                        {organization.name}
-                      </h2>
-                      <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
-                        Your role: {membership.roles.join(", ")}
-                      </p>
-                      <p className="mt-1 text-xs text-muted-foreground">
-                        Registration only · verification not performed
-                      </p>
-                    </div>
-                    <nav
-                      aria-label={`${organization.name} workspace`}
-                      className="flex flex-wrap gap-2"
-                    >
-                      {membershipHasPermission(
-                        membership,
-                        organization.id,
-                        "members:read",
-                      ) ? (
-                        <Link
-                          className="button button-secondary"
-                          href={`/institution/members?organizationId=${organization.id}`}
-                        >
-                          Members
-                        </Link>
-                      ) : null}
-                      {membershipHasPermission(
-                        membership,
-                        organization.id,
-                        "cohorts:read",
-                      ) ? (
-                        <Link
-                          className="button button-secondary"
-                          href={`/institution/cohorts?organizationId=${organization.id}`}
-                        >
-                          Cohorts
-                        </Link>
-                      ) : null}
-                      {membershipHasPermission(
-                        membership,
-                        organization.id,
-                        "assignments:read",
-                      ) ? (
-                        <Link
-                          className="button button-secondary"
-                          href={`/institution/assignments?organizationId=${organization.id}`}
-                        >
-                          Assignments
-                        </Link>
-                      ) : null}
-                    </nav>
+          {activeOrganizations.map(({ membership, organization }) =>
+            organization ? (
+              <li
+                key={organization.id}
+                className="rounded-2xl border border-border bg-card p-6"
+              >
+                <div className="flex flex-wrap items-start justify-between gap-4">
+                  <div>
+                    <h2 className="font-heading text-xl text-foreground">
+                      {organization.name}
+                    </h2>
+                    <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
+                      Your role: {membership.roles.join(", ")}
+                    </p>
+                    <p className="mt-1 text-xs text-muted-foreground">
+                      Registration only · verification not performed
+                    </p>
                   </div>
-                </li>
-              ) : null,
-            )}
+                  <nav
+                    aria-label={`${organization.name} workspace`}
+                    className="flex flex-wrap gap-2"
+                  >
+                    {membershipHasPermission(
+                      membership,
+                      organization.id,
+                      "members:read",
+                    ) ? (
+                      <Link
+                        className="button button-secondary"
+                        href={`/institution/members?organizationId=${organization.id}`}
+                      >
+                        Members
+                      </Link>
+                    ) : null}
+                    {membershipHasPermission(
+                      membership,
+                      organization.id,
+                      "cohorts:read",
+                    ) ? (
+                      <Link
+                        className="button button-secondary"
+                        href={`/institution/cohorts?organizationId=${organization.id}`}
+                      >
+                        Cohorts
+                      </Link>
+                    ) : null}
+                    {membershipHasPermission(
+                      membership,
+                      organization.id,
+                      "assignments:read",
+                    ) ? (
+                      <Link
+                        className="button button-secondary"
+                        href={`/institution/assignments?organizationId=${organization.id}`}
+                      >
+                        Assignments
+                      </Link>
+                    ) : null}
+                  </nav>
+                </div>
+              </li>
+            ) : null,
+          )}
         </ul>
       ) : (
         <section className="max-w-2xl rounded-2xl border border-border bg-card p-6 md:p-8">
           <h2 className="font-heading text-xl text-foreground">
-            No organization workspaces yet
+            No active organization workspaces
           </h2>
           <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
             Create one to begin managing organization membership. Verification,
