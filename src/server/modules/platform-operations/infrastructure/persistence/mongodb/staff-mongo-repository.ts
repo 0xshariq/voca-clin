@@ -95,6 +95,12 @@ export class StaffMongoRepository implements StaffGovernanceRepository {
     return result.matchedCount === 1;
   }
 
+  async deleteStaffMember(id: string): Promise<void> {
+    await this.database
+      .collection<StaffDocument>(staffMembersCollection)
+      .deleteOne({ _id: id });
+  }
+
   async countActiveStaffWithRole(role: StaffRole): Promise<number> {
     return this.database
       .collection<StaffDocument>(staffMembersCollection)

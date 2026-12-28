@@ -16,6 +16,7 @@ export interface StaffGovernanceRepository extends StaffRepository {
     member: StaffMember,
     expectedUpdatedAt: Date,
   ): Promise<boolean>;
+  deleteStaffMember(id: string): Promise<void>;
   countActiveStaffWithRole(role: StaffRole): Promise<number>;
 
   listAllGrants(): Promise<readonly StaffIndividualGrant[]>;

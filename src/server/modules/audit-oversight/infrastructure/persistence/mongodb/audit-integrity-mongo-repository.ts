@@ -6,7 +6,10 @@ import type {
   AuditFinding,
   AuditReviewFlag,
 } from "../../../domain/audit-finding";
-import type { AuditCheckpointRepository } from "../../../ports/audit-checkpoint-repository";
+import {
+  type AuditCheckpointRepository,
+  AuditCheckpointSequenceConflictError,
+} from "../../../ports/audit-checkpoint-repository";
 import type { AuditFindingRepository } from "../../../ports/audit-finding-repository";
 
 export const auditCheckpointsCollection = "vc_audit_checkpoints";
@@ -30,9 +33,18 @@ export class AuditCheckpointMongoRepository
   constructor(private readonly database: Db) {}
 
   async insert(checkpoint: AuditCheckpoint): Promise<void> {
-    await this.database
-      .collection<Stored<AuditCheckpoint>>(auditCheckpointsCollection)
-      .insertOne({ ...checkpoint, _id: checkpoint.id });
+    try {
+      await this.database
+        .collection<Stored<AuditCheckpoint>>(auditCheckpointsCollection)
+        .insertOne({ ...checkpoint, _id: checkpoint.id });
+    } catch (error) {
+      if (isDuplicateKey(error)) {
+        throw new AuditCheckpointSequenceConflictError(
+          checkpoint.throughSequence,
+        );
+      }
+      throw error;
+    }
   }
 
   async findById(id: string): Promise<AuditCheckpoint | null> {
@@ -46,7 +58,7 @@ export class AuditCheckpointMongoRepository
     const documents = await this.database
       .collection<Stored<AuditCheckpoint>>(auditCheckpointsCollection)
       .find({})
-      .sort({ createdAt: -1 })
+      .sort({ throughSequence: -1, createdAt: -1 })
       .limit(1)
       .toArray();
     return documents[0] ? toCheckpoint(documents[0]) : null;
@@ -56,7 +68,7 @@ export class AuditCheckpointMongoRepository
     const documents = await this.database
       .collection<Stored<AuditCheckpoint>>(auditCheckpointsCollection)
       .find({})
-      .sort({ createdAt: 1 })
+      .sort({ throughSequence: 1, createdAt: 1 })
       .toArray();
     return documents.map(toCheckpoint);
   }

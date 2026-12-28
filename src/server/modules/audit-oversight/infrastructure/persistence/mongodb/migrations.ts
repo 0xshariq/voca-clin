@@ -65,4 +65,16 @@ export const auditOversightMigrations: readonly MongoMigration[] = [
         );
     },
   },
+  {
+    version: "2026-12-28-audit-oversight-003",
+    description: "Allow at most one audit checkpoint per covered sequence",
+    async up(database) {
+      await database
+        .collection(auditCheckpointsCollection)
+        .createIndex(
+          { throughSequence: 1 },
+          { unique: true, name: "unique_audit_checkpoint_sequence" },
+        );
+    },
+  },
 ];

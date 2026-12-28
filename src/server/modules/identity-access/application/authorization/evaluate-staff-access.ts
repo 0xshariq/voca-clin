@@ -55,14 +55,22 @@ export async function evaluateStaffAccess(
   }
 
   const now = dependencies.now?.() ?? new Date();
-  const startedAt = actor.sessionStartedAt ?? now;
-  const recorded =
-    actor.sessionId !== undefined
-      ? await dependencies.meaningfulActivityRepository.find({
-          userId: actor.userId,
-          sessionId: actor.sessionId,
-        })
-      : null;
+  // Both limits are anchored to the provider's immutable session start and the
+  // recorded user-initiated activity for that session. Without a verifiable
+  // session start or session identity the session cannot be evaluated, so the
+  // gate fails closed rather than letting a rolling token refresh reset them.
+  if (
+    actor.sessionId === undefined ||
+    actor.sessionStartedAt === undefined ||
+    Number.isNaN(actor.sessionStartedAt.getTime())
+  ) {
+    return Object.freeze({ status: "session-expired" });
+  }
+  const startedAt = actor.sessionStartedAt;
+  const recorded = await dependencies.meaningfulActivityRepository.find({
+    userId: actor.userId,
+    sessionId: actor.sessionId,
+  });
   const lastMeaningfulActivityAt =
     recorded && recorded.lastMeaningfulAt.getTime() > startedAt.getTime()
       ? recorded.lastMeaningfulAt

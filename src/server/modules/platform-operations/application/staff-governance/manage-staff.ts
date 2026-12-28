@@ -27,7 +27,10 @@ import {
   StaffInvitationInvariantError,
   staffInvitationLifetimeMs,
 } from "../../domain/staff-governance/staff-invitation";
-import { createStaffMember } from "../../domain/staff-governance/staff-member";
+import {
+  createStaffMember,
+  type StaffMember,
+} from "../../domain/staff-governance/staff-member";
 import {
   isStaffRole,
   type StaffRole,
@@ -267,16 +270,9 @@ export async function acceptStaffInvitationByToken(
     acceptedByUserId: input.userId,
     verifiedEmail: input.verifiedEmail ?? "",
   });
-  const saved = await dependencies.repository.updateInvitation(
-    accepted,
-    invitation.revision,
-  );
-  if (!saved) {
-    conflict(
-      "The staff invitation was already used or changed during activation.",
-    );
-  }
 
+  let staffMember: StaffMember;
+  let rollbackStaff: () => Promise<void>;
   if (existing) {
     const activated = createStaffMember({
       ...existing,
@@ -289,19 +285,49 @@ export async function acceptStaffInvitationByToken(
       existing.updatedAt,
     );
     if (!updated) conflict("The staff record changed during activation.");
-    return { invitation: accepted, staffMember: activated };
+    staffMember = activated;
+    rollbackStaff = async () => {
+      await dependencies.repository.updateStaffMember(
+        existing,
+        activated.updatedAt,
+      );
+    };
+  } else {
+    const member = createStaffMember({
+      id: randomUUID(),
+      userId: input.userId,
+      status: "active",
+      roles,
+      createdAt: now,
+      updatedAt: now,
+    });
+    await dependencies.repository.insertStaffMember(member);
+    staffMember = member;
+    rollbackStaff = async () => {
+      await dependencies.repository.deleteStaffMember(member.id);
+    };
   }
 
-  const member = createStaffMember({
-    id: randomUUID(),
-    userId: input.userId,
-    status: "active",
-    roles,
-    createdAt: now,
-    updatedAt: now,
-  });
-  await dependencies.repository.insertStaffMember(member);
-  return { invitation: accepted, staffMember: member };
+  // The invitation becomes single-use only after the staff record is committed.
+  // A failed activation restores the record so the recipient can retry with the
+  // same invitation link instead of being left without the intended roles.
+  let saved: boolean;
+  try {
+    saved = await dependencies.repository.updateInvitation(
+      accepted,
+      invitation.revision,
+    );
+  } catch (error) {
+    await rollbackStaff();
+    throw error;
+  }
+  if (!saved) {
+    await rollbackStaff();
+    conflict(
+      "The staff invitation was already used or changed during activation.",
+    );
+  }
+  return { invitation: accepted, staffMember };
 }
 
 export async function assignStaffRoles(

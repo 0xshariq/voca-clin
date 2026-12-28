@@ -11,7 +11,10 @@ import {
   createAuditFinding,
 } from "../../domain/audit-finding";
 import { initialAuditHash } from "../../infrastructure/integrity/audit-integrity-verifier";
-import type { AuditCheckpointRepository } from "../../ports/audit-checkpoint-repository";
+import {
+  type AuditCheckpointRepository,
+  AuditCheckpointSequenceConflictError,
+} from "../../ports/audit-checkpoint-repository";
 import type {
   AuditCheckpointSignatureVerifier,
   AuditCheckpointSigner,
@@ -23,7 +26,10 @@ import type {
   AuditIntegrityVerifier,
 } from "../../ports/audit-integrity-verifier";
 import type { AuditRecordRepository } from "../../ports/audit-record-repository";
-import type { ExternalAuditAnchor } from "../../ports/external-audit-anchor";
+import type {
+  AuditAnchor,
+  ExternalAuditAnchor,
+} from "../../ports/external-audit-anchor";
 
 export type AuditIntegrityFailureCode =
   | "chain-invalid"
@@ -68,6 +74,117 @@ function nowOf(dependencies: { now?: () => Date }): Date {
   return dependencies.now?.() ?? new Date();
 }
 
+function anchorMatchesCheckpoint(
+  anchor: AuditAnchor,
+  checkpoint: AuditCheckpoint,
+): boolean {
+  return (
+    anchor.checkpointId === checkpoint.id &&
+    anchor.chainHash === checkpoint.chainHash &&
+    anchor.throughSequence === checkpoint.throughSequence &&
+    anchor.keyId === checkpoint.keyId &&
+    anchor.signature === checkpoint.signature &&
+    (anchor.previousCheckpointId ?? null) ===
+      (checkpoint.previousCheckpointId ?? null)
+  );
+}
+
+/**
+ * Ensures the checkpoint has its single external anchor. A previously recorded
+ * checkpoint whose anchor write failed can therefore converge on retry, and an
+ * anchor that does not match the signed checkpoint still fails closed.
+ */
+async function ensureCheckpointAnchor(
+  checkpoint: AuditCheckpoint,
+  dependencies: AuditIntegrityDependencies,
+): Promise<void> {
+  if (!dependencies.anchors) {
+    await escalateAuditIntegrityFailure(
+      {
+        failures: [
+          {
+            code: "anchor-unverifiable",
+            message: "External anchor storage is not configured.",
+            checkpointId: checkpoint.id,
+            sequence: checkpoint.throughSequence,
+          },
+        ],
+      },
+      dependencies,
+    );
+    throw new ApplicationError(
+      applicationErrorCodes.unavailable,
+      "External anchor storage is not configured.",
+    );
+  }
+  const anchors = dependencies.anchors;
+  const existing = await anchors
+    .readByCheckpointId(checkpoint.id)
+    .catch(() => null);
+  if (existing) {
+    if (!anchorMatchesCheckpoint(existing, checkpoint)) {
+      await escalateAuditIntegrityFailure(
+        {
+          failures: [
+            {
+              code: "anchor-altered",
+              message:
+                "An external anchor does not match its signed checkpoint.",
+              checkpointId: checkpoint.id,
+              sequence: checkpoint.throughSequence,
+            },
+          ],
+        },
+        dependencies,
+      );
+      throw new ApplicationError(
+        applicationErrorCodes.unavailable,
+        "External anchoring failed; integrity guarantees cannot be established.",
+      );
+    }
+    return;
+  }
+  try {
+    await anchors.write({
+      idempotencyKey: `checkpoint:${checkpoint.id}`,
+      checkpointId: checkpoint.id,
+      throughSequence: checkpoint.throughSequence,
+      chainHash: checkpoint.chainHash,
+      keyId: checkpoint.keyId,
+      signature: checkpoint.signature,
+      previousCheckpointId: checkpoint.previousCheckpointId,
+      anchoredAt: checkpoint.createdAt,
+    });
+  } catch {
+    // A concurrent generator for the same checkpoint may have written the
+    // anchor first; the non-overwriting write then fails but the anchor exists.
+    const concurrent = await anchors
+      .readByCheckpointId(checkpoint.id)
+      .catch(() => null);
+    if (concurrent && anchorMatchesCheckpoint(concurrent, checkpoint)) {
+      return;
+    }
+    await escalateAuditIntegrityFailure(
+      {
+        failures: [
+          {
+            code: "anchor-missing",
+            message:
+              "The signed checkpoint could not be written to private external anchor storage.",
+            checkpointId: checkpoint.id,
+            sequence: checkpoint.throughSequence,
+          },
+        ],
+      },
+      dependencies,
+    );
+    throw new ApplicationError(
+      applicationErrorCodes.unavailable,
+      "External anchoring failed; integrity guarantees cannot be established.",
+    );
+  }
+}
+
 /**
  * Generates a signed checkpoint covering the audit chain tip. Manual and
  * scheduled invocations share this idempotent path; a deployed hourly scheduler
@@ -75,6 +192,27 @@ function nowOf(dependencies: { now?: () => Date }): Date {
  * checkpoint is never recorded without a signature or an external anchor.
  */
 export async function generateAuditCheckpoint(
+  dependencies: AuditIntegrityDependencies,
+): Promise<AuditCheckpoint> {
+  const maxAttempts = 3;
+  for (let attempt = 1; ; attempt += 1) {
+    try {
+      return await generateOrReuseCheckpoint(dependencies);
+    } catch (error) {
+      if (!(error instanceof AuditCheckpointSequenceConflictError)) {
+        throw error;
+      }
+      if (attempt >= maxAttempts) {
+        throw new ApplicationError(
+          applicationErrorCodes.unavailable,
+          "Checkpoint generation conflicted with a concurrent request; try again.",
+        );
+      }
+    }
+  }
+}
+
+async function generateOrReuseCheckpoint(
   dependencies: AuditIntegrityDependencies,
 ): Promise<AuditCheckpoint> {
   const records = await dependencies.records.listFrom(1);
@@ -107,6 +245,9 @@ export async function generateAuditCheckpoint(
     latest.throughSequence === throughSequence &&
     latest.chainHash === chainHash
   ) {
+    // Reuse is only safe once the existing checkpoint's anchor is in place, so
+    // a retry after a failed anchor write completes the missing anchor.
+    await ensureCheckpointAnchor(latest, dependencies);
     return latest;
   }
   if (latest && throughSequence < latest.throughSequence) {
@@ -167,58 +308,7 @@ export async function generateAuditCheckpoint(
     signature: signature.signature,
   });
   await dependencies.checkpoints.insert(checkpoint);
-
-  if (dependencies.anchors) {
-    try {
-      await dependencies.anchors.write({
-        idempotencyKey: `checkpoint:${checkpoint.id}`,
-        checkpointId: checkpoint.id,
-        throughSequence: checkpoint.throughSequence,
-        chainHash: checkpoint.chainHash,
-        keyId: checkpoint.keyId,
-        signature: checkpoint.signature,
-        previousCheckpointId: checkpoint.previousCheckpointId,
-        anchoredAt: checkpoint.createdAt,
-      });
-    } catch {
-      await escalateAuditIntegrityFailure(
-        {
-          failures: [
-            {
-              code: "anchor-missing",
-              message:
-                "The signed checkpoint could not be written to private external anchor storage.",
-              checkpointId: checkpoint.id,
-              sequence: checkpoint.throughSequence,
-            },
-          ],
-        },
-        dependencies,
-      );
-      throw new ApplicationError(
-        applicationErrorCodes.unavailable,
-        "External anchoring failed; integrity guarantees cannot be established.",
-      );
-    }
-  } else {
-    await escalateAuditIntegrityFailure(
-      {
-        failures: [
-          {
-            code: "anchor-unverifiable",
-            message: "External anchor storage is not configured.",
-            checkpointId: checkpoint.id,
-            sequence: checkpoint.throughSequence,
-          },
-        ],
-      },
-      dependencies,
-    );
-    throw new ApplicationError(
-      applicationErrorCodes.unavailable,
-      "External anchor storage is not configured.",
-    );
-  }
+  await ensureCheckpointAnchor(checkpoint, dependencies);
   return checkpoint;
 }
 
@@ -316,14 +406,7 @@ export async function verifyAuditIntegrity(
             checkpointId: checkpoint.id,
             sequence: checkpoint.throughSequence,
           });
-        } else if (
-          anchor.chainHash !== checkpoint.chainHash ||
-          anchor.throughSequence !== checkpoint.throughSequence ||
-          anchor.keyId !== checkpoint.keyId ||
-          anchor.signature !== checkpoint.signature ||
-          (anchor.previousCheckpointId ?? null) !==
-            (checkpoint.previousCheckpointId ?? null)
-        ) {
+        } else if (!anchorMatchesCheckpoint(anchor, checkpoint)) {
           failures.push({
             code: "anchor-altered",
             message: "An external anchor does not match its signed checkpoint.",
@@ -341,6 +424,17 @@ export async function verifyAuditIntegrity(
       }
     }
     previous = checkpoint;
+  }
+
+  if (!dependencies.anchors && ordered.length > 0) {
+    const latestCheckpoint = ordered[ordered.length - 1];
+    failures.push({
+      code: "anchor-unverifiable",
+      message:
+        "External anchor storage is not configured; recorded checkpoints cannot be verified.",
+      checkpointId: latestCheckpoint.id,
+      sequence: latestCheckpoint.throughSequence,
+    });
   }
 
   if (dependencies.anchors && ordered.length > 0) {
