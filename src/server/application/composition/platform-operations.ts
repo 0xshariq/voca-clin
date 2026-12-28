@@ -101,6 +101,38 @@ export async function getPlatformOperationsRuntime() {
     operationsDeps,
     trustSafetyDeps,
     identity: await getIdentityAccessRuntime(),
+    async withPrivilegedTransaction<T>(
+      run: (
+        deps: PrivilegedAccessDependencies,
+        audit: (
+          input: Parameters<typeof appendAuditRecord>[0],
+        ) => Promise<unknown>,
+      ) => Promise<T>,
+    ) {
+      const session = database.client.startSession();
+      try {
+        return await session.withTransaction(async () => {
+          const repository = new AuditRecordMongoRepository(
+            database,
+            new Sha256AuditIntegrityVerifier(),
+            session,
+          );
+          return run(
+            {
+              ...privilegedDeps,
+              approvals: new ApprovalMongoRepository(database, session),
+              repository: new PrivilegedAccessMongoRepository(
+                database,
+                session,
+              ),
+            },
+            (input) => appendAuditRecord(input, { repository }),
+          );
+        });
+      } finally {
+        await session.endSession();
+      }
+    },
     async saveAuditedEnquiry(
       item: import("../../modules/platform-operations").WorkItem,
       revision: number,

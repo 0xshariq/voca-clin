@@ -12,6 +12,7 @@ import {
   learnerDataCategoryPolicies,
   type PrivilegedAccessGrant,
   PrivilegedAccessInvariantError,
+  type ProtectedTarget,
   reviewEmergencyAccess,
   revokeEmergencyAccessGrant,
   revokePrivilegedAccessGrant,
@@ -54,6 +55,7 @@ function notFound(message: string): never {
 
 export type PrivilegedAccessPayload = Readonly<{
   category: LearnerDataCategory;
+  target: ProtectedTarget;
   recipientUserId: string;
   caseId: string | null;
   durationMs: number;
@@ -70,6 +72,14 @@ function validatePrivilegedPayload(
       "Category F data is unavailable in Release 1 regardless of staff seniority.",
     );
   }
+  if (
+    payload.category === "A" ||
+    !payload.target?.learnerUserId?.trim() ||
+    !payload.target.resourceId?.trim() ||
+    (payload.target.organizationId !== null &&
+      !payload.target.organizationId?.trim())
+  )
+    invalid("An exact protected target is required.");
   if (!payload.recipientUserId.trim()) {
     invalid(
       "A grant must identify the particular recipient permitted to exercise it.",
@@ -96,6 +106,7 @@ function validatePrivilegedPayload(
   }
   return Object.freeze({
     category: payload.category,
+    target: payload.target,
     recipientUserId: payload.recipientUserId.trim(),
     caseId: payload.caseId ? payload.caseId.trim() : null,
     durationMs: payload.durationMs,
@@ -117,6 +128,7 @@ export async function requestPrivilegedLearnerDataAccess(
   input: Readonly<{
     requestId?: string;
     requestedByUserId: string;
+    target: ProtectedTarget;
     recipientUserId: string;
     category: LearnerDataCategory;
     caseId: string | null;
@@ -146,6 +158,7 @@ export async function requestPrivilegedLearnerDataAccess(
   }
   const payload = validatePrivilegedPayload({
     category: input.category,
+    target: input.target,
     recipientUserId: input.recipientUserId,
     caseId: input.caseId,
     durationMs: input.durationMs,
@@ -184,7 +197,7 @@ async function requestApprovalForAccess(
         summary: `Privileged learner-data access (Category ${payload.category}) for ${payload.recipientUserId}`,
         reason: payload.reason,
         targetType: "learner_data",
-        targetId: payload.recipientUserId,
+        targetId: payload.target.learnerUserId,
         targetVersion: null,
         scope: `category:${payload.category}${payload.caseId ? `:case:${payload.caseId}` : ""}`,
         payload,
@@ -263,7 +276,7 @@ export async function executePrivilegedLearnerDataAccessGrant(
         executorUserId: input.executorUserId,
         actionType: "privileged_learner_data_access",
         targetType: "learner_data",
-        targetId: payload.recipientUserId,
+        targetId: payload.target.learnerUserId,
         targetVersion: null,
         scope: `category:${payload.category}${payload.caseId ? `:case:${payload.caseId}` : ""}`,
         payload,
@@ -276,12 +289,26 @@ export async function executePrivilegedLearnerDataAccessGrant(
   if (!approval.decidedByUserId) {
     conflict("The approval has no recorded approver.");
   }
+  if (
+    payload.caseId &&
+    (await dependencies.caseStatusReader?.getCaseStatus(payload.caseId)) !==
+      "open"
+  ) {
+    conflict("The referenced case is no longer open.");
+  }
+  const recipient = await resolveStaffCapabilities(
+    payload.recipientUserId,
+    dependencies,
+  );
+  if (!recipient.capabilityCodes.includes("privileged_access.request"))
+    forbidden("The recipient is no longer authorized.");
   const now = dependencies.now?.() ?? new Date();
   let grant: PrivilegedAccessGrant;
   try {
     grant = createPrivilegedAccessGrant({
       id: randomUUID(),
       category: payload.category,
+      target: payload.target,
       recipientUserId: payload.recipientUserId,
       requestedByUserId: approval.requesterUserId,
       approverUserId: approval.decidedByUserId,
@@ -354,6 +381,7 @@ export async function revokePrivilegedAccessGrantById(
 export async function authorizePrivilegedLearnerDataAccess(
   input: Readonly<{
     grantId: string;
+    target: ProtectedTarget;
     actorUserId: string;
     category: LearnerDataCategory;
     operation: "view" | "modify" | "delete" | "download" | "export" | "share";
@@ -369,16 +397,26 @@ export async function authorizePrivilegedLearnerDataAccess(
       (await dependencies.caseStatusReader?.getCaseStatus(grant.caseId)) ??
       null;
   }
-  return evaluatePrivilegedAccess(grant, {
+  const decision = evaluatePrivilegedAccess(grant, {
     at,
     actorUserId: input.actorUserId,
     category: input.category,
+    target: input.target,
     operation: input.operation,
     caseStatus,
   });
+  if (!decision.allowed) return decision;
+  const recipient = await resolveStaffCapabilities(input.actorUserId, {
+    ...dependencies,
+    at,
+  });
+  if (!recipient.capabilityCodes.includes("privileged_access.request"))
+    return { allowed: false, reason: "operation-prohibited" } as const;
+  return decision;
 }
 
 export type EmergencyAccessPayload = Readonly<{
+  target: ProtectedTarget;
   recipientUserId: string;
   category: LearnerDataCategory;
   caseId: string | null;
@@ -413,12 +451,19 @@ export async function invokeEmergencyAccess(
     }
     if (status !== "open") conflict("Emergency access requires an open case.");
   }
+  const recipient = await resolveStaffCapabilities(
+    input.recipientUserId,
+    dependencies,
+  );
+  if (!recipient.capabilityCodes.includes("emergency_access.invoke"))
+    forbidden("The emergency recipient is not authorized.");
   const now = dependencies.now?.() ?? new Date();
   let grant: EmergencyAccessGrant;
   try {
     grant = createEmergencyAccessGrant({
       id: input.grantId ?? randomUUID(),
       invokerUserId: input.invokerUserId,
+      target: input.target,
       recipientUserId: input.recipientUserId,
       category: input.category,
       caseId: input.caseId,
@@ -533,6 +578,7 @@ export async function revokeEmergencyAccessById(
 export async function evaluateEmergencyAccessGrant(
   input: Readonly<{
     grantId: string;
+    target: ProtectedTarget;
     actorUserId: string;
     category: LearnerDataCategory;
     at?: Date;
@@ -549,12 +595,21 @@ export async function evaluateEmergencyAccessGrant(
       (await dependencies.caseStatusReader?.getCaseStatus(grant.caseId)) ??
       null;
   }
-  return evaluateEmergencyAccess(grant, {
+  const decision = evaluateEmergencyAccess(grant, {
     at: input.at ?? dependencies.now?.() ?? new Date(),
     actorUserId: input.actorUserId,
     category: input.category,
+    target: input.target,
     caseStatus,
   });
+  if (!decision.allowed) return decision;
+  const recipient = await resolveStaffCapabilities(
+    input.actorUserId,
+    dependencies,
+  );
+  if (!recipient.capabilityCodes.includes("emergency_access.invoke"))
+    return { allowed: false, reason: "operation-prohibited" } as const;
+  return decision;
 }
 
 export function listOutstandingEmergencyReviews(

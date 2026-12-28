@@ -34,3 +34,7 @@ Coverage maps the approved automatic-only boundary; it must not imply human eval
 - `pnpm test:database evaluation` runs `database-integration/evaluation/evaluation-repositories.test.ts` against a disposable transaction-capable MongoDB database. Cover learner/attempt isolation, create replay, append-only correction history, audit records and concurrent creation. Do not run `db:migrate:phase11` against a shared or production database; no migration is authorized by the Phase 11 scope decision.
 - `pnpm test:e2e` adds signed-out protection for `/learn/assessments/results/[attemptId]` to `e2e/learner/examination-attempt-and-resume.spec.ts`.
 - `node --conditions=react-server --import tsx tests/helpers/examination-browser.ts` covers the authenticated synthetic learner journey, including active attempt-history navigation back to the player, and responsive result detail against disposable MongoDB. It does not exercise real Clerk sign-in or any institution/staff permission path. Use only test data and the existing local Chromium harness.
+
+## Phase 15
+
+Run pnpm test:api for Route Handler contracts. The webhook suite verifies synthetic signatures, replay, throttling and oversized requests. The notification suite checks anonymous denial and private projections. Playwright defines desktop Chromium, Firefox and WebKit plus mobile Chromium and WebKit. Authenticated journeys require isolated Clerk identities and approved MFA.

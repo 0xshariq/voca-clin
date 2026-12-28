@@ -1,6 +1,6 @@
 # Phase 11 — bounded evaluation core
 
-**Status:** Approved boundary; implementation and verification in progress
+**Status:** Complete at the approved deterministic evaluation boundary, 2026-12-28
 **Owner:** Product owner
 **Approval date:** 2026-12-25
 **Scope:** `scope.md` §17
@@ -55,3 +55,9 @@ No evaluation result is published to Phase 9 progress: its current evidence cont
 - Agent-browser confirmed the signed-out assessments request redirects to sign-in and preserves its requested destination. The authenticated synthetic harness verified the active-history resume link and submitted-result journey.
 
 **Audit disposition:** All review findings, including the attempt-history routing, outcome/count consistency, replay-fixture coverage and transactional-integrity findings, have been addressed; the focused and full test/build/typecheck checks pass. The bounded Phase 11 register remains **in progress**, not complete, because repository-wide lint is still failing and §27 requires it to be resolved before closure. This does not claim the broader original Phase 11 criteria. Placement/SPEC-07 and owned goals; human evaluation/evaluator access/SPEC-06 and SPEC-26; AI/SPEC-15 and LEG-05; Phase 9 evidence integration; and shared migration authorization remain open or deferred as approved. Next step: resolve or explicitly disposition the existing repository-wide lint baseline, then re-audit and close only the approved bounded milestone.
+
+Phase 15 carries the bounded exit audit forward. Unsupported evaluated examinations must be rejected at activation under Q54. Historical results remain preserved.
+
+## Phase 15 closure audit, 2026-12-28
+
+The approved §17.8 boundary is complete. The objective scorer uses pinned keys and exact versions. The result lifecycle preserves system provenance, pending-result privacy, released counts and correction history. The learner route is owner-scoped. The objective-marking and result-finalization suites and evaluation repository integration checks passed in the full Phase 15 runs. Application-wide lint now passes after separation of the preview. Human marking, placement and AI remain excluded. Q54 activation restrictions are a Phase 15 amendment. Authenticated browser acceptance remains outstanding under Q92.

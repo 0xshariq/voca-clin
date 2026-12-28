@@ -199,6 +199,21 @@ export async function verifyApprovalExecution(
       "The discovery requester is no longer authorized.",
     );
   }
+  if (request.decidedByUserId && request.status === "approved") {
+    const approver = await resolveStaffCapabilities(request.decidedByUserId, {
+      staff: dependencies.staff,
+      catalog: dependencies.catalog,
+      at: dependencies.now?.(),
+    });
+    if (
+      !approver.capabilityCodes.includes(request.requiredApproverCapability)
+    ) {
+      throw new ApplicationError(
+        applicationErrorCodes.forbidden,
+        "The independent approver is no longer authorized.",
+      );
+    }
+  }
   const validation = validateApprovalExecution({
     request,
     at: dependencies.now?.() ?? new Date(),

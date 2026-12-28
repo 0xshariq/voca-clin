@@ -1,5 +1,7 @@
 # Open decisions and implementation gates
 
+The [Phase 15 decisions](decisions/phase-15-release-readiness.md) supersede the historical register below. See Part 5 for external approvals. Product approval covers a controlled adult India pilot, text-first learning, free access, protected authoring, scoped staff access, MongoDB-backed recovery and Zoho integration code. Production credentials, migration execution, live pilot and deployment remain separately gated.
+
 `scope.md` section 25 is authoritative for the complete issue list. This register groups its existing identifiers by gate so a proposal is not mistaken for an approval. Phase 0 does not resolve decisions that require product-owner, Ricoz/company, legal/security, academic or operational owners.
 
 ## Technical/company approval gates

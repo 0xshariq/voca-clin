@@ -1,6 +1,6 @@
 import "server-only";
 
-import type { Db, Document } from "mongodb";
+import type { ClientSession, Db, Document } from "mongodb";
 import type {
   EmergencyAccessGrant,
   PrivilegedAccessGrant,
@@ -17,12 +17,15 @@ type EmergencyGrantDocument = Document & EmergencyAccessGrant & { _id: string };
 export class PrivilegedAccessMongoRepository
   implements PrivilegedAccessRepository
 {
-  constructor(private readonly database: Db) {}
+  constructor(
+    private readonly database: Db,
+    private readonly session?: ClientSession,
+  ) {}
 
   async insertGrant(grant: PrivilegedAccessGrant): Promise<void> {
     await this.database
       .collection<PrivilegedGrantDocument>(privilegedAccessGrantsCollection)
-      .insertOne({ ...grant, _id: grant.id });
+      .insertOne({ ...grant, _id: grant.id }, { session: this.session });
   }
 
   async findGrantById(id: string): Promise<PrivilegedAccessGrant | null> {
@@ -65,7 +68,7 @@ export class PrivilegedAccessMongoRepository
   async insertEmergencyGrant(grant: EmergencyAccessGrant): Promise<void> {
     await this.database
       .collection<EmergencyGrantDocument>(emergencyAccessGrantsCollection)
-      .insertOne({ ...grant, _id: grant.id });
+      .insertOne({ ...grant, _id: grant.id }, { session: this.session });
   }
 
   async findEmergencyGrantById(
@@ -114,6 +117,7 @@ function toPrivilegedGrant(
 ): PrivilegedAccessGrant {
   return {
     id: document._id,
+    target: document.target,
     category: document.category,
     recipientUserId: document.recipientUserId,
     requestedByUserId: document.requestedByUserId,
@@ -138,6 +142,7 @@ function toEmergencyGrant(
     id: document._id,
     invokerUserId: document.invokerUserId,
     recipientUserId: document.recipientUserId,
+    target: document.target,
     category: document.category,
     caseId: document.caseId ?? null,
     reason: document.reason,

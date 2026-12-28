@@ -170,14 +170,16 @@ export default async function ApprovalCenterPage(
                     required
                   />
                 </label>
+                <ProtectedTargetFields />
                 <label className="grid gap-1 text-sm">
                   Data category
                   <select
                     className="h-10 rounded-lg border border-input bg-background px-3"
                     name="category"
                   >
-                    {Object.values(learnerDataCategoryPolicies).map(
-                      (policy) => (
+                    {Object.values(learnerDataCategoryPolicies)
+                      .filter((policy) => policy.category !== "A")
+                      .map((policy) => (
                         <option
                           disabled={policy.unavailableInRelease1}
                           key={policy.category}
@@ -186,8 +188,7 @@ export default async function ApprovalCenterPage(
                           {policy.category} — {policy.classification}
                           {policy.unavailableInRelease1 ? " (unavailable)" : ""}
                         </option>
-                      ),
-                    )}
+                      ))}
                   </select>
                 </label>
                 <label className="grid gap-1 text-sm">
@@ -370,13 +371,14 @@ export default async function ApprovalCenterPage(
                         required
                       />
                     </label>
+                    <ProtectedTargetFields />
                     <label className="grid gap-1 text-sm">
                       Category (F prohibited)
                       <select
                         className="h-9 rounded-lg border border-input bg-background px-3"
                         name="category"
                       >
-                        {["A", "B", "C", "D", "E"].map((category) => (
+                        {["B", "C", "D", "E"].map((category) => (
                           <option key={category} value={category}>
                             {category}
                           </option>
@@ -432,5 +434,24 @@ export default async function ApprovalCenterPage(
         </div>
       </div>
     </AdminShell>
+  );
+}
+
+function ProtectedTargetFields() {
+  return (
+    <>
+      <label className="grid gap-1 text-sm">
+        Target learner ID
+        <input className="rounded border p-2" name="learnerUserId" required />
+      </label>
+      <label className="grid gap-1 text-sm">
+        Institution ID (if applicable)
+        <input className="rounded border p-2" name="organizationId" />
+      </label>
+      <label className="grid gap-1 text-sm">
+        Exact resource ID
+        <input className="rounded border p-2" name="resourceId" required />
+      </label>
+    </>
   );
 }

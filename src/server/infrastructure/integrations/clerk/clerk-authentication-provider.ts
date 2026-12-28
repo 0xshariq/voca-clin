@@ -57,7 +57,16 @@ export class ClerkAuthenticationProvider implements AuthenticationProvider {
       factorVerificationAge[1] >= 0
         ? factorVerificationAge[1]
         : undefined;
-    const secondFactorVerified = secondFactorAgeMinutes !== undefined;
+    // Factor age alone cannot distinguish an approved factor from SMS or email.
+    const methods: unknown = Reflect.get(session.sessionClaims, "amr");
+    const secondFactorVerified =
+      secondFactorAgeMinutes !== undefined &&
+      Array.isArray(methods) &&
+      methods.some((method) => method === "totp" || method === "webauthn") &&
+      !methods.some(
+        (method) =>
+          method === "sms" || method === "email_otp" || method === "phone_code",
+      );
 
     const identity: {
       -readonly [K in keyof VerifiedProviderIdentity]: VerifiedProviderIdentity[K];
@@ -66,7 +75,7 @@ export class ClerkAuthenticationProvider implements AuthenticationProvider {
       subjectId: session.userId,
       secondFactorVerified,
     };
-    if (secondFactorAgeMinutes !== undefined) {
+    if (secondFactorVerified) {
       identity.secondFactorVerifiedAgeMinutes = secondFactorAgeMinutes;
     }
     if (session.sessionId) {

@@ -72,7 +72,7 @@ export async function requestPrivilegedAccessAction(formData: FormData) {
       const context = await requireStaffCapability("privileged_access.request");
       const category = readFormString(formData, "category");
       const hours = readFormInt(formData, "durationHours") ?? 1;
-      if (!["A", "B", "C", "D", "E", "F"].includes(category)) {
+      if (!["B", "C", "D", "E"].includes(category)) {
         throw new ApplicationError(
           applicationErrorCodes.validation,
           "Choose an approved learner-data category.",
@@ -82,6 +82,11 @@ export async function requestPrivilegedAccessAction(formData: FormData) {
       const { request } = await requestPrivilegedLearnerDataAccess(
         {
           requestedByUserId: context.actorUserId,
+          target: {
+            learnerUserId: readFormString(formData, "learnerUserId").trim(),
+            organizationId: readFormOptionalString(formData, "organizationId"),
+            resourceId: readFormString(formData, "resourceId").trim(),
+          },
           recipientUserId: readFormString(formData, "recipientUserId"),
           category: category as "A" | "B" | "C" | "D" | "E" | "F",
           caseId: readFormOptionalString(formData, "caseId"),
@@ -153,33 +158,37 @@ export async function executePrivilegedAccessGrantAction(formData: FormData) {
         { sensitive: true },
       );
       const runtime = await getPlatformOperationsRuntime();
-      const grant = await executePrivilegedLearnerDataAccessGrant(
-        {
-          approvalRequestId: readFormString(formData, "approvalRequestId"),
-          executorUserId: context.actorUserId,
+      return runtime.withPrivilegedTransaction(
+        async (privilegedDeps, audit) => {
+          const grant = await executePrivilegedLearnerDataAccessGrant(
+            {
+              approvalRequestId: readFormString(formData, "approvalRequestId"),
+              executorUserId: context.actorUserId,
+            },
+            privilegedDeps,
+          );
+          await audit({
+            actorId: context.actorUserId,
+            actorKind: "user",
+            action: "privileged_access.granted",
+            resourceType: "privileged_access_grant",
+            resourceId: grant.id,
+            outcome: "success",
+            reason: `Privileged learner-data access granted: Category ${grant.category}, view only, expires ${grant.expiresAt.toISOString()}.`,
+          });
+          await audit({
+            actorId: context.actorUserId,
+            actorKind: "user",
+            action: "approval.executed",
+            resourceType: "approval_request",
+            resourceId: grant.approvalRequestId,
+            outcome: "success",
+            reason:
+              "Privileged learner-data access approval executed for the named recipient.",
+          });
+          return "The time-bound privileged access grant is active for the named recipient.";
         },
-        runtime.privilegedDeps,
       );
-      await runtime.recordAudit({
-        actorId: context.actorUserId,
-        actorKind: "user",
-        action: "privileged_access.granted",
-        resourceType: "privileged_access_grant",
-        resourceId: grant.id,
-        outcome: "success",
-        reason: `Privileged learner-data access granted: Category ${grant.category}, view only, expires ${grant.expiresAt.toISOString()}.`,
-      });
-      await runtime.recordAudit({
-        actorId: context.actorUserId,
-        actorKind: "user",
-        action: "approval.executed",
-        resourceType: "approval_request",
-        resourceId: grant.approvalRequestId,
-        outcome: "success",
-        reason:
-          "Privileged learner-data access approval executed for the named recipient.",
-      });
-      return "The time-bound privileged access grant is active for the named recipient.";
     },
   });
 }
@@ -214,27 +223,6 @@ export async function revokePrivilegedAccessGrantAction(formData: FormData) {
   });
 }
 
-export async function recordPrivilegedAccessDeniedAction(formData: FormData) {
-  await runAdminAction({
-    returnTo: safeAdminReturnPath(formData, "/admin/approvals"),
-    run: async () => {
-      const context = await requireStaffCapability("approvals.read");
-      const runtime = await getPlatformOperationsRuntime();
-      await runtime.recordAudit({
-        actorId: context.actorUserId,
-        actorKind: "user",
-        action: "privileged_access.denied",
-        resourceType: "privileged_access_grant",
-        resourceId: readFormString(formData, "grantId") || "unspecified",
-        outcome: "denied",
-        reason:
-          "Privileged learner-data access denied by server-side revalidation.",
-      });
-      return "The denied access attempt was recorded for review.";
-    },
-  });
-}
-
 export async function invokeEmergencyAccessAction(formData: FormData) {
   await runAdminAction({
     returnTo: safeAdminReturnPath(formData, "/admin/approvals"),
@@ -244,35 +232,47 @@ export async function invokeEmergencyAccessAction(formData: FormData) {
       });
       const category = readFormString(formData, "category");
       const minutes = readFormInt(formData, "durationMinutes") ?? 60;
-      if (!["A", "B", "C", "D", "E"].includes(category)) {
+      if (!["B", "C", "D", "E"].includes(category)) {
         throw new ApplicationError(
           applicationErrorCodes.validation,
           "Choose an approved emergency data category (Category F is prohibited).",
         );
       }
       const runtime = await getPlatformOperationsRuntime();
-      const grant = await invokeEmergencyAccess(
-        {
-          invokerUserId: context.actorUserId,
-          recipientUserId: readFormString(formData, "recipientUserId"),
-          category: category as "A" | "B" | "C" | "D" | "E",
-          caseId: readFormOptionalString(formData, "caseId"),
-          durationMs: Math.min(Math.max(1, minutes), 240) * 60 * 1000,
-          reason: readFormString(formData, "reason"),
-          scope: readFormString(formData, "scope"),
+      return runtime.withPrivilegedTransaction(
+        async (privilegedDeps, audit) => {
+          const grant = await invokeEmergencyAccess(
+            {
+              invokerUserId: context.actorUserId,
+              target: {
+                learnerUserId: readFormString(formData, "learnerUserId").trim(),
+                organizationId: readFormOptionalString(
+                  formData,
+                  "organizationId",
+                ),
+                resourceId: readFormString(formData, "resourceId").trim(),
+              },
+              recipientUserId: readFormString(formData, "recipientUserId"),
+              category: category as "A" | "B" | "C" | "D" | "E",
+              caseId: readFormOptionalString(formData, "caseId"),
+              durationMs: Math.min(Math.max(1, minutes), 240) * 60 * 1000,
+              reason: readFormString(formData, "reason"),
+              scope: readFormString(formData, "scope"),
+            },
+            privilegedDeps,
+          );
+          await audit({
+            actorId: context.actorUserId,
+            actorKind: "user",
+            action: "emergency_access.invoked",
+            resourceType: "emergency_access_grant",
+            resourceId: grant.id,
+            outcome: "success",
+            reason: `Emergency access invoked for Category ${grant.category}; retrospective review due ${grant.retrospectiveReview.dueAt.toISOString()}.`,
+          });
+          return "Emergency access recorded. Independent retrospective review is due within 24 hours.";
         },
-        runtime.privilegedDeps,
       );
-      await runtime.recordAudit({
-        actorId: context.actorUserId,
-        actorKind: "user",
-        action: "emergency_access.invoked",
-        resourceType: "emergency_access_grant",
-        resourceId: grant.id,
-        outcome: "success",
-        reason: `Emergency access invoked for Category ${grant.category}; retrospective review due ${grant.retrospectiveReview.dueAt.toISOString()}.`,
-      });
-      return "Emergency access recorded. Independent retrospective review is due within 24 hours.";
     },
   });
 }

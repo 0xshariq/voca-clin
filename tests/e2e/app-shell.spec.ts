@@ -25,6 +25,7 @@ test("Explore learning links reach the section and cards have accessible names",
 }) => {
   await page.goto("/");
 
+  await page.setViewportSize({ width: 1440, height: 960 });
   const learningCard = page.locator("#explore-learning");
   await expect(learningCard).toBeVisible();
   await expect(

@@ -489,6 +489,11 @@ describe("Phase 14A privileged access, emergency access and Trust & Safety", () 
         {
           requestedByUserId: "ss-2",
           recipientUserId: "tso-2",
+          target: {
+            learnerUserId: "learner-1",
+            organizationId: null,
+            resourceId: "attempt-1",
+          },
           category: "C",
           caseId: null,
           durationMs: 60 * 60 * 1000,
@@ -503,6 +508,11 @@ describe("Phase 14A privileged access, emergency access and Trust & Safety", () 
         {
           requestedByUserId: "tso-1",
           recipientUserId: "tso-2",
+          target: {
+            learnerUserId: "learner-1",
+            organizationId: null,
+            resourceId: "attempt-1",
+          },
           category: "F",
           caseId: caseItem.id,
           durationMs: 60 * 60 * 1000,
@@ -516,6 +526,11 @@ describe("Phase 14A privileged access, emergency access and Trust & Safety", () 
       {
         requestedByUserId: "tso-1",
         recipientUserId: "tso-2",
+        target: {
+          learnerUserId: "learner-1",
+          organizationId: null,
+          resourceId: "attempt-1",
+        },
         category: "C",
         caseId: caseItem.id,
         durationMs: 60 * 60 * 1000,
@@ -552,6 +567,11 @@ describe("Phase 14A privileged access, emergency access and Trust & Safety", () 
         {
           grantId: grant.id,
           actorUserId: "tso-2",
+          target: {
+            learnerUserId: "learner-1",
+            organizationId: null,
+            resourceId: "attempt-1",
+          },
           category: "C",
           operation: "view",
         },
@@ -563,6 +583,11 @@ describe("Phase 14A privileged access, emergency access and Trust & Safety", () 
         {
           grantId: grant.id,
           actorUserId: "tso-1",
+          target: {
+            learnerUserId: "learner-1",
+            organizationId: null,
+            resourceId: "attempt-1",
+          },
           category: "C",
           operation: "view",
         },
@@ -574,6 +599,11 @@ describe("Phase 14A privileged access, emergency access and Trust & Safety", () 
         {
           grantId: grant.id,
           actorUserId: "tso-2",
+          target: {
+            learnerUserId: "learner-1",
+            organizationId: null,
+            resourceId: "attempt-1",
+          },
           category: "C",
           operation: "export",
         },
@@ -594,6 +624,11 @@ describe("Phase 14A privileged access, emergency access and Trust & Safety", () 
         {
           grantId: grant.id,
           actorUserId: "tso-2",
+          target: {
+            learnerUserId: "learner-1",
+            organizationId: null,
+            resourceId: "attempt-1",
+          },
           category: "C",
           operation: "view",
         },
@@ -605,6 +640,11 @@ describe("Phase 14A privileged access, emergency access and Trust & Safety", () 
       {
         invokerUserId: "tso-1",
         recipientUserId: "pa-1",
+        target: {
+          learnerUserId: "learner-1",
+          organizationId: null,
+          resourceId: "attempt-1",
+        },
         category: "B",
         caseId: null,
         durationMs: 60 * 60 * 1000,

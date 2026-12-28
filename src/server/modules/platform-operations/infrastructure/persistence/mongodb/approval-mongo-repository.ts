@@ -1,6 +1,6 @@
 import "server-only";
 
-import type { Db, Document } from "mongodb";
+import type { ClientSession, Db, Document } from "mongodb";
 import type { ApprovalRequest } from "../../../domain/approvals/approval-request";
 import type { ApprovalRepository } from "../../../ports/approval-repository";
 
@@ -10,7 +10,10 @@ type ApprovalDocument = Document &
   ApprovalRequest & { _id: string; executionOrder?: number };
 
 export class ApprovalMongoRepository implements ApprovalRepository {
-  constructor(private readonly database: Db) {}
+  constructor(
+    private readonly database: Db,
+    private readonly session?: ClientSession,
+  ) {}
 
   async insert(request: ApprovalRequest): Promise<void> {
     await this.database
@@ -21,7 +24,7 @@ export class ApprovalMongoRepository implements ApprovalRepository {
   async findById(id: string): Promise<ApprovalRequest | null> {
     const document = await this.database
       .collection<ApprovalDocument>(approvalRequestsCollection)
-      .findOne({ _id: id });
+      .findOne({ _id: id }, { session: this.session });
     return document ? toApprovalRequest(document) : null;
   }
 
@@ -77,7 +80,13 @@ export class ApprovalMongoRepository implements ApprovalRepository {
       request.status !== "executed"
     ) {
       return (
-        (await approvals.updateOne(filter, { $set: data })).matchedCount === 1
+        (
+          await approvals.updateOne(
+            filter,
+            { $set: data },
+            { session: this.session },
+          )
+        ).matchedCount === 1
       );
     }
     const session = this.database.client.startSession();
