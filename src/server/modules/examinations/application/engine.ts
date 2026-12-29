@@ -46,6 +46,7 @@ export interface Access {
   ): Promise<boolean>;
   eligible(v: Version, user: string, at?: number): Promise<boolean>;
   publish(v: Version): Promise<boolean>;
+  stage?(version: Version): Promise<void>;
   framework(ref: Reference): Promise<boolean>;
   institutional?(input: {
     exam: Examination;
@@ -172,6 +173,7 @@ export function engine(
       const v =
         action === "activate" ? freezeVersion(exam, questions) : undefined;
       if (v && owner.kind === "platform") {
+        await policy.stage?.(v);
         // Stage an immutable candidate for exact-version review before publication.
         await repo.write(exam, v);
         return exam.id;

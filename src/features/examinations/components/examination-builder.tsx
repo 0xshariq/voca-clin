@@ -85,14 +85,24 @@ export function Builder({
 }: {
   existing?: { id: string; revision: number; draft: Draft };
   questions: (Reference & { prompt: string; bank: string })[];
-  mode?: "personal" | "institution";
+  mode?: "personal" | "institution" | "platform";
   endpoint?: string;
   base?: string;
   bankBase?: string;
 }) {
   const institutional = mode === "institution";
-  const [d, set] = useState(
-    existing?.draft ?? (institutional ? institutionBlankDraft : blankDraft),
+  const platform = mode === "platform";
+  const [d, set] = useState<Draft>(
+    existing?.draft ??
+      (platform
+        ? {
+            ...blankDraft,
+            visibility: "eligible_platform",
+            settings: { ...blankDraft.settings, evaluationIntent: undefined },
+          }
+        : institutional
+          ? institutionBlankDraft
+          : blankDraft),
   );
   const { busy, message, send } = useCommand(endpoint);
   const ready = useEditorReady();
@@ -161,27 +171,35 @@ export function Builder({
                   purpose,
                   settings: {
                     ...s,
-                    evaluationIntent:
-                      purpose === "practice" ? "self_practice" : "evaluated",
+                    evaluationIntent: platform
+                      ? undefined
+                      : purpose === "practice"
+                        ? "self_practice"
+                        : "evaluated",
                   },
                 })
               }
             />
-            <PickValue
-              label="Evaluation intent"
-              options={["evaluated", "self_practice"]}
-              value={s.evaluationIntent ?? "self_practice"}
-              onChange={(v) =>
-                edit((x) => {
-                  x.settings.evaluationIntent = v;
-                })
-              }
-            />
-            <p>
-              Self-practice is non-evaluated. Evaluated intent requires
-              objective answer keys. Marking is unavailable in this release
-              phase.
-            </p>
+            {!platform && (
+              <>
+                {" "}
+                <PickValue
+                  label="Evaluation intent"
+                  options={["evaluated", "self_practice"]}
+                  value={s.evaluationIntent ?? "self_practice"}
+                  onChange={(v) =>
+                    edit((x) => {
+                      x.settings.evaluationIntent = v;
+                    })
+                  }
+                />
+                <p>
+                  Self-practice is non-evaluated. Evaluated intent requires
+                  objective answer keys. Marking is unavailable in this release
+                  phase.
+                </p>
+              </>
+            )}
             <PickValue
               label="Domain"
               value={d.domain}
@@ -267,9 +285,11 @@ export function Builder({
       </p>
       {!questions.length && (
         <a className="underline" href={bankBase}>
-          {institutional
-            ? "Add questions in an organization question bank first"
-            : "Add questions in your private bank first"}
+          {platform
+            ? "Add questions to a platform bank first"
+            : institutional
+              ? "Add questions in an organization question bank first"
+              : "Add questions in your private bank first"}
         </a>
       )}
       {d.sections.map((section, i) => {
@@ -461,9 +481,13 @@ export function Builder({
           Save draft
         </Button>
         <Button disabled={busy} onClick={() => save("activate")}>
-          {institutional ? "Publish examination" : "Activate privately"}
+          {platform
+            ? "Stage for review"
+            : institutional
+              ? "Publish examination"
+              : "Activate privately"}
         </Button>
-        {existing && (
+        {existing && !platform && (
           <Button
             disabled={busy}
             variant="destructive"

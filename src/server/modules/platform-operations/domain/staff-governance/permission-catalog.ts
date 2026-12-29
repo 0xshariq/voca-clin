@@ -22,9 +22,9 @@ export type StaffPermissionDefinition = Readonly<{
   capability: AccessCapability;
   area: StaffPermissionArea;
   description: string;
-  /** Security-sensitive capabilities can never be handed out through individual grants. */
+  /** Reviewer designation is the explicitly approved sensitive grant exception. */
   securitySensitive: boolean;
-  /** Only non-sensitive capabilities may be issued as individual grants. */
+  /** Individual grants require the applicable staff governance controls. */
   grantable: boolean;
 }>;
 
@@ -42,7 +42,9 @@ function definition(
     area,
     description,
     securitySensitive,
-    grantable: capability === "read" && !securitySensitive,
+    grantable:
+      (capability === "read" && !securitySensitive) ||
+      code === "reviewer_qualifications.manage",
   });
 }
 
@@ -215,6 +217,13 @@ export const staffPermissionDefinitions = [
     true,
   ),
   definition(
+    "reviewer_qualifications.manage",
+    "write",
+    "governance",
+    "Record company verification decisions under an explicit time-limited designation.",
+    true,
+  ),
+  definition(
     "content.governance",
     "write",
     "governance",
@@ -259,6 +268,34 @@ export const staffPermissionDefinitions = [
     "approve",
     "credentials",
     "Independently approve credential status changes and corrections.",
+    true,
+  ),
+  definition(
+    "pilot.request",
+    "write",
+    "accounts",
+    "Request controlled pilot access.",
+    true,
+  ),
+  definition(
+    "pilot.approve",
+    "approve",
+    "accounts",
+    "Independently approve pilot access.",
+    true,
+  ),
+  definition(
+    "privacy.triage",
+    "write",
+    "operations",
+    "Triage assigned personal data requests.",
+    true,
+  ),
+  definition(
+    "privacy.process",
+    "write",
+    "operations",
+    "Process personal data requests and assign triage.",
     true,
   ),
   definition(
@@ -330,6 +367,7 @@ export const staffRolePermissions: Readonly<
   Record<StaffRole, readonly StaffPermissionCode[]>
 > = {
   platform_owner: [
+    "pilot.approve",
     "reminders.privileged",
     "staff.read",
     "staff.manage",
@@ -365,6 +403,8 @@ export const staffRolePermissions: Readonly<
     "search.staff",
   ],
   platform_administrator: [
+    "pilot.request",
+    "privacy.process",
     "reminders.assignment",
     "reminders.privileged",
     "enquiries.handle",
@@ -424,6 +464,7 @@ export const staffRolePermissions: Readonly<
     "search.staff",
   ],
   support_specialist: [
+    "privacy.triage",
     "enquiries.handle",
     "approvals.request",
     "approvals.read",

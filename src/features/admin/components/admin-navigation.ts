@@ -29,6 +29,16 @@ export const adminNavigation: readonly AdminNavigationItem[] = [
     label: "Institutional enquiries",
     permission: "enquiries.handle",
   },
+  {
+    href: "/admin/privacy",
+    label: "Privacy requests",
+    permission: "privacy.process",
+  },
+  {
+    href: "/admin/privacy",
+    label: "Privacy requests",
+    permission: "privacy.triage",
+  },
   { href: "/admin/users", label: "User Management", permission: "staff.read" },
   {
     href: "/admin/organizations",

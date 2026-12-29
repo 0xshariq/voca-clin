@@ -55,13 +55,18 @@ export async function requestApproval(
     at: dependencies.now?.(),
   });
   if (
-    input.actionType === "discovery_authorization" &&
+    (input.actionType === "discovery_authorization" ||
+      input.actionType === "reference_data_change" ||
+      input.actionType === "competency_change" ||
+      input.actionType === "content_rights_activation" ||
+      input.actionType === "content_publication" ||
+      input.actionType === "content_unpublication_or_retirement") &&
     (!resolved.staff?.roles.includes("content_academic_administrator") ||
       !input.targetVersion?.trim())
   ) {
     throw new ApplicationError(
       applicationErrorCodes.forbidden,
-      "Discovery requires a Content & Academic Admin and an exact version.",
+      "This action requires a Content & Academic Admin and an exact version.",
     );
   }
   if (!resolved.capabilityCodes.includes(policy.requiredRequesterCapability)) {
@@ -191,12 +196,17 @@ export async function verifyApprovalExecution(
     }),
   ]);
   if (
-    request.actionType === "discovery_authorization" &&
+    (request.actionType === "discovery_authorization" ||
+      request.actionType === "reference_data_change" ||
+      request.actionType === "competency_change" ||
+      request.actionType === "content_rights_activation" ||
+      request.actionType === "content_publication" ||
+      request.actionType === "content_unpublication_or_retirement") &&
     !requester.staff?.roles.includes("content_academic_administrator")
   ) {
     throw new ApplicationError(
       applicationErrorCodes.forbidden,
-      "The discovery requester is no longer authorized.",
+      "The content requester is no longer authorized.",
     );
   }
   if (request.decidedByUserId && request.status === "approved") {

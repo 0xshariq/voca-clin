@@ -34,7 +34,7 @@ export class TrustSafetyMongoRepository implements TrustSafetyRepository {
   async insertReport(report: TrustSafetyReport): Promise<void> {
     await this.collection<TrustSafetyReport>(
       trustSafetyReportsCollection,
-    ).insertOne({ ...report, _id: report.id });
+    ).insertOne({ ...report, _id: report.id }, { session: this.session });
   }
 
   async findReportById(id: string): Promise<TrustSafetyReport | null> {
@@ -119,6 +119,7 @@ export class TrustSafetyMongoRepository implements TrustSafetyRepository {
           revision: item.revision,
         },
       },
+      { session: this.session },
     );
     return result.matchedCount === 1;
   }
@@ -146,10 +147,76 @@ export class TrustSafetyMongoRepository implements TrustSafetyRepository {
     return documents.map(toDecision);
   }
 
+  async reportsFor(
+    reporterUserId: string,
+    reporterOrganizationId: string | null,
+    supervisor: boolean,
+  ) {
+    return this.collection<TrustSafetyReport>(trustSafetyReportsCollection)
+      .find({
+        reporterOrganizationId,
+        ...(supervisor && reporterOrganizationId ? {} : { reporterUserId }),
+      })
+      .sort({ createdAt: -1 })
+      .toArray();
+  }
+
+  async decisionsFor(
+    subjectReference: string,
+    institution: boolean,
+    now: Date,
+  ) {
+    const decisions = await this.collection<EnforcementDecision>(
+      trustSafetyDecisionsCollection,
+    )
+      .find({
+        subjectReference,
+        availableToAffectedPartyAt: { $lte: now },
+        operation: {
+          $in: institution
+            ? ["organization_suspension", "organization_restoration"]
+            : [
+                "account_suspension",
+                "account_restoration",
+                "examination_attempt_invalidation",
+                "formal_warning",
+              ],
+        },
+      })
+      .sort({ decidedAt: -1 })
+      .toArray();
+    const appeals = await this.collection<TrustSafetyAppeal>(
+      trustSafetyAppealsCollection,
+    )
+      .find({
+        filedByReference: subjectReference,
+        filedByKind: institution ? "institution_representative" : "learner",
+        decisionId: { $in: decisions.map((item) => item.id) },
+      })
+      .toArray();
+    return decisions.map((decision) => ({
+      decision,
+      appeal: appeals.find((item) => item.decisionId === decision.id),
+    }));
+  }
+
   async insertAppeal(appeal: TrustSafetyAppeal): Promise<void> {
+    const collection = this.collection<TrustSafetyAppeal>(
+      trustSafetyAppealsCollection,
+    );
+    if (
+      await collection.findOne(
+        { decisionId: appeal.decisionId },
+        { session: this.session },
+      )
+    )
+      throw new Error("An appeal already exists.");
+    await this.database
+      .collection<{ _id: string }>("vc_trust_safety_appeal_claims")
+      .insertOne({ _id: appeal.decisionId }, { session: this.session });
     await this.collection<TrustSafetyAppeal>(
       trustSafetyAppealsCollection,
-    ).insertOne({ ...appeal, _id: appeal.id });
+    ).insertOne({ ...appeal, _id: appeal.id }, { session: this.session });
   }
 
   async findAppealById(id: string): Promise<TrustSafetyAppeal | null> {
@@ -257,6 +324,7 @@ function toAppeal(document: Stored<TrustSafetyAppeal>): TrustSafetyAppeal {
     filedByKind: document.filedByKind,
     filedByReference: document.filedByReference,
     authenticatedAppellantId: document.authenticatedAppellantId,
+    representativeUserId: document.representativeUserId,
     filedAt: document.filedAt,
     windowExpiresAt: document.windowExpiresAt,
     status: document.status,

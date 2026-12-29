@@ -93,7 +93,15 @@ export default async function StaffAccessDetailPage(
     (restriction) => restriction.userId === userId,
   );
   const grantableCodes = staffPermissionDefinitions
-    .filter((definition) => definition.grantable)
+    .filter(
+      (definition) =>
+        definition.grantable &&
+        (definition.code !== "reviewer_qualifications.manage" ||
+          staff.roles.some(
+            (role) =>
+              role === "platform_owner" || role === "platform_administrator",
+          )),
+    )
     .map((definition) => definition.code);
   const canManage = has("staff.manage");
 

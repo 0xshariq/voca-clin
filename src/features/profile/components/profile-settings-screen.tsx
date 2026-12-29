@@ -376,6 +376,18 @@ export function ProfileSettingsScreen({
                     active. No consent choices are shown until there is an
                     approved, available purpose to explain.
                   </p>
+                  <a
+                    className="font-semibold text-primary underline"
+                    href="/learn/settings/access"
+                  >
+                    Pilot access and grant history
+                  </a>
+                  <a
+                    className="font-semibold text-primary underline"
+                    href="/learn/settings/privacy"
+                  >
+                    Personal data requests and account closure
+                  </a>
                   <div className="flex items-start gap-3 rounded-xl bg-muted p-4">
                     <Target
                       className="mt-0.5 size-4 shrink-0 text-brand-teal"

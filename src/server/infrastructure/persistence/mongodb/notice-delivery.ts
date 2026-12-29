@@ -5,9 +5,11 @@ import { type Db, ObjectId } from "mongodb";
 // The owning document and its delivery intent share one atomic write.
 export const noticeSources = {
   approval: "vc_approval_requests",
+  institutionApplication: "vc_institution_applications",
   staffInvitation: "vc_staff_invitations",
   institutionInvitation: "organization_invitations",
   queue: "vc_operational_work_items",
+  enquiry: "vc_operational_work_items",
   emergency: "vc_emergency_access_grants",
   investigation: "vc_trust_safety_cases",
   appeal: "vc_trust_safety_appeals",
@@ -18,8 +20,16 @@ export function pendingNotice(version: number) {
   return { version, state: "pending", attempts: 0, dueAt: new Date() };
 }
 
-export function dueNotices(now: Date) {
+export function dueNotices(now: Date, source?: NoticeSource) {
+  const kind =
+    source === "enquiry"
+      ? { "notice.kind": "enquiry" }
+      : source === "queue"
+        ? { "notice.kind": { $ne: "enquiry" } }
+        : {};
+
   return {
+    ...kind,
     $or: [
       {
         "notice.state": { $in: ["pending", "retry"] },
@@ -46,7 +56,7 @@ export async function deliverNotice(
   const current = await records.findOneAndUpdate(
     {
       _id,
-      ...dueNotices(now),
+      ...dueNotices(now, source),
     },
     {
       $set: {

@@ -6,6 +6,7 @@ export type OrganizationInvitation = Readonly<{
   id: string;
   organizationId: string;
   intendedUserId?: string;
+  adultPolicy?: string;
   email: string;
   roles: readonly OrganizationRole[];
   tokenDigest: string;
@@ -51,6 +52,7 @@ export function createOrganizationInvitation(
     id: string;
     organizationId: string;
     intendedUserId?: string;
+    adultPolicy?: string;
     email: string;
     roles: readonly OrganizationRole[];
     tokenDigest: string;
@@ -88,6 +90,7 @@ export function createOrganizationInvitation(
     id: input.id.trim(),
     organizationId: input.organizationId.trim(),
     intendedUserId: input.intendedUserId,
+    adultPolicy: input.adultPolicy,
     email,
     roles: Object.freeze([...input.roles]),
     tokenDigest: input.tokenDigest,

@@ -44,3 +44,5 @@ These rules summarize `scope.md` for implementation reviews. The architecture an
 - Versioned Route Handlers serialize the shared error shape through the safe application error mapper; never return stack traces, internal exception messages, or validation input values.
 - Keep environment access and logging behind server-only infrastructure modules. Structured logs contain operational metadata only, never learner content, request bodies, secrets or credentials.
 - Vitest and Playwright remain the selected test tools. Phase 0 records current tooling and unresolved product/company choices; it does not resolve provider or deployment approvals.
+
+Phase 15 uses the shared transaction for approval execution, grant creation, institution registration and audit. Application services check active membership and the sponsoring organization before resolving assignment access. Private downloads require current actor identity and consume the request in the same transaction as the delivery audit.

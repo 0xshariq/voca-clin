@@ -8,6 +8,7 @@ import { listTargetedLearnerUserIds } from "../../modules/organizations";
 import { authorizePrivilegedLearnerDataAccess } from "../../modules/platform-operations";
 import { getOrganizationsRuntime } from "../composition/organizations";
 import { getPlatformOperationsRuntime } from "../composition/platform-operations";
+import { deliverNoticeEmail } from "./email";
 import { NotificationStore } from "./notification-store";
 import { assignmentReminder, privilegedReminder } from "./reminders";
 
@@ -44,6 +45,7 @@ export async function evaluateGrantReminders(grantId: string) {
       grant.id,
       current,
     );
+    if (current) await deliverNoticeEmail(current);
   }
 }
 
@@ -113,11 +115,18 @@ export async function evaluateAssignmentReminders(
         (a) => a.assignmentId === assignmentId && a.status === "submitted",
       );
     }
+    const resolved = await runtime.resolveAssignmentAccess({
+      organizationId,
+      assignmentId,
+      learnerUserId,
+      at,
+      startedBeforeDeadline: false,
+    });
     const current = assignmentReminder({
       assignment,
       learnerUserId,
       cohortIdsForLearner,
-      accessible,
+      accessible: accessible && resolved.access.allowed,
       completed,
       at,
       deadlineSetAt: assignment.deadlineSetAt ?? assignment.updatedAt,
@@ -128,5 +137,6 @@ export async function evaluateAssignmentReminders(
       assignmentId,
       current,
     );
+    if (current) await deliverNoticeEmail(current);
   }
 }

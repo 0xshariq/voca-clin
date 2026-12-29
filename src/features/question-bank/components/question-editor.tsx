@@ -41,7 +41,10 @@ export function BankEditor({
             title: new FormData(e.currentTarget).get("title"),
             existing: bank && { id: bank.id, revision: bank.revision },
           },
-          (id) => `${base}/${id}`,
+          (id) =>
+            base === "/admin/examinations/question-banks"
+              ? `${base}?bank=${id}`
+              : `${base}/${id}`,
         );
       }}
     >
@@ -156,7 +159,10 @@ export function QuestionEditor({
     extended_response: "Optional model answer.",
     spoken_response: "Recording is unavailable.",
   }[type];
-  const url = () => `${base}/${bankId}`;
+  const url = () =>
+    base === "/admin/examinations/question-banks"
+      ? `${base}?bank=${bankId}`
+      : `${base}/${bankId}`;
   const prior = previous && { id: previous.id, version: previous.version };
   function save(data: FormData) {
     const text = (k: string) => String(data.get(k) ?? "");

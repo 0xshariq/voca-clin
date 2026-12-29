@@ -1,6 +1,12 @@
 import "server-only";
 
-import { type Collection, type Db, type Document, ObjectId } from "mongodb";
+import {
+  type ClientSession,
+  type Collection,
+  type Db,
+  type Document,
+  ObjectId,
+} from "mongodb";
 import {
   type EvidenceMapping,
   evidenceMappingSchema,
@@ -18,12 +24,35 @@ export class EvidenceMappingMongoRepository
 {
   private readonly collection: Collection<EvidenceMappingDocument>;
 
-  constructor(database: Db) {
+  constructor(
+    database: Db,
+    private readonly session?: ClientSession,
+  ) {
     this.collection = database.collection(evidenceMappingsCollectionName);
   }
 
   async create(mapping: EvidenceMapping): Promise<void> {
-    await this.collection.insertOne({ _id: new ObjectId(), ...mapping });
+    await this.collection.insertOne(
+      { _id: new ObjectId(), ...mapping },
+      { session: this.session },
+    );
+  }
+
+  async listForGovernance() {
+    const records = await this.collection
+      .find({}, { session: this.session })
+      .sort({ authoredAt: -1, id: 1, revision: -1 })
+      .limit(100)
+      .toArray();
+    return records.map(toEvidenceMapping);
+  }
+
+  async latest(id: string) {
+    const record = await this.collection.findOne(
+      { id },
+      { sort: { revision: -1 }, session: this.session },
+    );
+    return record ? toEvidenceMapping(record) : null;
   }
 
   async findForSource(input: {

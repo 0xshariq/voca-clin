@@ -691,6 +691,13 @@ export async function grantIndividualCapability(
   if (!target || target.status !== "active") {
     validation("Individual grants require an active staff recipient.");
   }
+  if (
+    input.code === "reviewer_qualifications.manage" &&
+    (!hasPrivilegedStaffRole(target.roles) || input.scope !== "platform")
+  )
+    forbidden(
+      "Reviewer designation requires an eligible platform role and platform scope.",
+    );
   const now = nowOf(dependencies);
   let grant: StaffIndividualGrant;
   try {
@@ -747,6 +754,14 @@ export async function grantIndividualCapability(
       mapApprovalError(error);
     }
   }
+  if (
+    input.code === "reviewer_qualifications.manage" &&
+    (!executedApproval ||
+      executedApproval.requesterUserId !== input.actorUserId ||
+      !executedApproval.subjectUserIds.includes(input.targetUserId) ||
+      executedApproval.decidedByUserId === input.targetUserId)
+  )
+    forbidden("Independent designation approval is required.");
   await dependencies.repository.insertGrant(grant);
   if (executedApproval) {
     await markApprovalExecutedRecord(

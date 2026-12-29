@@ -50,6 +50,7 @@ import {
   digestInvitationToken,
 } from "@/server/modules/organizations/infrastructure/security/invitation-token";
 import { enqueueAssignment } from "../notifications/assignment-outbox";
+import { hasSponsoredAccess } from "./sponsorship";
 
 export async function getOrganizationsRuntime() {
   const database = await getDatabase();
@@ -317,9 +318,26 @@ export async function getOrganizationsRuntime() {
     participation,
     resources,
     audit,
-    resolveAssignmentAccess: (
+    resolveAssignmentAccess: async (
       input: Parameters<typeof resolveAssignmentAccess>[0],
-    ) => resolveAssignmentAccess(input, participation),
+    ) => {
+      const result = await resolveAssignmentAccess(input, participation);
+      if (
+        result.access.allowed &&
+        !(await hasSponsoredAccess(
+          database,
+          input.organizationId,
+          input.learnerUserId,
+          "learn",
+          input.at,
+        ))
+      )
+        return {
+          assignment: result.assignment,
+          access: { allowed: false as const, reason: "not_member" as const },
+        };
+      return result;
+    },
     createDraftAssignment: (
       input: Parameters<typeof createDraftAssignmentCommand>[0],
     ) => createDraftAssignmentCommand(input, lifecycleDeps),

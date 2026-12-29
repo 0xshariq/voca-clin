@@ -134,6 +134,7 @@ export async function getPlatformOperationsRuntime() {
         audit: (
           input: Parameters<typeof appendAuditRecord>[0],
         ) => Promise<unknown>,
+        session: ClientSession,
       ) => Promise<T>,
     ) {
       return withAuditTransaction((session, audit) =>
@@ -148,6 +149,7 @@ export async function getPlatformOperationsRuntime() {
             repository: new PrivilegedAccessMongoRepository(database, session),
           },
           audit,
+          session,
         ),
       );
     },

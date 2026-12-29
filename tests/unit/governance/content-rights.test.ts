@@ -2,7 +2,9 @@ import { describe, expect, it } from "vitest";
 import {
   ContentRightsInvariantError,
   createContentRights,
+  hasRecordedContentRights,
   revokeContentRights,
+  rightsLossAt,
 } from "@/server/modules/governance/domain/ownership-rights/content-rights";
 
 const recordedAt = new Date("2026-12-08T12:00:00.000Z");
@@ -79,4 +81,40 @@ describe("content rights", () => {
       ),
     ).toThrow(ContentRightsInvariantError);
   });
+});
+
+it("expires at the exact boundary and detects the first uncovered interval", () => {
+  const version = { contentId: "resource", versionId: "1", module: "learning" };
+  const base = {
+    id: "rights",
+    contentId: "resource",
+    version,
+    permittedUse: "learning",
+    permissionEvidenceReference: "test",
+    recordedByUserId: "reviewer",
+    recordedAt: new Date(1000),
+  };
+  const first = createContentRights({ ...base, expiresAt: new Date(2000) });
+  const renewed = createContentRights({
+    ...base,
+    id: "renewed",
+    recordedAt: new Date(2000),
+    expiresAt: new Date(3000),
+  });
+  expect(hasRecordedContentRights([first], version, new Date(1999))).toBe(true);
+  expect(hasRecordedContentRights([first], version, new Date(2000))).toBe(
+    false,
+  );
+  expect(rightsLossAt([first, renewed], 1000, 2999)).toBeNull();
+  expect(rightsLossAt([first, renewed], 1000, 3000)).toBe(3000);
+  expect(
+    rightsLossAt(
+      [first, { ...renewed, recordedAt: new Date(2001) }],
+      1000,
+      3000,
+    ),
+  ).toBe(2000);
+  expect(() =>
+    createContentRights({ ...base, expiresAt: new Date(1000) }),
+  ).toThrow();
 });

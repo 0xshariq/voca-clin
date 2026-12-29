@@ -22,6 +22,7 @@ import {
 import {
   hasRecordedContentRights,
   isContentVersionPublished,
+  rightsLossAt,
 } from "@/server/modules/governance";
 import {
   evaluateAssignmentAccess,
@@ -35,6 +36,7 @@ import {
 } from "@/server/modules/organizations/infrastructure/persistence/mongodb";
 import { bankStore, type Owner } from "@/server/modules/question-bank";
 import { getGovernanceRuntime } from "./governance";
+import { hasSponsoredAccess } from "./sponsorship";
 
 export async function assessmentPolicy(db: Db): Promise<Access> {
   const governance = await getGovernanceRuntime(db);
@@ -82,8 +84,29 @@ export async function assessmentPolicy(db: Db): Promise<Access> {
       ]);
       const events = [
         coverage(history, a.started, through, "grant"),
-        coverage(eligibility, a.started, through, "eligibility"),
+        coverage(
+          eligibility.filter(
+            (record) => !record.provenance.startsWith("assignment:"),
+          ),
+          a.started,
+          through,
+          "eligibility",
+        ),
       ];
+      const rights = await governance.rights.listForContentVersion(a.examId, {
+        module: "examinations",
+        contentId: a.examId,
+        versionId: a.version,
+      });
+      const lossAt = rightsLossAt(rights, a.started, through);
+      if (lossAt !== null)
+        events.push({
+          effective: lossAt,
+          reason: "Examination permission ended.",
+          kind: "revocation",
+          actor: null,
+          source: a.examId,
+        });
       for (const d of decisions)
         if (
           d.version.module === "examinations" &&
@@ -113,7 +136,9 @@ export async function assessmentPolicy(db: Db): Promise<Access> {
       const at = new Date(effective);
       if (
         !eligibleAt(
-          await eligibilityHistory(db, userId, v.id, v.version),
+          (await eligibilityHistory(db, userId, v.id, v.version)).filter(
+            (record) => !record.provenance.startsWith("assignment:"),
+          ),
           at.getTime(),
         )
       )
@@ -172,6 +197,16 @@ async function resolveInstitutionalCaps(
       organizationId: membership.organizationId,
     });
     if (!organization || organization.status !== "active") continue;
+    if (
+      !(await hasSponsoredAccess(
+        db,
+        membership.organizationId,
+        input.user,
+        "examinations",
+        at,
+      ))
+    )
+      continue;
     const cohortIds = await cohortMemberships.listCohortsForUser({
       organizationId: membership.organizationId,
       userId: input.user,

@@ -2,52 +2,98 @@ import { Label } from "@/components/ui/label";
 import { Button } from "@/components/vocaclin/button";
 import { Input } from "@/components/vocaclin/input";
 import { createOrganizationAction } from "@/server/actions/organizations/create-organization";
-
-export function OrganizationForm({ error }: { error?: string }) {
+import {
+  applicationFields,
+  institutionTypes,
+} from "@/shared/contracts/organizations/create-organization";
+export function OrganizationForm({
+  error,
+  values,
+  id,
+}: {
+  error?: string;
+  values?: Record<string, string>;
+  id?: string;
+}) {
   return (
-    <form action={createOrganizationAction} className="flex flex-col gap-6">
-      <div className="rounded-2xl border border-border bg-card p-6 md:p-8">
-        <p className="text-sm leading-relaxed text-muted-foreground">
-          Create a workspace for your institution. Organization registration
-          does not represent verification or approval.
-        </p>
-        <div className="mt-6 flex flex-col gap-5">
-          <div className="flex flex-col gap-2">
-            <Label htmlFor="organization-name">Organization name</Label>
-            <Input
-              id="organization-name"
-              name="name"
-              autoComplete="organization"
-              minLength={2}
-              maxLength={120}
+    <form
+      action={createOrganizationAction}
+      className="grid gap-5 rounded-2xl border bg-card p-6"
+    >
+      <input type="hidden" name="id" value={id} />
+      <input type="hidden" name="country" value="IN" />
+      <p>
+        India · Pilot participation requires independent approval. Use a
+        verified work email from your account.
+      </p>
+      {Object.entries(applicationFields).map(([key, label]) => (
+        <Label key={key} className="grid gap-2">
+          {label}
+          {key === "institutionType" ? (
+            <select
+              className="rounded border bg-background p-3"
               required
+              name={key}
+              defaultValue={values?.[key]}
+            >
+              {institutionTypes.map((option) => (
+                <option key={option}>{option}</option>
+              ))}
+            </select>
+          ) : (
+            <Input
+              name={key}
+              defaultValue={values?.[key]}
+              required={
+                !["legalName", "website", "officialEmail"].includes(key)
+              }
+              placeholder={key === "learnerRange" ? "50-100" : undefined}
+              type={
+                key === "email" ? "email" : key === "website" ? "url" : "text"
+              }
             />
-          </div>
-          <div className="flex flex-col gap-2">
-            <Label htmlFor="legal-name">
-              Legal name{" "}
-              <span className="font-normal text-muted-foreground">
-                (optional)
-              </span>
-            </Label>
-            <Input id="legal-name" name="legalName" maxLength={160} />
-          </div>
-        </div>
-        {error ? (
-          <p
-            className="mt-4 rounded-lg border border-coral/40 bg-coral/10 px-3 py-2 text-sm text-foreground"
-            role="alert"
-          >
-            {error === "invalid"
-              ? "Enter a name between 2 and 120 characters."
-              : "We could not save this organization. Please try again."}
-          </p>
-        ) : null}
-        <div className="mt-6 flex justify-end">
-          <Button type="submit" size="lg">
-            Create organization
-          </Button>
-        </div>
+          )}
+        </Label>
+      ))}
+      <Label>
+        <input
+          type="checkbox"
+          name="adult"
+          value="yes"
+          required
+          defaultChecked={values?.adult === "yes"}
+        />{" "}
+        I am at least 18 years old.
+      </Label>
+      <Label>
+        <input
+          type="checkbox"
+          name="declaration"
+          value="yes"
+          required
+          defaultChecked={values?.declaration === "yes"}
+        />{" "}
+        I am authorized to represent this institution.
+      </Label>
+      {error && (
+        <p role="alert">
+          Check all required fields, your verified email and the current
+          application status.
+        </p>
+      )}
+      <div className="flex flex-wrap gap-3">
+        <Button type="submit" name="operation" value="submit">
+          Submit application
+        </Button>
+        <Button
+          type="submit"
+          name="operation"
+          value="draft"
+          formNoValidate
+          variant="outline"
+        >
+          Save draft
+        </Button>
       </div>
     </form>
   );

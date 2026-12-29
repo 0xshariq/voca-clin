@@ -1,48 +1,116 @@
 "use server";
-
+import { randomUUID } from "node:crypto";
 import { currentUser } from "@clerk/nextjs/server";
-import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { getIdentityAccessRuntime } from "@/server/application/composition/identity-access";
-import { getOrganizationsRuntime } from "@/server/application/composition/organizations";
+import {
+  changeApplication,
+  institutionApplications,
+} from "@/server/application/composition/institution-applications";
+import { getPlatformOperationsRuntime } from "@/server/application/composition/platform-operations";
 import { resolveAuthenticatedActor } from "@/server/modules/identity-access";
-import { registerOrganization } from "@/server/modules/organizations";
-import { createOrganizationSchema } from "@/shared/contracts/organizations/create-organization";
+import {
+  applicationFields,
+  institutionApplicationSchema,
+} from "@/shared/contracts/organizations/create-organization";
 
-export async function createOrganizationAction(
-  formData: FormData,
-): Promise<never> {
-  const parsed = createOrganizationSchema.safeParse({
-    name: formData.get("name"),
-    legalName: formData.get("legalName") ?? "",
-  });
-  if (!parsed.success) redirect("/institution/organizations/new?error=invalid");
-
+export async function createOrganizationAction(form: FormData): Promise<never> {
+  const actor = await resolveAuthenticatedActor(
+    await getIdentityAccessRuntime(),
+  );
+  if (!actor) redirect("/sign-in");
+  const id = String(form.get("id") || randomUUID());
+  const operation = form.get("operation");
+  const path =
+    "/institution/organizations/application/" + encodeURIComponent(id);
+  const runtime = await getPlatformOperationsRuntime();
   const user = await currentUser();
-  if (!user)
-    redirect("/sign-in?redirect_url=%2Finstitution%2Forganizations%2Fnew");
-  const identityRuntime = await getIdentityAccessRuntime();
-  const actor = await resolveAuthenticatedActor(identityRuntime);
-  if (!actor)
-    redirect("/sign-in?redirect_url=%2Finstitution%2Forganizations%2Fnew");
-
-  const runtime = await getOrganizationsRuntime();
   try {
-    await registerOrganization(
-      {
-        organizationId: runtime.newId(),
-        membershipId: runtime.newId(),
-        name: parsed.data.name,
-        legalName: parsed.data.legalName || null,
-        ownerUserId: actor.userId,
-        at: new Date(),
-      },
-      { repository: runtime.registration },
-    );
+    await runtime.withAuditTransaction(async (session, audit) => {
+      const collection = await institutionApplications();
+      const current = await collection.findOne(
+        { _id: id, applicant: actor.userId },
+        { session },
+      );
+      if (!current && form.get("id")) throw new Error("Unavailable");
+      if (
+        current &&
+        ["approved", "withdrawn", "rejected"].includes(current.status)
+      )
+        throw new Error("Closed");
+      const status =
+        operation === "withdraw"
+          ? "withdrawn"
+          : operation === "draft"
+            ? "draft"
+            : "submitted";
+      if (status === "withdrawn") {
+        if (!current) throw new Error("Unavailable");
+        await changeApplication(current, { status }, session);
+      } else {
+        if (
+          current &&
+          !["draft", "additional information required"].includes(current.status)
+        )
+          throw new Error("Locked");
+        const values = Object.fromEntries(
+          [
+            ...Object.keys(applicationFields),
+            "country",
+            "declaration",
+            "adult",
+          ].map((key) => [key, String(form.get(key) ?? "").trim()]),
+        );
+        if (
+          Object.values(values).some((value) => value.length > 300) ||
+          values.country !== "IN"
+        )
+          throw new Error("Invalid");
+        if (status === "submitted") {
+          const data = institutionApplicationSchema.parse(values);
+          if (
+            !user?.emailAddresses.some(
+              (email) =>
+                email.verification?.status === "verified" &&
+                email.emailAddress.toLowerCase() === data.email,
+            )
+          )
+            throw new Error("Email");
+        }
+        if (current)
+          await changeApplication(
+            current,
+            { status, values, requestId: "", reviewer: "", note: "" },
+            session,
+          );
+        else
+          await collection.insertOne(
+            {
+              _id: id,
+              applicant: actor.userId,
+              status,
+              values,
+              revision: 1,
+              updatedAt: new Date(),
+            },
+            { session },
+          );
+      }
+      await audit({
+        actorId: actor.userId,
+        actorKind: "user",
+        action: "institution.application." + status,
+        resourceType: "institution_application",
+        resourceId: id,
+        outcome: "success",
+        reason: "Institution application updated by representative.",
+      });
+    });
   } catch {
-    redirect("/institution/organizations/new?error=save");
+    redirect(
+      (form.get("id") ? path : "/institution/organizations/new") +
+        "?error=invalid",
+    );
   }
-
-  revalidatePath("/institution");
-  redirect("/institution?created=1");
+  redirect(path);
 }

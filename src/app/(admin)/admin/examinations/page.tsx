@@ -58,9 +58,15 @@ export default async function AdminExaminationsPage() {
       }
     >
       <PageHeading
-        description="Governance of existing platform-owned examination versions and question-bank records. Platform authoring interfaces are not introduced here; institution examination authorizations require independent approval and exact-version scope."
+        description="Manage platform examinations and review their exact versions."
         title="Examination Governance"
       />
+      {context.staff?.roles.includes("content_academic_administrator") && (
+        <div className="flex flex-wrap gap-4 text-sm font-medium text-brand-teal">
+          <Link href="/admin/examinations/question-banks">Question banks</Link>
+          <Link href="/admin/examinations/create">Create examination</Link>
+        </div>
+      )}
       <AdminSection title="Platform examinations">
         {examinations.length === 0 ? (
           <AdminEmpty>No platform examinations are recorded.</AdminEmpty>

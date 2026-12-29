@@ -1,6 +1,12 @@
 import "server-only";
 
-import { type Collection, type Db, type Document, ObjectId } from "mongodb";
+import {
+  type ClientSession,
+  type Collection,
+  type Db,
+  type Document,
+  ObjectId,
+} from "mongodb";
 import {
   type CompetencyDefinition,
   competencyDefinitionSchema,
@@ -30,7 +36,10 @@ type CompetencyDocument = Document & {
 export class CompetencyMongoRepository implements CompetencyRepository {
   private readonly collection: Collection<CompetencyDocument>;
 
-  constructor(database: Db) {
+  constructor(
+    database: Db,
+    private readonly session?: ClientSession,
+  ) {
     this.collection = database.collection(competencyDefinitionsCollectionName);
   }
 
@@ -38,7 +47,9 @@ export class CompetencyMongoRepository implements CompetencyRepository {
     if (definition.version !== 1) return false;
     if (!(await this.hasValidParentReference(definition))) return false;
     try {
-      await this.collection.insertOne(toDocument(definition));
+      await this.collection.insertOne(toDocument(definition), {
+        session: this.session,
+      });
       return true;
     } catch (error) {
       if (isDuplicateKeyError(error)) return false;
@@ -60,7 +71,9 @@ export class CompetencyMongoRepository implements CompetencyRepository {
       return false;
     }
     try {
-      await this.collection.insertOne(toDocument(input.definition));
+      await this.collection.insertOne(toDocument(input.definition), {
+        session: this.session,
+      });
       return true;
     } catch (error) {
       if (isDuplicateKeyError(error)) return false;
@@ -72,10 +85,13 @@ export class CompetencyMongoRepository implements CompetencyRepository {
     competencyId: string;
     version: number;
   }): Promise<CompetencyDefinition | null> {
-    const document = await this.collection.findOne({
-      id: input.competencyId,
-      version: input.version,
-    });
+    const document = await this.collection.findOne(
+      {
+        id: input.competencyId,
+        version: input.version,
+      },
+      { session: this.session },
+    );
     return document ? toCompetencyDefinition(document) : null;
   }
 
@@ -84,7 +100,7 @@ export class CompetencyMongoRepository implements CompetencyRepository {
   ): Promise<CompetencyDefinition | null> {
     const document = await this.collection.findOne(
       { id: competencyId },
-      { sort: { version: -1 } },
+      { sort: { version: -1 }, session: this.session },
     );
     return document ? toCompetencyDefinition(document) : null;
   }

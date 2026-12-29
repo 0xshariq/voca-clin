@@ -4,6 +4,7 @@ import {
   ChartNoAxesColumnIncreasing,
   ClipboardList,
   House,
+  LifeBuoy,
   LockKeyhole,
   Menu,
   Milestone,
@@ -30,6 +31,7 @@ const links = [
     icon: ChartNoAxesColumnIncreasing,
   },
   { href: "/learn/credentials", label: "Credentials", icon: Award },
+  { href: "/learn/support", label: "Support", icon: LifeBuoy },
   { href: "/learn/settings", label: "Profile & Settings", icon: Settings2 },
 ] as const;
 

@@ -1,5 +1,6 @@
 import "server-only";
 import { assessments } from "@/server/application/composition/examinations";
+import { provisionPracticeEligibility } from "@/server/application/composition/pilot";
 import { evaluateObjectiveResponses } from "@/server/modules/evaluation";
 import { ExamError, requireExam } from "@/server/modules/examinations";
 import { projectQuestion } from "@/server/modules/question-bank";
@@ -50,6 +51,9 @@ export async function assessmentQueries(user: string) {
       for (const e of await repo.platforms()) {
         if (!e.active) continue;
         try {
+          const candidate = await repo.version(e.id, e.active);
+          if (candidate)
+            await provisionPracticeEligibility(candidate, user, new Date());
           const v = await service.authorized(e, e.active);
           links.push({
             id: e.id,

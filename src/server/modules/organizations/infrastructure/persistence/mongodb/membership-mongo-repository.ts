@@ -1,4 +1,5 @@
 import { type Collection, type Db, type Document, ObjectId } from "mongodb";
+import { OrganizationCapacityError } from "../../../domain/invitation/organization-invitation";
 import {
   createOrganizationMembership,
   LastOrganizationOwnerError,
@@ -126,6 +127,19 @@ export class MembershipMongoRepository {
             { session },
           );
           if (owners <= 1) throw new LastOrganizationOwnerError();
+        }
+        const learner = input.nextRoles.includes("learner");
+        if (learner !== target.roles.includes("learner")) {
+          const count = await this.collection.countDocuments(
+            {
+              organizationId: input.organizationId,
+              status: "active",
+              roles: learner ? "learner" : { $ne: "learner" },
+            },
+            { session },
+          );
+          if (count >= (learner ? 50 : 10))
+            throw new OrganizationCapacityError();
         }
         const result = await this.collection.findOneAndUpdate(
           { _id: target._id, status: "active" },

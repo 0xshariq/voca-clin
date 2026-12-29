@@ -564,6 +564,7 @@ export type TrustSafetyAppeal = Readonly<{
   filedByKind: "learner" | "institution_representative";
   filedByReference: string;
   authenticatedAppellantId?: string;
+  representativeUserId?: string;
   filedAt: Date;
   windowExpiresAt: Date;
   status: "submitted" | "decided";
@@ -583,6 +584,7 @@ export function createTrustSafetyAppeal(
     filedByKind: "learner" | "institution_representative";
     filedByReference: string;
     authenticatedAppellantId?: string;
+    representativeUserId?: string;
     filedAt: Date;
   }>,
 ): TrustSafetyAppeal {
@@ -607,7 +609,10 @@ export function createTrustSafetyAppeal(
   const windowExpiresAt = new Date(
     input.decision.availableToAffectedPartyAt.getTime() + appealWindowMs,
   );
-  if (input.filedAt.getTime() > windowExpiresAt.getTime()) {
+  if (
+    input.filedAt < input.decision.availableToAffectedPartyAt ||
+    input.filedAt.getTime() > windowExpiresAt.getTime()
+  ) {
     throw new TrustSafetyInvariantError(
       "The 14-day appeal window for this decision has closed.",
     );
@@ -621,6 +626,9 @@ export function createTrustSafetyAppeal(
     filedByReference: input.filedByReference.trim(),
     ...(input.authenticatedAppellantId
       ? { authenticatedAppellantId: input.authenticatedAppellantId }
+      : {}),
+    ...(input.representativeUserId
+      ? { representativeUserId: input.representativeUserId }
       : {}),
     filedAt: new Date(input.filedAt.getTime()),
     windowExpiresAt,

@@ -20,6 +20,8 @@ export async function inviteMemberAction(
   _previous: InviteMemberState,
   formData: FormData,
 ): Promise<InviteMemberState> {
+  if (formData.get("adult") !== "yes")
+    return { inviteUrl: null, error: "Confirm the learner is at least 18." };
   const parsed = inviteOrganizationMemberSchema.safeParse({
     organizationId: formData.get("organizationId"),
     email: formData.get("email"),
@@ -66,6 +68,7 @@ export async function inviteMemberAction(
         id: runtime.newId(),
         organizationId: parsed.data.organizationId,
         intendedUserId,
+        adultPolicy: "r1-18+",
         email: parsed.data.email,
         actorUserId: actor.userId,
         at: new Date(),

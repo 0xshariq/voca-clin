@@ -22,6 +22,8 @@ export async function acceptInvitationAction(
     redirect("/institution/invitations/accept?error=invalid");
   }
 
+  if (formData.get("adult") !== "yes")
+    redirect("/institution/invitations/accept?error=invalid");
   const user = await currentUser();
   if (!user)
     redirect("/sign-in?redirect_url=%2Finstitution%2Finvitations%2Faccept");
@@ -43,7 +45,13 @@ export async function acceptInvitationAction(
       { token, verifiedEmails, userId: actor.userId, at: new Date() },
       {
         digestToken: runtime.digestInvitationToken,
-        acceptance: runtime.invitationAcceptance,
+        acceptance: {
+          accept: (input) =>
+            runtime.invitationAcceptance.accept({
+              ...input,
+              adultPolicy: "r1-18+",
+            }),
+        },
       },
     );
   } catch (error) {

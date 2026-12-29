@@ -12,7 +12,13 @@ vi.mock("@/server/application/composition/curriculum", () => ({
   getCurriculumRuntime: () => ({}),
 }));
 vi.mock("@/server/application/composition/governance", () => ({
-  getGovernanceRuntime: () => ({}),
+  getGovernanceRuntime: () => ({
+    rights: {
+      listForContentVersion: async (_id: string, version: unknown) => [
+        { status: "recorded", version },
+      ],
+    },
+  }),
 }));
 vi.mock("@/server/infrastructure/persistence/mongodb", () => ({
   getDatabase: () => ({}),
@@ -38,7 +44,8 @@ vi.mock(
 vi.mock("@/server/modules/curriculum", () => ({
   getPublishedCurriculumVersion: reads.curriculum,
 }));
-vi.mock("@/server/modules/governance", () => ({
+vi.mock("@/server/modules/governance", async (original) => ({
+  ...(await original<object>()),
   isContentVersionPublished: reads.publication,
 }));
 vi.mock("@/server/modules/learning", () => ({
@@ -116,7 +123,7 @@ it("shares exact publication reads while preserving node and enrolment identitie
   });
   expect(reads.curriculum).toHaveBeenCalledTimes(1);
   expect(reads.activity).toHaveBeenCalledTimes(1);
-  expect(reads.publication).toHaveBeenCalledTimes(1);
+  expect(reads.publication).toHaveBeenCalledTimes(2);
   expect(reads.attempt).toHaveBeenCalledTimes(2);
   reads.activity.mockResolvedValue({
     publishedVersionId: "published",

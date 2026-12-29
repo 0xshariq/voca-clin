@@ -1,10 +1,8 @@
 "use server";
 
-import { getIdentityAccessRuntime } from "@/server/application/composition/identity-access";
 import { getPlatformOperationsRuntime } from "@/server/application/composition/platform-operations";
 import { ApplicationError } from "@/server/application/errors/application-error";
 import { applicationErrorCodes } from "@/server/application/errors/error-code";
-import { resolveAuthenticatedActor } from "@/server/modules/identity-access";
 import {
   addTrustSafetyCaseEvidence,
   approvedEnforcementOperations,
@@ -12,7 +10,6 @@ import {
   closeTrustSafetyCase,
   decideTrustSafetyAppealById,
   enforcementOperations,
-  fileTrustSafetyAppeal,
   openTrustSafetyCaseFromReport,
   recordTrustSafetyCaseCommunication,
   recordTrustSafetyEnforcementDecision,
@@ -64,59 +61,6 @@ export async function recordStaffTrustSafetyReportAction(formData: FormData) {
         reason: `Staff-recorded report: ${report.category}.`,
       });
       return "The report was recorded for triage.";
-    },
-  });
-}
-
-/** Authenticated learner or authorized institution user report intake. */
-export async function submitAuthenticatedTrustSafetyReportAction(
-  formData: FormData,
-) {
-  await runAdminAction({
-    returnTo: safeAdminReturnPath(formData, "/admin"),
-    run: async () => {
-      const actor = await resolveAuthenticatedActor(
-        await getIdentityAccessRuntime(),
-      );
-      if (!actor) {
-        throw new ApplicationError(
-          applicationErrorCodes.unauthenticated,
-          "Authentication is required.",
-        );
-      }
-      const category = readFormString(formData, "category");
-      if (!trustSafetyReportCategories.includes(category as never)) {
-        throw new ApplicationError(
-          applicationErrorCodes.validation,
-          "Choose an approved report category.",
-        );
-      }
-      const organizationId = readFormOptionalString(
-        formData,
-        "reporterOrganizationId",
-      );
-      const runtime = await getPlatformOperationsRuntime();
-      const report = await submitTrustSafetyReport(
-        {
-          category: category as (typeof trustSafetyReportCategories)[number],
-          source: organizationId ? "institution_user" : "learner",
-          reporterUserId: actor.userId,
-          reporterOrganizationId: organizationId,
-          subjectReference: readFormString(formData, "subjectReference"),
-          summary: readFormString(formData, "summary"),
-        },
-        runtime.trustSafetyDeps,
-      );
-      await runtime.recordAudit({
-        actorId: actor.userId,
-        actorKind: "user",
-        action: "trust_safety.report.submitted",
-        resourceType: "trust_safety_report",
-        resourceId: report.id,
-        outcome: "success",
-        reason: `Authenticated ${report.source} report submitted.`,
-      });
-      return "Your report was submitted for Trust & Safety review.";
     },
   });
 }
@@ -340,58 +284,6 @@ export async function recordTrustSafetyDecisionAction(formData: FormData) {
         });
       }
       return "The enforcement decision was recorded.";
-    },
-  });
-}
-
-export async function fileTrustSafetyAppealAction(formData: FormData) {
-  await runAdminAction({
-    returnTo: safeAdminReturnPath(formData, "/admin/trust-safety"),
-    run: async () => {
-      const actor = await resolveAuthenticatedActor(
-        await getIdentityAccessRuntime(),
-      );
-      if (!actor) {
-        throw new ApplicationError(
-          applicationErrorCodes.unauthenticated,
-          "Authentication is required to file an appeal.",
-        );
-      }
-      const filedByKind = readFormString(formData, "filedByKind");
-      if (
-        filedByKind !== "learner" &&
-        filedByKind !== "institution_representative"
-      ) {
-        throw new ApplicationError(
-          applicationErrorCodes.validation,
-          "Choose the appellant capacity.",
-        );
-      }
-      const runtime = await getPlatformOperationsRuntime();
-      const appeal = await fileTrustSafetyAppeal(
-        {
-          decisionId: readFormString(formData, "decisionId"),
-          appealReason: readFormString(formData, "appealReason"),
-          filedByKind,
-          filedByReference:
-            filedByKind === "learner"
-              ? actor.userId
-              : readFormString(formData, "filedByReference"),
-          authenticatedAppellantId:
-            filedByKind === "learner" ? actor.userId : undefined,
-        },
-        runtime.trustSafetyDeps,
-      );
-      await runtime.recordAudit({
-        actorId: actor.userId,
-        actorKind: "user",
-        action: "trust_safety.appeal.filed",
-        resourceType: "trust_safety_appeal",
-        resourceId: appeal.id,
-        outcome: "success",
-        reason: "Appeal filed within the 14-day window.",
-      });
-      return "The appeal was filed for independent review.";
     },
   });
 }

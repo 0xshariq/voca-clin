@@ -27,6 +27,10 @@ export type ContentSource = Readonly<{
 export type ContentRecord = Readonly<{
   id: string;
   contentType: string;
+  reviewDomain?: Exclude<
+    import("../review/reviewer-qualification").ReviewerDomain,
+    "content-rights"
+  >;
   owner: ContentOwnership;
   source: ContentSource | null;
   currentVersion: ContentVersionReference | null;
@@ -48,6 +52,10 @@ export function createContentRecord(
   input: Readonly<{
     id: string;
     contentType: string;
+    reviewDomain?: Exclude<
+      import("../review/reviewer-qualification").ReviewerDomain,
+      "content-rights"
+    >;
     owner: ContentOwnership;
     source?: ContentSource | null;
     currentVersion?: ContentVersionReference | null;
@@ -80,6 +88,7 @@ export function createContentRecord(
   return Object.freeze({
     id,
     contentType,
+    ...(input.reviewDomain ? { reviewDomain: input.reviewDomain } : {}),
     owner,
     source,
     currentVersion,

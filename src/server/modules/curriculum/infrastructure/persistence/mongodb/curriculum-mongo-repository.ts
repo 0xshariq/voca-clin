@@ -75,6 +75,15 @@ export class CurriculumMongoRepository implements CurriculumRepository {
     return document ? toCurriculum(document) : null;
   }
 
+  async listForGovernance() {
+    const rows = await this.collection
+      .find({})
+      .sort({ updatedAt: -1, id: 1, version: -1 })
+      .limit(100)
+      .toArray();
+    return rows.map(toCurriculum);
+  }
+
   async listPublished(
     referenceIds: CurriculumReferenceIds = {},
   ): Promise<readonly Curriculum[]> {

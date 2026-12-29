@@ -66,6 +66,10 @@ export default async function AcceptStaffInvitationPage(
         >
           <input name="returnTo" type="hidden" value="/admin" />
           <input name="token" type="hidden" value={token} />
+          <label>
+            <input name="adult" type="checkbox" value="yes" required /> I am at
+            least 18 years old.
+          </label>
           <p className="text-sm">
             Signed in as internal user {actor.userId}. Your verified primary
             email must match the invitation&apos;s intended recipient and you

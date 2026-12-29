@@ -13,16 +13,23 @@ import {
   labelize,
   statusTone,
 } from "@/features/admin/components/admin-ui";
+import { executeCompetency } from "@/server/actions/admin/competencies";
+import { executeRelease } from "@/server/actions/admin/content-release";
 import { executeCredentialApprovalAction } from "@/server/actions/admin/credentials-admin-actions";
 import { executeDiscovery } from "@/server/actions/admin/discovery";
 import {
   decideApprovalRequestAction,
   executePrivilegedAccessGrantAction,
 } from "@/server/actions/admin/governance-actions";
+import { reviewInstitution } from "@/server/actions/admin/institution-applications";
 import {
   activateProcedureAction,
   applySettingChangeAction,
 } from "@/server/actions/admin/operations-actions";
+import { managePilot } from "@/server/actions/admin/pilot";
+import { executeReferenceChange } from "@/server/actions/admin/reference-data";
+import { executeReviewerDecision } from "@/server/actions/admin/reviewer-qualifications";
+import { manageSponsorship } from "@/server/actions/admin/sponsorship";
 import { getPlatformOperationsRuntime } from "@/server/application/composition/platform-operations";
 import { evaluateCurrentStaffAccess } from "@/server/application/composition/staff-access";
 import {
@@ -135,6 +142,40 @@ export default async function ApprovalRequestPage(
               ],
             ]}
           />
+          {request.actionType === "content_rights_activation" && (
+            <dl className="grid gap-2 text-sm">
+              {Object.entries(
+                (payload.licence ?? {}) as Record<string, unknown>,
+              ).map(([key, value]) => (
+                <div className="break-words" key={key}>
+                  <dt className="font-semibold">{key}</dt>
+                  <dd>{String(value ?? "No expiry")}</dd>
+                </div>
+              ))}
+            </dl>
+          )}
+          {request.actionType === "competency_change" && (
+            <dl className="grid gap-2 text-sm">
+              {Object.entries(payload).map(([key, val]) => (
+                <div className="break-words" key={key}>
+                  <dt className="font-semibold">{key}</dt>
+                  <dd>{String(val)}</dd>
+                </div>
+              ))}
+            </dl>
+          )}
+          {request.actionType === "reviewer_qualification_change" && (
+            <p className="text-sm break-words">
+              Company evidence {String(payload.evidence)} ·{" "}
+              {String(payload.domains)}
+            </p>
+          )}
+          {request.actionType === "reference_data_change" && (
+            <p className="mt-3 break-words text-sm">
+              Reviewer qualification {String(payload.reviewReference)} ·{" "}
+              {String(payload.domain)}
+            </p>
+          )}
           <p className="mt-3 break-all text-xs text-muted-foreground">
             Action payload fingerprint: {request.payloadFingerprint}
           </p>
@@ -178,6 +219,113 @@ export default async function ApprovalRequestPage(
           </AdminSection>
         ) : null}
 
+        {state === "approved" &&
+          [
+            "content_publication",
+            "content_rights_activation",
+            "content_unpublication_or_retirement",
+          ].includes(request.actionType) &&
+          ["learning", "curriculum", "examinations"].includes(
+            request.targetType,
+          ) &&
+          actorUserId === request.requesterUserId &&
+          context.staff?.roles.includes("content_academic_administrator") && (
+            <form action={executeRelease}>
+              <input type="hidden" name="requestId" value={request.id} />
+              <button
+                type="submit"
+                className="rounded-lg bg-brand-teal px-4 py-2 text-white"
+              >
+                Apply approved content change
+              </button>
+            </form>
+          )}
+        {state === "approved" &&
+          request.actionType === "competency_change" &&
+          actorUserId === request.requesterUserId &&
+          context.staff?.roles.includes("content_academic_administrator") && (
+            <form action={executeCompetency}>
+              <input type="hidden" name="requestId" value={request.id} />
+              <button
+                type="submit"
+                className="rounded-lg bg-brand-teal px-4 py-2 text-white"
+              >
+                Apply competency change
+              </button>
+            </form>
+          )}
+        {state === "approved" &&
+          request.actionType === "institution_sponsorship" &&
+          actorUserId === request.requesterUserId &&
+          has("pilot.request") && (
+            <form action={manageSponsorship}>
+              <input type="hidden" name="requestId" value={request.id} />
+              <button
+                type="submit"
+                className="rounded-lg bg-brand-teal px-4 py-2 text-white"
+              >
+                Issue sponsored grants
+              </button>
+            </form>
+          )}
+        {state === "approved" &&
+          request.actionType === "pilot_access" &&
+          actorUserId === request.requesterUserId &&
+          has("pilot.request") && (
+            <form action={managePilot}>
+              <input type="hidden" name="requestId" value={request.id} />
+              <button
+                type="submit"
+                className="rounded-lg bg-brand-teal px-4 py-2 text-white"
+              >
+                Issue pilot access
+              </button>
+            </form>
+          )}
+        {state === "approved" &&
+          request.actionType === "institution_activation" &&
+          actorUserId === request.requesterUserId &&
+          has("organizations.manage") && (
+            <form action={reviewInstitution}>
+              <input type="hidden" name="requestId" value={request.id} />
+              <button
+                className="rounded-lg bg-brand-teal px-4 py-2 text-white"
+                type="submit"
+                name="operation"
+                value="execute"
+              >
+                Activate pilot institution
+              </button>
+            </form>
+          )}
+        {state === "approved" &&
+          request.actionType === "reviewer_qualification_change" &&
+          actorUserId === request.requesterUserId &&
+          has("reviewer_qualifications.manage") && (
+            <form action={executeReviewerDecision}>
+              <input type="hidden" name="requestId" value={request.id} />
+              <button
+                type="submit"
+                className="rounded-lg bg-brand-teal px-4 py-2 text-white"
+              >
+                Apply qualification decision
+              </button>
+            </form>
+          )}
+        {state === "approved" &&
+          request.actionType === "reference_data_change" &&
+          actorUserId === request.requesterUserId &&
+          context.staff?.roles.includes("content_academic_administrator") && (
+            <form action={executeReferenceChange}>
+              <input type="hidden" name="requestId" value={request.id} />
+              <button
+                type="submit"
+                className="rounded-lg bg-brand-teal px-4 py-2 text-white"
+              >
+                Apply reference change
+              </button>
+            </form>
+          )}
         {state === "approved" &&
         request.actionType === "discovery_authorization" &&
         actorUserId === request.requesterUserId ? (

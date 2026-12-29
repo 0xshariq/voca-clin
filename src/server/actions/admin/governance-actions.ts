@@ -1,5 +1,6 @@
 "use server";
 
+import { z } from "zod";
 import { getPlatformOperationsRuntime } from "@/server/application/composition/platform-operations";
 import { ApplicationError } from "@/server/application/errors/application-error";
 import { applicationErrorCodes } from "@/server/application/errors/error-code";
@@ -15,6 +16,8 @@ import {
 } from "@/server/modules/platform-operations";
 import { requireOperationalAudit } from "../../application/composition/audit-oversight";
 import { dispatchNotice } from "../../application/notifications/events";
+import { academicDomains } from "../../modules/governance";
+import { ReviewerQualificationMongoRepository } from "../../modules/governance/infrastructure/persistence/mongodb/reviewer-qualification-mongo-repository";
 import {
   readFormInt,
   readFormOptionalString,
@@ -40,9 +43,49 @@ export async function decideApprovalRequestAction(formData: FormData) {
       }
       const runtime = await getPlatformOperationsRuntime();
       const request = await runtime.withPrivilegedTransaction(
-        async (deps, audit) => {
+        async (deps, audit, session) => {
           const requestId = readFormString(formData, "requestId");
           const stored = await deps.approvals.findById(requestId);
+          if (
+            decision === "approved" &&
+            stored &&
+            [
+              "content_rights_activation",
+              "competency_change",
+              "reference_data_change",
+            ].includes(stored.actionType)
+          ) {
+            const reviewer = await deps.staff.findByUserId(context.actorUserId);
+            if (
+              !reviewer?.roles.includes("content_academic_administrator") ||
+              reviewer.status !== "active"
+            )
+              throw new Error("Qualified reviewer required.");
+            const domain =
+              stored.actionType === "content_rights_activation"
+                ? "content-rights"
+                : z.enum(academicDomains).parse(stored.payload.domain);
+            const qualificationId =
+              stored.actionType === "content_rights_activation"
+                ? undefined
+                : z
+                    .string()
+                    .min(1)
+                    .parse(
+                      stored.payload.reviewerId ??
+                        stored.payload.reviewReference,
+                    );
+            const qualification =
+              await new ReviewerQualificationMongoRepository(
+                runtime.database,
+                session,
+              ).verify(reviewer.id, domain, new Date(), qualificationId);
+            await runtime.database
+              .collection<{ _id: string; qualification: typeof qualification }>(
+                "governance_approval_review_snapshots",
+              )
+              .insertOne({ _id: stored.id, qualification }, { session });
+          }
           const decide =
             stored?.actionType === "privileged_learner_data_access"
               ? decidePrivilegedLearnerDataAccess

@@ -31,6 +31,7 @@ export {
   createContentRights,
   hasRecordedContentRights,
   revokeContentRights,
+  rightsLossAt,
 } from "./domain/ownership-rights/content-rights";
 export {
   createPublicationDecision,
@@ -45,6 +46,7 @@ export {
   decideContentReview,
   startContentReview as createPendingContentReview,
 } from "./domain/review/content-review";
+export * from "./domain/review/reviewer-qualification";
 export { governanceMigrations } from "./infrastructure/persistence/mongodb/migrations";
 export type {
   ContentAccessPolicy,

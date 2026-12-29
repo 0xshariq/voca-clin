@@ -50,6 +50,7 @@ export class OperationsMongoRepository implements OperationsRepository {
       _id: item.id,
       enquiry,
       privateNotes: [],
+      notice: { ...pendingNotice(item.revision), kind: "enquiry" },
     });
   }
 

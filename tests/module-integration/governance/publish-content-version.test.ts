@@ -33,6 +33,7 @@ function createRepositories() {
   let content = createContentRecord({
     id: contentId,
     contentType: "curriculum",
+    reviewDomain: "general-english",
     owner: { type: "platform", id: "voca-clin" },
     currentVersion: version,
     createdByUserId: "author-1",
@@ -54,6 +55,19 @@ function createRepositories() {
   });
 
   const repositories: GovernanceRepositories = {
+    reviewerAuthority: {
+      verify: async (userId, domain) => ({
+        qualificationId: "test-qualification",
+        staffId: userId,
+        category: domain === "content-rights" ? "content-rights" : "academic",
+        domains: [domain],
+        verifiedAt: at,
+        verifiedBy: "manager",
+        approvedBy: "approver",
+        expiresAt: null,
+        revision: 2,
+      }),
+    },
     content: {
       create: vi.fn(async (record) => {
         content = record;
@@ -162,7 +176,7 @@ describe("governance publication workflow", () => {
     const accessPolicy = {
       authorize: vi
         .fn()
-        .mockResolvedValueOnce({ userId: "author-1" })
+        .mockResolvedValueOnce({ userId: "rights-reviewer" })
         .mockResolvedValueOnce({ userId: "author-1" })
         .mockResolvedValueOnce({ userId: "reviewer-1" })
         .mockResolvedValueOnce({ userId: "publisher-1" }),

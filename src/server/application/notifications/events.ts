@@ -1,4 +1,5 @@
 import "server-only";
+import { sendEmail } from "@/server/infrastructure/integrations/email";
 import { logger } from "../../infrastructure/observability";
 import { getDatabase } from "../../infrastructure/persistence/mongodb";
 import {
@@ -15,6 +16,7 @@ import {
   type ApprovalRequest,
   resolveStaffCapabilities,
 } from "../../modules/platform-operations";
+import { institutionApplications } from "../composition/institution-applications";
 import { getOrganizationsRuntime } from "../composition/organizations";
 import { getPlatformOperationsRuntime } from "../composition/platform-operations";
 import {
@@ -22,6 +24,7 @@ import {
   dueAssignmentJobs,
   processAssignmentJob,
 } from "./assignment-outbox";
+import { deliverNoticeEmail, emailEnabled } from "./email";
 import { verifiedInvitationRecipient } from "./invitation-recipient";
 import { NotificationStore } from "./notification-store";
 import { evaluateAssignmentReminders } from "./run-reminders";
@@ -40,7 +43,8 @@ const events = {
   "case-assigned": ["Case assigned", "/admin/trust-safety"],
   "emergency-access": ["Emergency access recorded", "/admin/approvals"],
   "queue-handoff": ["Task assigned", "/admin/settings"],
-  "appeal-outcome": ["Appeal decision recorded", "/learn"],
+  "institution-decision": ["Institution application updated", "/institution"],
+  "appeal-outcome": ["Appeal decision recorded", "/learn/support/appeals"],
 } as const;
 
 async function notify(
@@ -48,9 +52,10 @@ async function notify(
   recipientUserId: string,
   sourceId: string,
   deadline: Date | null = null,
+  destination = events[type][1] as string,
 ) {
-  const [title, destination] = events[type];
-  await new NotificationStore(await getDatabase()).insert({
+  const [title] = events[type];
+  const notice = {
     type,
     recipientUserId,
     sourceId,
@@ -59,7 +64,9 @@ async function notify(
     destination,
     body: "Open your workspace for details.",
     createdAt: new Date(),
-  });
+  };
+  await new NotificationStore(await getDatabase()).insert(notice);
+  await deliverNoticeEmail(notice);
 }
 
 export async function notifyAssignment(
@@ -96,6 +103,19 @@ export async function notifyAssignment(
           runtime.participation,
         );
         for (const userId of targets) {
+          if (
+            job.type !== "assignment-withdrawn" &&
+            !(
+              await runtime.resolveAssignmentAccess({
+                organizationId: current.organizationId,
+                assignmentId: current.id,
+                learnerUserId: userId,
+                at: new Date(),
+                startedBeforeDeadline: false,
+              })
+            ).access.allowed
+          )
+            continue;
           await notify(
             job.type,
             userId,
@@ -208,6 +228,46 @@ export async function dispatchNotice(source: NoticeSource, id: string) {
         (await runtime.identity.unitOfWork.findUser(userId))?.status ===
         "active";
       switch (source) {
+        case "enquiry": {
+          if (!emailEnabled()) return false;
+          const item = await db
+            .collection<{ _id: string; enquiry?: { email: string } }>(
+              noticeSources.enquiry,
+            )
+            .findOne({ _id: id }, { projection: { "enquiry.email": 1 } });
+          if (!item?.enquiry?.email) return false;
+          const status = await sendEmail({
+            recipient: item.enquiry.email,
+            category: "enquiry-received",
+            deduplicationKey: `enquiry:${id}`,
+          });
+          if (status === "retry") throw new Error("Email rate limited.");
+          return status === "accepted" || status === "delivered";
+        }
+        case "institutionApplication": {
+          const application = await (await institutionApplications()).findOne({
+            _id: id,
+            revision: version,
+          });
+          if (
+            !application ||
+            ![
+              "approved",
+              "rejected",
+              "additional information required",
+            ].includes(application.status) ||
+            !application.values.email ||
+            (await verifiedInvitationRecipient(application.values.email)) !==
+              application.applicant
+          )
+            return false;
+          await notify(
+            "institution-decision",
+            application.applicant,
+            `${id}:${version}`,
+          );
+          return true;
+        }
         case "institutionInvitation":
         case "staffInvitation": {
           const institution = source === "institutionInvitation";
@@ -307,6 +367,35 @@ export async function dispatchNotice(source: NoticeSource, id: string) {
         }
         case "appeal": {
           const appeal = await runtime.trustSafetyRepository.findAppealById(id);
+          if (appeal?.filedByKind === "institution_representative") {
+            const userId = appeal.representativeUserId;
+            if (
+              !userId ||
+              appeal.status !== "decided" ||
+              !(await active(userId))
+            )
+              return false;
+            const membership = await (
+              await getOrganizationsRuntime()
+            ).memberships.findActiveInOrganization({
+              organizationId: appeal.filedByReference,
+              userId,
+            });
+            if (
+              !membership?.roles.some(
+                (role) => role === "admin" || role === "owner",
+              )
+            )
+              return false;
+            await notify(
+              "appeal-outcome",
+              userId,
+              id,
+              null,
+              `/institution/support/appeals?organizationId=${encodeURIComponent(appeal.filedByReference)}`,
+            );
+            return true;
+          }
           const recipient = appeal?.authenticatedAppellantId;
           if (
             !recipient ||
@@ -348,7 +437,7 @@ export async function recoverNotices(source: NoticeSource | "assignment") {
   }
   const due = await db
     .collection(noticeSources[source])
-    .find(dueNotices(now), { projection: { _id: 1 } })
+    .find(dueNotices(now, source), { projection: { _id: 1 } })
     .sort({ "notice.dueAt": 1 })
     .limit(50)
     .toArray();

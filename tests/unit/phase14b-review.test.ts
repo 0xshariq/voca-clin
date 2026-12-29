@@ -81,6 +81,7 @@ vi.mock(
 );
 vi.mock("@/server/application/composition/organizations", () => ({
   getOrganizationsRuntime: async () => ({
+    resolveAssignmentAccess: async () => ({ access: { allowed: true } }),
     organizations: { findByIdForTenant: async () => ({ status: "active" }) },
     assignments: {
       findByIdForTenant: async () => ({

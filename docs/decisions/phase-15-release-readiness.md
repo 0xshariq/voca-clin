@@ -3508,3 +3508,112 @@ On phase-15-implementation, pnpm lint checked 818 files. pnpm typecheck, pnpm te
 The Phase 14B review tests cover bounded recovery. pnpm worker:notifications assignment selected zero jobs on an empty isolated database. An initial standalone React import conflict was resolved with a Node worker bootstrap. The phase15-outbox suite exercises leases, retry exhaustion, stale claims and denial counters. The governance and credential integration suites exercise rollback, independent approval and mismatched case targets. The integrity suite covers missing local checkpoints, independent resolution and concurrent checkpoint generation. Earlier failures involved a missing audit fixture migration, an emergency timestamp, a support denial and a concurrent checkpoint race. The final run passed after corrections.
 
 pnpm test:e2e --workers=2 --timeout=90000 --max-failures=3 stopped with 18 passes, three failures and 74 unrun tests. Two Firefox launches lacked host libraries. The Chromium sign-in timeout passed on rerun with pnpm test:e2e --project=chromium --workers=1 --timeout=90000 tests/e2e/learner/progress-and-learning-path.spec.ts. Clerk development and terminal colour warnings appeared. Firefox and WebKit host libraries and authenticated Clerk identities remain outstanding. Full browser acceptance remains open.
+
+### Catalogue authoring on 2026-12-29
+
+Q28 and Q39 use the existing content workspace. Reading drafts save the validated text activity, governance record and audit entry in one MongoDB session. The detail page previews the exact version. Review submission rechecks the version inside the governance transaction. The curriculum editor creates versioned drafts, supports renaming and appending published activities, and updates the governance pointer transactionally. Each section requires published content before review. The editor verifies current rights for referenced activities.
+
+Reference drafts are inactive in curriculum_reference_data. Activation and retirement use the reference_data_change approval action, exact timestamp, category, label and documented review reference. The requester executes the approved change through the Approval Center with a fresh authorization and audit guard. Stale changes fail the compare-and-set. The approval binds an independent reviewer qualification ID and academic domain. The current implementation requires the qualified reviewer to be the approver for reference changes. The new routes use the existing Content & Academic Admin role and content capability. No migration is required. Tests pending in tests/database-integration/governance/phase15-authoring.test.ts.
+
+### Reviewer qualification amendment, 2026-12-29
+
+The owner approved company-verified, staff-linked records for academic and content-rights review. Only a designated Platform Owner or Platform Admin with an explicit active reviewer_qualifications.manage grant and fresh MFA can manage records. No role includes this capability by default. The existing staff grant workflow requires an independent approval and excludes the requester and recipient. CAA may view their own records. Other staff and institution roles have no qualification authority.
+
+The reviewer page at /admin/content/reviewers creates pending records with staff identity, domains, expertise, qualifications, registration where required, supporting references, validity and notes. Rejection and suspension use a single authorized action. Verification, reinstatement and revocation require a second designated approver. Expiry is calculated at use. Renewal and expanded scope require a new pending record and independent activation. Previous records remain available. Ordinary actions cannot delete history. Revocation flags the qualification for reassessment.
+
+General English, Healthcare English, Nursing, Medicine and content rights require separately documented relevant expertise. The company confirms the reviewer and evidence. Review decisions require the current staff role, capability and matching verified qualification. The governance transaction claims the qualification and persists the verification snapshot with the decision. Reviewers cannot decide their own submissions or authored material. Historical decisions retain their snapshots. External evidence has a separate exact-version representation and storage method. It grants no access and cannot replace approval. No verified production reviewer has been seeded.
+
+The owner will perform signed-in manual testing locally after development. No isolated Clerk accounts are available for authenticated automation. Browser coverage remains separately tracked. Verification pending for the catalogue and reviewer amendments.
+
+Q28–29 add /admin/content/competencies and the competency_change approval action. CAA proposes language competencies and participation mappings for exact published activities. The independent reviewer needs a current academic qualification for the selected domain. Execution checks the approved payload, competency version, publication, rights, skills and mapping sequence. The activation, reviewer snapshot, approval consumption and audit commit together. Ingestion selects the highest eligible revision per logical mapping at source completion, preserving previous evidence and preventing older revisions from resurfacing after retirement. Historical backfills remain separately controlled. Verification pending.
+
+Q36–39 add exact-version rights activation and publication requests through the existing Approval Center. The preparer supplies source, holder, permitted use, attribution, restrictions, supporting evidence, written company approval reference and expiry or an explicit open-ended term. An independent rights-qualified reviewer must approve activation. The current reviewer authority is checked at decision and execution. Publication, unpublication and retirement use the owning governance and curriculum services inside the approval transaction. The content detail screen exposes the review checklist, current rights and documented revocation action. No real rights or production licences have been activated.
+
+Rights expiration is evaluated at access using the stored date. Learning delivery checks both curriculum and activity versions. Platform examination deadline recovery identifies the earliest gap in permission coverage, including expiry or revocation. Overlapping permissions preserve continuity. Historical records remain intact. Verification pending.
+
+### Q40 platform examination authoring
+
+The platform workspace links to /admin/examinations/question-banks and /admin/examinations/create. The existing editors use a same-origin POST route at /admin/examinations/commands. Fresh staff assurance, CAA membership and the examinations capability are required. The server fixes platform ownership and checks bank and examination author scopes. The command route uses bounded JSON, existing authoring limits and actor-bound idempotency. It writes the draft, scope, audit and receipt together. Staging freezes the candidate and registers its exact version for review. Publication is a separate approved change. The examination workflow accepts text practice and mock drafts. The existing authoring modules validate content and version references.
+
+The exact-version review requires an independent, qualified CAA assigned to the review. The server checks the pending review, current version, assignment and qualification before returning question or answer-key data. Inspection is audited. Platform Owners and other staff receive no automatic access to keys. Actual company designation and verified rights remain operational prerequisites. Verification pending.
+
+### Pilot, institution, support and privacy implementation, 2026-12-29
+
+Q45–47 and Q61. /learn/settings/access accepts an adult India resident's request with a verified primary email. The Approval Center requires a Platform Admin request and independent Platform Owner approval. Execution checks current authority and active identity, records a personal grant with provenance, and increments the 100-participant pilot counter atomically. The first grant starts the 30-day pilot. The assessment catalogue issues eligibility for exact approved practice versions with valid rights and an active pilot grant. A revoked version record blocks reissue. Institution invitations require representative and recipient confirmations. Staff invitation acceptance requires an adult declaration. Pilot access does not enable public registration.
+
+Q50–51. /institution/organizations/new records drafts and applications in vc_institution_applications. The representative must confirm adulthood and authority, supply India registration details and verify their work email. The application page supports correction, status and withdrawal. Platform administrators and owners review applications at /admin/organizations. Activation requires an independent approval tied to the application revision and evidence. The owner membership, organization, application state, pilot institution counter, approval and audit commit together. The two-institution limit is enforced. The workspace settings page allows owners and admins to edit ordinary details and request legal correction. Closure requires an owner request. An independent staff review applies changes or records rejection. Closure removes active memberships and preserves history. India uses Asia/Kolkata.
+
+Q67. /learn/support and /institution/support now provide report intake, history and appeals. The server derives the reporter from the session and checks active membership. Members see their own reports. Owners and administrators can review the institution queue and appeal institutional decisions. /account/appeals resolves an existing active or suspended identity without granting workspace access. A case revision conflict, duplicate claim or failed audit aborts the submission. The appeal window starts when the decision is available and lasts 14 days.
+
+Q59. /learn/settings/privacy accepts authenticated requests with a fresh first factor. /admin/privacy supports assigned Support Specialist triage and Platform Admin review. The export endpoint checks origin, active identity, request ownership and expiry. A single-use claim and delivery audit commit together. The download includes profile fields and account creation date. It excludes protected records and third-party data. No export package is stored.
+
+New collections use MongoDB document IDs for application, request, pilot and appeal claim uniqueness. No production migrations, reviewer assignments or pilot grants were run. Verification pending. Remaining implementation includes sponsored grants and renewals, exceptional eligibility and revocation, full data-rights fulfilment and retention controls, broader catalogue workflows and the remaining operational jobs. Company evidence, operational authorization and authenticated manual acceptance remain separate prerequisites.
+
+### Q70 email provider, 2026-12-29
+
+The existing sendEmail abstraction now supports the Zoho CPaaS adapter. The server requires both explicit provider selection and live enablement. The configuration example defaults to disabled. Only one verified recipient should be supplied by a caller. The request uses a generic account notice and hashed client reference. A successful response records acceptance. An ambiguous timeout remains uncertain. Only an explicit rate-limit response permits a bounded retry. The transactional reservation enforces 200 attempts per rolling day and ten per recipient per rolling hour. Pending and ambiguous outcomes prevent duplicate sends. No credentials or live requests were used. Provider verification is pending. Notification event wiring, retry dispatch, delivery reconciliation and manual fallback remain open.
+
+Provider references [Email API](https://www.zoho.com/cpaas/email-api.html) and [request examples](https://www.zoho.com/cpaas/help/sample-code-examples.html).
+
+### Sponsored access and capacity, 2026-12-29
+
+Q46–49 add a sponsorship or renewal request at /institution/settings. A Platform Admin requests approval from a Platform Owner through the existing Approval Center. The request binds the organization, representative, timestamp, access capabilities and duration. Execution rechecks the active representative, records grants for active learners and commits the audit and approval in one transaction. Subsequent qualifying invitation acceptance provisions a grant within the same transaction. Each new approval has its own grant identifiers. The shared participant record counts a learner once across personal and sponsored grants. Sponsorship ends at the earlier of its configured deadline and the pilot deadline.
+
+Invitation creation and acceptance serialize on the organization. The initial limits are 25 pending invitations, 50 learners, 10 non-learners and 60 total memberships. Role changes check seat availability before switching classification. Pilot assignment access requires an active matching grant. Legacy organizations without pilot or sponsorship markers retain the earlier assignment boundary. Institutional eligibility cannot authorize personal platform attempts. Verification pending. Capacity amendment controls, sponsored access after membership role changes and exceptional exam eligibility remain open.
+
+Q70–71 now connect the gated provider to the notification and reminder paths. The Phase 15 migration adds recovery indexes for institution applications and rate-window indexes for email attempts. The source recovery worker accepts institutionApplication and enquiry. Ambiguous delivery requires reconciliation before another send. The operational confirmation of sender, provider and recipient handling remains outstanding. See the Phase 14B record for the verification results.
+
+Q91–92 verification covers the private profile download endpoint and the newly protected routes. Check origin, fresh identity, ownership, active account status, expiry, replay and the projected data. Signed-out browser tests exercise route protection. Signed-in acceptance remains with the owner. Verification pending.
+
+### Acceptance reconciliation, 2026-12-29
+
+Each entry identifies the implementation or test area inspected and the work needed for full acceptance. A route, unit test or successful build alone does not establish a complete journey. The owner will perform authenticated manual testing. The excluded features in Q72 remain outside Release 1.
+
+| Condition | Evidence area | Outstanding verification or implementation |
+| --- | --- | --- |
+| ACC-001 | Goal lifecycle and path generation | Verify signed-in completion and reopening. |
+| ACC-002 | Learner level labels and placement exclusions | Self-reported profile fields need completion. |
+| ACC-003 | Exam engine and deadline recovery | Verify authenticated interruption and resumption. |
+| ACC-004 | Objective marking and result finalization | Manual and AI marking remain excluded. |
+| ACC-005 | Assignment and examination repositories | Verify private delivery and history with real membership. |
+| ACC-006 | Application, capacity and role workflows | Verify activation, invitation, reporting and closure together. |
+| ACC-007 | Tenant filters and grant separation | Verify cross-tenant denials and personal access after removal. |
+| ACC-008 | Reading, curriculum, reviewer and publication workflows | Complete catalogue authoring and verify independent release. |
+| ACC-009 | Credential repositories and result projection | Check issuer labels in the complete learner journey. |
+| ACC-010 | Pilot and sponsored grant records | Verify renewal, revocation and access after membership changes. |
+| ACC-011 | Experience switching and route protection | Verify authenticated switching and fallback. |
+| ACC-012 | Privacy requests and bounded profile downloads | Complete retention exceptions, closure and erasure. |
+| ACC-013 | Practice eligibility and authoring | Complete approved learning inventory and validate access. |
+| ACC-014 | Staff actions and operational queues | Complete remaining enforcement and job controls. |
+| ACC-015 | Staff role and capability tests | Verify designated reviewer grant lifecycle with MFA. |
+| ACC-016 | Clerk factor and session tests | Verify signed provider method evidence and session revocation. |
+| ACC-017 | API and signed-out browser tests | Verify direct signed-in calls for every role. |
+| ACC-018 | Approval and conflict checks | Verify the new pilot and institution workflows end to end. |
+| ACC-019 | Case-scoped protected reader tests | Confirm actual access across all authorized data categories. |
+| ACC-020 | Audit chain, anchor and rollback tests | Verify live key configuration and all critical writes. |
+| ACC-021 | Emergency invocation and review tests | Verify recipient delivery and retrospective review. |
+| ACC-022 | Governance, cases, credentials and appeals | Complete operational enforcement and remediation. |
+| ACC-023 | Outbox, handoff and email tests | Verify operational failure recovery and provider reconciliation. |
+| ACC-024 | Reporting and aggregate suppression | Verify live role restrictions and export denial. |
+| ACC-025 | Incident and audit actions | Verify independent closure and corrective action. |
+| ACC-026 | Operational records and recovery notes | Complete restore, monitoring and deployment evidence. |
+| ACC-027 | Catalogue, approvals and provisioning | Complete exceptional eligibility, revocation and missing jobs. |
+| ACC-028 | Ownership and suspension checks | Verify account and institution isolation across flows. |
+| ACC-029 | Appeal scope and disabled processing tests | Verify excluded routes and restricted suspended account access. |
+
+### Verification checkpoint, 2026-12-29
+
+Branch phase-15-implementation. All 16 canonical page paths exist. The 29-condition reconciliation above records gaps separately from page coverage. No persistent migration, live delivery, production scheduler, deployment or reviewer designation took place.
+
+- pnpm lint --reporter=summary passed with 46 informational template-literal suggestions. pnpm typecheck and git diff --check passed. Initial type failures involved duplicate imports, a MongoDB replacement document, governance history typing and a test fixture. These were corrected.
+- pnpm test passed 392 tests in 92 files. Two initial failures in phase14b-review.test.ts came from a missing assignment access fixture. The targeted rerun passed four tests before the full run.
+- pnpm test:api passed eight tests in three files, including private download denial, projection, expiry filtering and replay.
+- pnpm test:database --testTimeout=90000 passed 102 tests in 28 files on a disposable MongoDB 8.0.12 loopback replica set. An initial recovery index conflict was corrected. The email, outbox and Phase 14B targeted rerun passed 11 tests. The sponsorship and organization repository run passed eight. The authoring, exam and support run passed five. These checks use synthetic evidence and provider responses.
+- pnpm test:e2e --project=chromium --project=mobile-chromium --workers=2 --timeout=90000 passed 40 public and signed-out checks. Clerk development and terminal colour warnings appeared. The owner will perform signed-in acceptance.
+- The first build found missing Suspense boundaries around authenticated pages. The corrected build generated 97 pages. A final build is required after the later notification updates.
+
+The remaining implementation includes broader authoring and catalogue coverage, profile preferences, exceptional examination eligibility, grant revocation and capacity changes, enforcement execution, privacy fulfilment, retention, operational jobs and manual recovery. Full migration replay, interruption and restoration, pilot load, security and accessibility checks remain open. Company approvals and live readiness are separate.
+
+Final build and browser audit, 2026-12-29. The final pnpm build produced the build ID, prerender manifest and completed next-build trace after the notification changes. The interrupted session's exit code was unavailable. The full pnpm test:e2e --workers=2 --timeout=90000 --max-failures=3 run passed 20 Chromium tests and stopped after three Firefox launch failures, leaving 77 tests unrun. The targeted pnpm test:e2e --project=webkit --project=mobile-webkit --workers=2 --timeout=90000 tests/e2e/phase15-protected-routes.spec.ts failed both launches. The host lacks required GTK and GStreamer libraries and the installed NSS version is too old. These results are separate from the successful 40-test Chromium run. No authenticated acceptance was performed.
+
+Q74 remains open. The current examination schema allows more than 20 sections and groups and does not enforce the approved 240-minute duration, 100-attempt ceiling and per-format response limits. Q75–77 require further resource capacity and abuse-control coverage. The branch is ready for code review with the gaps above. Release completion remains open.

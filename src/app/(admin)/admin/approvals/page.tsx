@@ -22,6 +22,8 @@ import {
   requestPrivilegedAccessAction,
   reviewEmergencyAccessAction,
 } from "@/server/actions/admin/governance-actions";
+import { managePilot } from "@/server/actions/admin/pilot";
+import { pilotRequests } from "@/server/application/composition/pilot";
 import { getPlatformOperationsRuntime } from "@/server/application/composition/platform-operations";
 import { evaluateCurrentStaffAccess } from "@/server/application/composition/staff-access";
 import {
@@ -71,6 +73,40 @@ export default async function ApprovalCenterPage(
         context.outcome.actor.sessionStartedAt?.toISOString() ?? null
       }
     >
+      {context.permissions.some((p) => p.code === "pilot.request") && (
+        <AdminSection title="Pilot access requests">
+          {(
+            await (
+              await pilotRequests()
+            )
+              .find({ status: "pending" })
+              .limit(100)
+              .toArray()
+          ).map((item) => (
+            <form
+              className="grid gap-3 rounded border p-4"
+              key={item._id}
+              action={managePilot}
+            >
+              <p>
+                {item._id} · Adult and India residence confirmed{" "}
+                {item.confirmedAt.toISOString().slice(0, 10)}
+              </p>
+              <input type="hidden" name="userId" value={item._id} />
+              <label htmlFor={item._id + "-reason"}>
+                Invitation and eligibility evidence
+                <Input
+                  id={item._id + "-reason"}
+                  name="reason"
+                  required
+                  maxLength={500}
+                />
+              </label>
+              <Button>Request independent approval</Button>
+            </form>
+          ))}
+        </AdminSection>
+      )}
       <PageHeading
         description="Two-person control: an authorized requester and one separate, independently authorized approver. Requesting, deciding and executing are separate steps."
         title="Approval Center"

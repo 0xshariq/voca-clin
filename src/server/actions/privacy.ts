@@ -1,0 +1,139 @@
+"use server";
+import { randomUUID } from "node:crypto";
+import { redirect } from "next/navigation";
+import { z } from "zod";
+import { getPlatformOperationsRuntime } from "@/server/application/composition/platform-operations";
+import {
+  freshPrivacyActor,
+  privacyKinds,
+  privacyRequests,
+} from "@/server/application/composition/privacy";
+import {
+  resolveStaffCapabilities,
+  StaffMongoRepository,
+} from "@/server/modules/platform-operations";
+import { requireStaffCapability, runAdminAction } from "./admin/action-helpers";
+
+export async function requestPrivacyAction(form: FormData) {
+  const path = "/learn/settings/privacy";
+  const actor = await freshPrivacyActor();
+  if (!actor) redirect(path + "?error=reauth");
+  const kind = z.enum(privacyKinds).safeParse(form.get("kind"));
+  const details = z
+    .string()
+    .trim()
+    .min(1)
+    .max(2000)
+    .safeParse(form.get("details"));
+  if (!kind.success || !details.success) redirect(path + "?error=invalid");
+  const runtime = await getPlatformOperationsRuntime();
+  const id = randomUUID();
+  await runtime.withAuditTransaction(async (session, audit) => {
+    await (await privacyRequests()).insertOne(
+      {
+        _id: id,
+        userId: actor.userId,
+        kind: kind.data,
+        details: details.data,
+        createdAt: new Date(),
+        status: "submitted",
+        revision: 1,
+      },
+      { session },
+    );
+    await audit({
+      actorId: actor.userId,
+      actorKind: "user",
+      action: "privacy.request.submitted",
+      resourceType: "privacy_request",
+      resourceId: id,
+      outcome: "success",
+      reason: "Authenticated personal data request.",
+    });
+  });
+  redirect(path + "?saved=1");
+}
+
+export async function processPrivacyAction(form: FormData) {
+  await runAdminAction({
+    returnTo: "/admin/privacy",
+    run: async () => {
+      const operation = z
+        .enum(["assign", "triage", "review", "decline", "prepare"])
+        .parse(form.get("operation"));
+      const permission =
+        operation === "triage" ? "privacy.triage" : "privacy.process";
+      const actor = await requireStaffCapability(permission, {
+        sensitive: true,
+      });
+      const runtime = await getPlatformOperationsRuntime();
+      const id = String(form.get("id"));
+      const reason = z
+        .string()
+        .trim()
+        .min(1)
+        .max(500)
+        .parse(form.get("reason"));
+      await runtime.withAuditTransaction(async (session, audit) => {
+        const staff = new StaffMongoRepository(runtime.database, session);
+        const deps = { ...runtime.approvalDeps, staff };
+        const current = await resolveStaffCapabilities(actor.actorUserId, deps);
+        const requests = await privacyRequests();
+        const item = await requests.findOne(
+          { _id: id, revision: Number(form.get("revision")) },
+          { session },
+        );
+        if (
+          !current.capabilityCodes.includes(permission) ||
+          !item ||
+          item.userId === actor.actorUserId ||
+          ["declined", "delivered"].includes(item.status)
+        )
+          throw new Error("Unavailable");
+        const change: Record<string, unknown> = {};
+        if (operation === "assign") {
+          const assignedTo = String(form.get("assignedTo")).trim();
+          const assignee = await resolveStaffCapabilities(assignedTo, deps);
+          if (
+            !assignee.capabilityCodes.includes("privacy.triage") ||
+            assignedTo === item.userId
+          )
+            throw new Error("Unavailable");
+          change.assignedTo = assignedTo;
+        } else if (operation === "triage") {
+          if (
+            item.assignedTo !== actor.actorUserId ||
+            item.status !== "submitted"
+          )
+            throw new Error("Unavailable");
+          change.status = "triaged";
+        } else if (operation === "prepare") {
+          if (item.kind !== "Export") throw new Error("Unavailable");
+          change.status = "ready";
+          change.readyUntil = new Date(Date.now() + 86400000);
+          change.response =
+            "Your profile export is ready for a single download.";
+        } else {
+          change.status = operation === "decline" ? "declined" : "reviewed";
+          change.response = reason;
+        }
+        const saved = await requests.updateOne(
+          { _id: id, revision: item.revision },
+          { $set: change, $inc: { revision: 1 } },
+          { session },
+        );
+        if (!saved.matchedCount) throw new Error("Changed");
+        await audit({
+          actorId: actor.actorUserId,
+          actorKind: "user",
+          action: "privacy.request." + operation,
+          resourceType: "privacy_request",
+          resourceId: id,
+          outcome: "success",
+          reason,
+        });
+      });
+      return "Privacy request updated.";
+    },
+  });
+}

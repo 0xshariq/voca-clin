@@ -181,10 +181,27 @@ describe("learning evidence ingestion", () => {
       createId: () => "21234567-89ab-4cde-8fab-0123456789ab",
     };
 
+    const [original, other] = mappings;
+    const revised = { ...original, revision: 2, authoredAt: at };
+    const future = {
+      ...original,
+      revision: 3,
+      authoredAt: new Date(at.getTime() + 1000),
+    };
+    mappingReader.findForSource.mockResolvedValue([
+      original,
+      other,
+      future,
+      revised,
+    ]);
+    const written = vi.spyOn(evidence.repository, "createOrGet");
     const first = await ingestLearningEvidenceBatch(
       { learnerUserId: "learner-1" },
       dependencies,
     );
+    expect(written.mock.calls.map(([entry]) => entry.mappingRevision)).toEqual([
+      2, 2, 1,
+    ]);
     const replay = await ingestLearningEvidenceBatch(
       { learnerUserId: "learner-1" },
       dependencies,

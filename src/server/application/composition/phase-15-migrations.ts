@@ -6,6 +6,25 @@ import { phase14bMigrations } from "./phase-14b-migrations";
 export const phase15Migrations: MongoMigration[] = [
   ...phase14bMigrations,
   {
+    version: "2026-12-29-notification-integrations-001",
+    description:
+      "Index application recovery and transactional email rate windows",
+    async up(database) {
+      const apps = database.collection(noticeSources.institutionApplication);
+      await apps.createIndex(
+        { "notice.state": 1, "notice.dueAt": 1 },
+        { partialFilterExpression: { "notice.state": { $exists: true } } },
+      );
+      await apps.createIndex(
+        { "notice.state": 1, "notice.leaseUntil": 1 },
+        { partialFilterExpression: { "notice.state": { $exists: true } } },
+      );
+      const log = database.collection("vc_transactional_email_attempts");
+      await log.createIndex({ createdAt: 1 }, { expireAfterSeconds: 86400 });
+      await log.createIndex({ recipientHash: 1, createdAt: 1 });
+    },
+  },
+  {
     version: "2026-12-28-denial-windows-001",
     description:
       "Expire equivalent denial counters after their rate limit window",
@@ -19,7 +38,8 @@ export const phase15Migrations: MongoMigration[] = [
     version: "2026-12-28-notice-delivery-001",
     description: "Source-bound notice recovery and expired lease lookup",
     async up(database) {
-      for (const name of Object.values(noticeSources)) {
+      for (const name of new Set(Object.values(noticeSources))) {
+        if (name === noticeSources.institutionApplication) continue;
         const records = database.collection(name);
         await records.createIndex(
           { "notice.state": 1, "notice.dueAt": 1 },

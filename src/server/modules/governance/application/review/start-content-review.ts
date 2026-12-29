@@ -11,6 +11,8 @@ export async function startContentReview(
     id: string;
     contentId: string;
     reason: string;
+    assignedReviewerId?: string;
+    expectedVersion?: { module: string; contentId: string; versionId: string };
   }>,
   dependencies: Readonly<{
     accessPolicy: ContentAccessPolicy;
@@ -39,11 +41,41 @@ export async function startContentReview(
       );
     }
 
+    if (
+      input.expectedVersion &&
+      (input.expectedVersion.module !== content.currentVersion.module ||
+        input.expectedVersion.contentId !== content.currentVersion.contentId ||
+        input.expectedVersion.versionId !== content.currentVersion.versionId)
+    ) {
+      throw new ApplicationError(
+        applicationErrorCodes.conflict,
+        "The draft version changed. Reload it before submitting.",
+      );
+    }
+    if (content.currentVersion.module === "examinations") {
+      if (
+        !input.assignedReviewerId ||
+        !content.reviewDomain ||
+        !repositories.reviewerAuthority ||
+        input.assignedReviewerId === actor.userId ||
+        input.assignedReviewerId === content.createdByUserId
+      )
+        throw new ApplicationError(
+          applicationErrorCodes.forbidden,
+          "An independent examination reviewer is required.",
+        );
+      await repositories.reviewerAuthority.verify(
+        input.assignedReviewerId,
+        content.reviewDomain,
+        at,
+      );
+    }
     const review = createPendingContentReview({
       id: input.id,
       contentId: content.id,
       version: content.currentVersion,
       startedByUserId: actor.userId,
+      assignedReviewerId: input.assignedReviewerId,
       startedAt: at,
     });
     const updatedContent = submitContentForReview(content, review.id, at);

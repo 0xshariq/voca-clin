@@ -88,7 +88,7 @@ function isAllowedForRoles(
  * approved oversight operations (finding/corrective-action verification and
  * emergency-access retrospective review) are the only non-read capabilities
  * the Auditor role may hold, and they can never be issued as individual
- * grants because individual grants only carry non-sensitive read capabilities.
+ * grants because reviewer designation requires a privileged role.
  */
 export const auditorOversightCapabilityCodes: readonly string[] = [
   "audit.findings.manage",
@@ -100,6 +100,12 @@ function isAllowedForRole(
   role: StaffRole,
   permission: ScopedPermission,
 ): boolean {
+  if (permission.code === "reviewer_qualifications.manage")
+    return (
+      (role === "platform_owner" || role === "platform_administrator") &&
+      permission.scope === "platform" &&
+      permission.capability === "write"
+    );
   if (role !== "auditor") return true;
   return (
     permission.capability === "read" ||

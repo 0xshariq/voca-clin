@@ -7,6 +7,7 @@ export type Notice = Omit<Reminder, "type" | "deadline"> & {
     | Reminder["type"]
     | "staff-invitation"
     | "institution-invitation"
+    | "institution-decision"
     | "assignment-withdrawn"
     | "assignment-published"
     | "assignment-updated"
@@ -84,6 +85,7 @@ export class NotificationStore {
                 "assignment-due",
                 "staff-invitation",
                 "institution-invitation",
+                "institution-decision",
                 "assignment-withdrawn",
                 "assignment-published",
                 "assignment-updated",

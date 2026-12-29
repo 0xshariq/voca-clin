@@ -18,6 +18,7 @@ export default clerkMiddleware(
     }
 
     if (
+      isWithinRoute(pathname, "/account/appeals") ||
       isWithinRoute(pathname, "/learn") ||
       (isWithinRoute(pathname, "/institution") && !isInvitationAcceptance)
     ) {

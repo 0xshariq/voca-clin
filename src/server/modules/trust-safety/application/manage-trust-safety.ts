@@ -403,6 +403,7 @@ export async function recordTrustSafetyEnforcementDecision(
 export async function fileTrustSafetyAppeal(
   input: Readonly<{
     decisionId: string;
+    representativeUserId?: string;
     appealReason: string;
     filedByKind: "learner" | "institution_representative";
     filedByReference: string;
@@ -422,6 +423,16 @@ export async function fileTrustSafetyAppeal(
   ) {
     forbidden("Only the affected learner may file this appeal.");
   }
+  const institution = input.filedByKind === "institution_representative";
+  if (
+    (institution && !input.representativeUserId) ||
+    input.filedByReference !== decision.subjectReference ||
+    institution !== decision.operation.startsWith("organization_") ||
+    decision.operation === "content_withholding" ||
+    decision.availableToAffectedPartyAt > nowOf(dependencies)
+  ) {
+    forbidden("This decision is unavailable to this appellant.");
+  }
   let appeal: TrustSafetyAppeal;
   try {
     appeal = createTrustSafetyAppeal({
@@ -431,6 +442,7 @@ export async function fileTrustSafetyAppeal(
       filedByKind: input.filedByKind,
       filedByReference: input.filedByReference,
       authenticatedAppellantId: input.authenticatedAppellantId,
+      representativeUserId: input.representativeUserId,
       filedAt: nowOf(dependencies),
     });
   } catch (error) {
@@ -441,10 +453,11 @@ export async function fileTrustSafetyAppeal(
   if (item.status !== "closed") {
     const updated = setTrustSafetyCaseStatus(item, {
       at: nowOf(dependencies),
-      actorUserId: input.filedByReference,
+      actorUserId: input.representativeUserId ?? input.filedByReference,
       status: "appeal-open",
     });
-    await dependencies.repository.saveCase(updated, item.revision);
+    if (!(await dependencies.repository.saveCase(updated, item.revision)))
+      conflict("The case changed while the appeal was filed.");
   }
   return appeal;
 }

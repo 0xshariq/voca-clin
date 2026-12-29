@@ -6,6 +6,15 @@ import type { ContentRightsRepository } from "./content-rights-repository";
 import type { PublicationDecisionRepository } from "./publication-decision-repository";
 
 export type GovernanceRepositories = Readonly<{
+  reviewerAuthority?: {
+    verify: (
+      userId: string,
+      domain: import("../domain/review/reviewer-qualification").ReviewerDomain,
+      at: Date,
+    ) => Promise<
+      import("../domain/review/reviewer-qualification").QualificationSnapshot
+    >;
+  };
   content: ContentRegistryRepository;
   reviews: ContentReviewRepository;
   rights: ContentRightsRepository;

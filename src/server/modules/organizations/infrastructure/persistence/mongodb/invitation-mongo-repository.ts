@@ -5,9 +5,11 @@ import {
 } from "@/server/infrastructure/persistence/mongodb/notice-delivery";
 import {
   createOrganizationInvitation,
+  OrganizationCapacityError,
   type OrganizationInvitation,
 } from "../../../domain/invitation/organization-invitation";
 import type { OrganizationRole } from "../../../domain/membership/organization-role";
+import { organizationsCollectionName } from "./organization-mongo-repository";
 
 export const organizationInvitationsCollectionName =
   noticeSources.institutionInvitation;
@@ -16,6 +18,7 @@ type InvitationDocument = Document & {
   _id: ObjectId;
   organizationId: string;
   intendedUserId?: string;
+  adultPolicy?: string;
   email: string;
   roles: OrganizationRole[];
   tokenDigest: string;
@@ -31,7 +34,7 @@ type InvitationDocument = Document & {
 export class InvitationMongoRepository {
   private readonly collection: Collection<InvitationDocument>;
 
-  constructor(database: Db) {
+  constructor(private readonly database: Db) {
     this.collection = database.collection<InvitationDocument>(
       organizationInvitationsCollectionName,
     );
@@ -42,6 +45,7 @@ export class InvitationMongoRepository {
       _id: new ObjectId(input.id),
       organizationId: input.organizationId,
       intendedUserId: input.intendedUserId,
+      adultPolicy: input.adultPolicy,
       email: input.email,
       roles: [...input.roles],
       tokenDigest: input.tokenDigest,
@@ -53,12 +57,36 @@ export class InvitationMongoRepository {
       createdAt: input.createdAt,
       updatedAt: input.updatedAt,
     };
-    await this.collection.insertOne({
-      ...document,
-      ...(input.intendedUserId
-        ? { notice: pendingNotice(input.updatedAt.getTime()) }
-        : {}),
-    });
+    await this.database.client.withSession((session) =>
+      session.withTransaction(async () => {
+        const guard = await this.database
+          .collection(organizationsCollectionName)
+          .updateOne(
+            { _id: new ObjectId(input.organizationId), status: "active" },
+            { $inc: { membershipRevision: 1 } },
+            { session },
+          );
+        if (!guard.matchedCount) throw new Error("Organization unavailable");
+        const pending = await this.collection.countDocuments(
+          {
+            organizationId: input.organizationId,
+            status: "pending",
+            expiresAt: { $gt: new Date() },
+          },
+          { session },
+        );
+        if (pending >= 25) throw new OrganizationCapacityError();
+        await this.collection.insertOne(
+          {
+            ...document,
+            ...(input.intendedUserId
+              ? { notice: pendingNotice(input.updatedAt.getTime()) }
+              : {}),
+          },
+          { session },
+        );
+      }),
+    );
     return toInvitation(document);
   }
 
@@ -151,6 +179,7 @@ function toInvitation(document: InvitationDocument): OrganizationInvitation {
     id: document._id.toHexString(),
     organizationId: document.organizationId,
     intendedUserId: document.intendedUserId,
+    adultPolicy: document.adultPolicy,
     email: document.email,
     roles: document.roles,
     tokenDigest: document.tokenDigest,

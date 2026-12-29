@@ -1,4 +1,11 @@
-import type { Collection, Db, Document, ObjectId } from "mongodb";
+import {
+  type ClientSession,
+  type Collection,
+  type Db,
+  type Document,
+  ObjectId,
+} from "mongodb";
+import type { QualificationSnapshot } from "@/server/modules/governance";
 import type {
   ReferenceDataCategory,
   ReferenceItem,
@@ -14,6 +21,8 @@ type ReferenceDataDocument = Document &
   Omit<ReferenceItem, "id"> & {
     _id: ObjectId;
     id: string;
+    editorialState?: "draft" | "retired";
+    decisions?: QualificationSnapshot[];
   };
 
 export class ReferenceDataMongoRepository
@@ -21,10 +30,74 @@ export class ReferenceDataMongoRepository
 {
   private readonly collection: Collection<ReferenceDataDocument>;
 
-  constructor(database: Db) {
+  constructor(
+    database: Db,
+    private readonly session?: ClientSession,
+  ) {
     this.collection = database.collection<ReferenceDataDocument>(
       referenceDataCollectionName,
     );
+  }
+
+  async listForGovernance() {
+    const rows = await this.collection
+      .find({}, { session: this.session })
+      .sort({ category: 1, sortOrder: 1, id: 1 })
+      .toArray();
+    return rows.map((row) => ({
+      ...toReferenceItem(row),
+      editorialState: row.editorialState,
+    }));
+  }
+
+  async findForGovernance(id: string) {
+    const row = await this.collection.findOne(
+      { id },
+      { session: this.session },
+    );
+    return row
+      ? { ...toReferenceItem(row), editorialState: row.editorialState }
+      : null;
+  }
+
+  async insertDraft(item: ReferenceItem) {
+    if (item.status !== "inactive") throw new Error("Draft must be inactive.");
+    await this.collection.insertOne(
+      { ...item, _id: new ObjectId(), editorialState: "draft" },
+      { session: this.session },
+    );
+  }
+
+  async applyChange(
+    item: ReferenceItem,
+    operation: "activate" | "retire",
+    qualification: QualificationSnapshot,
+  ) {
+    const activation = operation === "activate";
+    const current = await this.collection.findOne(
+      { id: item.id },
+      { session: this.session },
+    );
+    if (!current) return false;
+    const result = await this.collection.updateOne(
+      {
+        id: item.id,
+        updatedAt: item.updatedAt,
+        status: activation ? "inactive" : "active",
+        ...(activation ? { editorialState: "draft" as const } : {}),
+      },
+      {
+        $set: {
+          decisions: [...(current.decisions ?? []), qualification],
+          status: activation ? "active" : "inactive",
+          updatedAt: new Date(),
+          ...(activation ? {} : { editorialState: "retired" as const }),
+        },
+        ...(activation ? { $unset: { editorialState: "" } } : {}),
+      },
+      { session: this.session },
+    );
+    return result.modifiedCount === 1;
   }
 
   async listActiveByCategory(

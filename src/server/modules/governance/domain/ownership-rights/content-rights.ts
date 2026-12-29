@@ -1,4 +1,5 @@
 import type { ContentReference } from "../content-record/content-record";
+import type { QualificationSnapshot } from "../review/reviewer-qualification";
 
 export type ContentRightsStatus = "recorded" | "revoked";
 
@@ -8,9 +9,18 @@ export type ContentRights = Readonly<{
   version: ContentReference;
   permittedUse: string;
   permissionEvidenceReference: string;
+  licence?: {
+    source: string;
+    holder: string;
+    attribution: string;
+    restrictions: string;
+    approvalReference: string;
+  };
   recordedByUserId: string;
+  qualification?: QualificationSnapshot;
   status: ContentRightsStatus;
   recordedAt: Date;
+  expiresAt?: Date | null;
   revokedAt: Date | null;
 }>;
 
@@ -28,8 +38,16 @@ export function createContentRights(
     version: ContentReference;
     permittedUse: string;
     permissionEvidenceReference: string;
+    licence?: {
+      source: string;
+      holder: string;
+      attribution: string;
+      restrictions: string;
+      approvalReference: string;
+    };
     recordedByUserId: string;
     recordedAt: Date;
+    expiresAt?: Date | null;
   }>,
 ): ContentRights {
   const id = input.id.trim();
@@ -63,12 +81,22 @@ export function createContentRights(
     );
   }
 
+  if (
+    input.expiresAt &&
+    (!Number.isFinite(input.expiresAt.getTime()) ||
+      input.expiresAt <= input.recordedAt)
+  )
+    throw new ContentRightsInvariantError(
+      "Expiry must follow rights activation.",
+    );
   return Object.freeze({
     id,
+    expiresAt: input.expiresAt ?? null,
     contentId,
     version: Object.freeze(version),
     permittedUse,
     permissionEvidenceReference,
+    ...(input.licence ? { licence: input.licence } : {}),
     recordedByUserId,
     status: "recorded",
     recordedAt: input.recordedAt,
@@ -97,12 +125,38 @@ export function revokeContentRights(
 export function hasRecordedContentRights(
   rights: readonly ContentRights[],
   version: ContentReference,
+  at = new Date(),
 ): boolean {
   return rights.some(
     (record) =>
       record.status === "recorded" &&
+      (!record.expiresAt || record.expiresAt > at) &&
       record.version.module === version.module &&
       record.version.contentId === version.contentId &&
       record.version.versionId === version.versionId,
   );
+}
+
+// A later permission can maintain continuous coverage, but cannot repair a gap.
+export function rightsLossAt(
+  rights: readonly ContentRights[],
+  start: number,
+  through: number,
+) {
+  let cursor = start;
+  const intervals = rights
+    .map((record) => ({
+      start: record.recordedAt.getTime(),
+      end: Math.min(
+        record.expiresAt?.getTime() ?? Infinity,
+        record.revokedAt?.getTime() ?? Infinity,
+      ),
+    }))
+    .sort((a, b) => a.start - b.start);
+  for (const interval of intervals) {
+    if (interval.start > cursor) break;
+    cursor = Math.max(cursor, interval.end);
+    if (cursor > through) return null;
+  }
+  return cursor <= through ? cursor : null;
 }

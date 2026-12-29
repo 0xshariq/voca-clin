@@ -3,6 +3,8 @@ export type TransactionalEmail = Readonly<{
   deduplicationKey: string;
   category:
     | "invitation"
+    | "assignment-withdrawn"
+    | "institution-decision"
     | "assignment-published"
     | "assignment-updated"
     | "assignment-due"
@@ -15,6 +17,14 @@ export type TransactionalEmail = Readonly<{
     | "appeal-outcome";
 }>;
 
+export type EmailOutcome =
+  | "accepted"
+  | "delivered"
+  | "failed"
+  | "disabled"
+  | "suppressed"
+  | "uncertain"
+  | "retry";
 export interface EmailProvider {
-  send(message: TransactionalEmail): Promise<"sent" | "failed" | "disabled">;
+  send(message: TransactionalEmail): Promise<EmailOutcome>;
 }

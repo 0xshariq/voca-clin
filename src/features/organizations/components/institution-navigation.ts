@@ -47,6 +47,8 @@ export function buildInstitutionNavigation(input: {
       "Examinations",
       can("examinations:read"),
     ),
+    ...item(`/institution/settings?${query}`, "Settings", true),
+    ...item(`/institution/support?${query}`, "Support", true),
     ...item(`/institution/reports?${query}`, "Reports", can("reports:view")),
   ];
 }

@@ -2325,30 +2325,40 @@ The [approved decisions](docs/decisions/phase-15-release-readiness.md) govern th
 - Integration (ACC-011, 023–027): src/server/application/notifications/{events,notification-store,run-reminders}.ts, src/server/application/experience.ts, src/server/infrastructure/integrations/email/{email-provider,send-email,zoho-provider}.ts, src/worker/handlers/outbox.ts and src/server/application/composition/phase-15-migrations.ts. Add a guarded scripts/migrate-phase15.ts. Preserve existing grant history, add indexed job identity and due-state lookups, and enforce unique event keys. Test in tests/database-integration/phase15-outbox.test.ts and tests/unit/phase14b-review.test.ts.
 - Verification: vitest.api.config.mts, tests/api-contract/clerk-webhook.test.ts, tests/api-contract/notifications.test.ts, playwright.config.ts and the five release-acceptance specs listed below. Use the existing test helpers and operational documentation.
 
+The 2026-12-29 reviewer amendment adds /admin/content/reviewers, reviewer-qualifications.ts, reviewer-qualification.ts and reviewer-qualification-mongo-repository.ts. The existing staff grant and approval flows control designation and decisions. Governance checks current domain authority and stores the verification snapshot. See the Phase 15 decision record for permissions and verification.
+
+Q36–39 use content-release.ts, governance-actions.ts and the content and approval detail pages for protected rights and release changes. The governance rights model, learning delivery and examination deadline reader check expiry. Verification pending.
+
 ### Canonical pages
 
-The 2026-12-28 route audit found all 16 entries marked New still outstanding. Release 1 remains in progress. The next implementation work is the catalogue and learning workflows, followed by examination authoring, entitlement and eligibility issuance, institution activation, support and privacy workflows. The remaining recovery and acceptance checks are tracked in the Phase 15 record.
+The 2026-12-29 route audit found all 16 planned new page paths present. Route coverage is separate from functional acceptance. Reading drafts, reference data, curriculum drafting, competency proposals, platform bank editing and examination staging are available. The Phase 15 record lists remaining functional and verification work. The remaining recovery and acceptance checks are tracked in the Phase 15 record.
 
-- New src/app/(admin)/admin/content/new/page.tsx
-- New src/app/(admin)/admin/content/curricula/page.tsx
-- New src/app/(admin)/admin/content/reference-data/page.tsx
-- New src/app/(admin)/admin/content/competencies/page.tsx
-- New src/app/(admin)/admin/examinations/question-banks/page.tsx
-- New src/app/(admin)/admin/examinations/create/page.tsx
+- Implemented src/app/(admin)/admin/content/new/page.tsx
+- Implemented src/app/(admin)/admin/content/curricula/page.tsx
+- Implemented src/app/(admin)/admin/content/reference-data/page.tsx
+- Implemented src/app/(admin)/admin/content/competencies/page.tsx
+- Implemented src/app/(admin)/admin/examinations/question-banks/page.tsx
+- Implemented src/app/(admin)/admin/examinations/create/page.tsx
 - Existing src/app/(admin)/admin/users/[userId]/page.tsx
 - Existing src/app/(admin)/admin/organizations/[organizationId]/page.tsx
 - Existing src/app/(admin)/admin/settings/page.tsx
-- New src/app/(institution)/institution/settings/page.tsx
+- Implemented src/app/(institution)/institution/settings/page.tsx
 - Existing src/app/(institution)/institution/organizations/new/page.tsx
-- New src/app/(institution)/institution/organizations/application/[applicationId]/page.tsx
-- New src/app/(institution)/institution/support/page.tsx
-- New src/app/(institution)/institution/support/reports/page.tsx
-- New src/app/(institution)/institution/support/appeals/page.tsx
-- New src/app/(learner)/learn/settings/privacy/page.tsx
-- New src/app/(learner)/learn/support/page.tsx
-- New src/app/(learner)/learn/support/reports/page.tsx
-- New src/app/(learner)/learn/support/appeals/page.tsx
-- New src/app/account/appeals/page.tsx
+- Implemented src/app/(institution)/institution/organizations/application/[applicationId]/page.tsx
+- Implemented src/app/(institution)/institution/support/page.tsx
+- Implemented src/app/(institution)/institution/support/reports/page.tsx
+- Implemented src/app/(institution)/institution/support/appeals/page.tsx
+- Implemented src/app/(learner)/learn/settings/privacy/page.tsx
+- Implemented src/app/(learner)/learn/support/page.tsx
+- Implemented src/app/(learner)/learn/support/reports/page.tsx
+- Implemented src/app/(learner)/learn/support/appeals/page.tsx
+- Implemented src/app/account/appeals/page.tsx
+
+Q46–49 add sponsored access and renewal through admin/sponsorship.ts, sponsorship.ts and pilot-grants.ts. The organization invitation and membership repositories enforce initial seat limits. See the Phase 15 record for verification.
+
+Q70–71 connect verified notification recipients and enquiry acknowledgements to the disabled-by-default Zoho provider in src/server/infrastructure/integrations/email with attempt limits, deduplication and uncertain outcome handling. See the Phase 15 record for remaining delivery work.
+
+Q45–47, Q50–51, Q59, Q61 and Q67 add institution applications, settings, support and privacy routes. Pilot access uses /learn/settings/access and the Approval Center. The implementation uses src/server/actions/pilot.ts, admin/pilot.ts, organizations/create-organization.ts, admin/institution-applications.ts, organizations/settings.ts, admin/institution-settings.ts, support.ts and privacy.ts. The privacy export endpoint is /api/privacy/export. See the Phase 15 decision record for authorization, data and verification details.
 
 Use /admin/content/curricula instead of the historical /admin/curriculum proposal. Keep /learn/settings as the profile route. Media-dependent delivery, manual evaluation, contributor intake, placement and public credential verification remain excluded.
 
@@ -2581,7 +2591,7 @@ Use this table during implementation. Do not mark a phase complete on the basis 
 | 12 | Approved 2026-12-26 for a bounded credentials and learner-journey boundary; completion at that boundary recorded 2026-12-26 | Complete at the approved bounded scope; §18.2–18.6 work beyond the §18.7 bullets and deferred gates remain open | `pnpm typecheck`, `pnpm test` (70 files/264 tests), `pnpm test:database` (17 files/65 tests), `pnpm build` and `pnpm exec biome check src tests` passed; repository-wide `pnpm lint` still fails only on pre-existing baseline diagnostics outside `src`/`tests` | Yes for the approved bounded milestone only; authenticated-browser verification remains an explicit outstanding verification item | See §18.7 and the [Phase 12 decision record](docs/decisions/phase-12-credentials.md), including the review follow-up fixes. R3 proficiency credentials, public verification, claim verification/documents, SPEC-26 staff permissions and admin screens, institution-issued credentials, placement (SPEC-07) and assessment/placement claims (SPEC-24) remain gated. Phase 12 migrations are code-only and were not run against shared or production databases. |
 | 13 | All 11 work items approved 2026-12-27 (Q1–Q30) | **Complete** at the approved institutional-workflows boundary; review follow-up fixes applied 2026-12-27 | `pnpm test` (79 files/325 tests after follow-up; 78/323 at initial verification), `pnpm test:database` (19 files/73 tests), `pnpm typecheck`, `pnpm exec biome check src tests scripts` (659 files), `pnpm build` (initial verification); `pnpm test:e2e` 4 request specs passed, 13 browser specs not run (Playwright Chromium unavailable); agent-browser unauthenticated redirect, responsive sign-in and temporary builder probe checks | Yes — for the approved implementation boundary recorded in §19.7; not a full exit-criteria certification (authenticated browser verification and authenticated E2E remain outstanding) | See §19.7 and `docs/decisions/phase-13-institutional-workflows.md`; `db:migrate:phase13` not run; staff analytics UI, SPEC-05/06/09/20/26, payments and deferred Phase 13 exclusions remain open |
 | 14A | All 11 work items approved 2026-12-27 (Q1–Q30); implementation approved 2026-12-28 | Complete at the approved Phase 14A boundary — see `docs/decisions/phase-14a-platform-operations.md` | `pnpm test` (83 files/361 tests), `pnpm test:database` (20 files/79 tests on isolated test databases), typecheck, `biome check src tests scripts` (758 files), `pnpm build` | Yes for the approved implementation scope; operational gates recorded separately | Built on `phase-14a-implementation` from `477db68`; gates remaining: production scheduler deployment, Ed25519 key provisioning, live Clerk configuration, non-test migration execution, owner bootstrap execution, authenticated staff E2E (C3), email delivery (B4) and the open legal/spec decisions listed in the decision record |
-| 14B | Approved 2026-12-28 | In progress | Local notification recovery verified. Repository lint passed. Authenticated acceptance and remaining integration coverage are open. | — | [Decisions and handoff](docs/decisions/phase-14b-integrations.md) |
-| 15 | Approved 2026-12-28 | In progress | 384 unit/module, 6 API, 94 isolated database tests, typecheck, lint and build passed. Browser matrix and 29-condition acceptance review outstanding. | — | [Phase 15 decisions](docs/decisions/phase-15-release-readiness.md) |
+| 14B | Approved 2026-12-28 | In progress | Notification recovery, provider contract, enquiry and discovery checks passed. Authenticated acceptance and delivery reconciliation remain open. | — | [Decisions and handoff](docs/decisions/phase-14b-integrations.md) |
+| 15 | Approved 2026-12-28 | In progress | 392 unit/module, 8 API, 102 isolated database and 40 Chromium checks passed. All 16 planned page paths exist. See the acceptance reconciliation for outstanding functionality and verification. | — | [Phase 15 decisions](docs/decisions/phase-15-release-readiness.md) |
 
 **Historical status (2026-12-27):** Phases 0–10 are complete for their approved/reviewed or explicitly bounded scopes; Phase 5 is foundation-only, Phase 6 is the organization/commercial foundation rather than the complete institutional experience, Phase 7 is complete at its approved backend-foundation boundary, and Phase 8 is complete at the owner-directed currently enabled personal-learning boundary. Phase 8's outstanding full-scope acceptance criteria and Phase 7's unimplemented full-capability criteria remain explicit dependencies and are not represented as complete. Phase 9 is complete within §15.8. Phase 10 is complete within §16.8. Phase 11's approved evaluation-core implementation and verification handoff are recorded in §17.8 and its decision record; bounded completion remains pending repository-wide lint remediation and exit-criteria audit. Phase 12 is complete at the approved bounded credentials and learner-journey scope recorded in §18.7 and its decision record; authenticated browser verification of signed-in screens remains an explicit outstanding verification item, the pre-existing repository-wide lint baseline outside `src`/`tests` is recorded but not waived, and all deferred Phase 12 gates remain open. Phase 13 is complete at the approved institutional-workflows boundary recorded in §19.7 and its decision record, including the review follow-up fixes; authenticated browser verification of signed-in institution and learner screens remains an explicit outstanding verification item, `db:migrate:phase13` was not run, the pre-existing repository-wide lint baseline outside `src`/`tests` is recorded but not waived, and the deferred gates in Q10/Q21 remain open. Phases 14A–15 remain pending. Phase count is not a measure of Release 1 functionality. Independent company, legal, academic, operational, and later-phase approval gates remain open.

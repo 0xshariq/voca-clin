@@ -53,6 +53,10 @@ export function MemberInvitationForm({
             required
           />
         </div>
+        <label>
+          <input type="checkbox" name="adult" value="yes" required /> I confirm
+          the invited learner is at least 18.
+        </label>
         <Button type="submit" disabled={pending}>
           {pending ? "Creating link…" : "Create invitation link"}
         </Button>

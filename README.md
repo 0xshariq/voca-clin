@@ -28,3 +28,5 @@ Use pnpm 11.21.0. Install with `pnpm install --frozen-lockfile`, then run `pnpm 
 ## Page implementation
 
 Approved pages can use the design system wherever a state or mockup is missing. See [scope §3.4.1](scope.md#341-pages-without-complete-ux-pilot-coverage).
+
+Phase 15 now includes all 16 planned page paths. See the [Phase 15 record](docs/decisions/phase-15-release-readiness.md) for outstanding workflows and verification. The owner will conduct authenticated manual testing.

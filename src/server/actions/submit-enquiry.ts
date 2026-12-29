@@ -2,6 +2,7 @@
 import { createHash, randomUUID } from "node:crypto";
 import { redirect } from "next/navigation";
 import { z } from "zod";
+import { dispatchNotice } from "../application/notifications/events";
 import { getDatabase } from "../infrastructure/persistence/mongodb";
 import {
   createWorkItem,
@@ -65,5 +66,6 @@ export async function submitEnquiry(form: FormData) {
   } catch {
     redirect("/institutions/enquiry?status=unavailable");
   }
+  await dispatchNotice("enquiry", id);
   redirect("/institutions/enquiry?status=received");
 }

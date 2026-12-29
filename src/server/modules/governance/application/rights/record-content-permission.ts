@@ -15,6 +15,8 @@ export async function recordContentPermission(
       versionId: string;
     }>;
     permittedUse: string;
+    licence?: import("../../domain/ownership-rights/content-rights").ContentRights["licence"];
+    expiresAt?: Date | null;
     permissionEvidenceReference: string;
     reason: string;
   }>,
@@ -60,11 +62,26 @@ export async function recordContentPermission(
         contentId: content.id,
         version: input.version,
         permittedUse: input.permittedUse,
+        licence: input.licence,
+        expiresAt: input.expiresAt,
         permissionEvidenceReference: input.permissionEvidenceReference,
         recordedByUserId: actor.userId,
         recordedAt: at,
       });
-      await repositories.rights.create(rights);
+      if (
+        !repositories.reviewerAuthority ||
+        actor.userId === content.createdByUserId
+      )
+        throw new ApplicationError(
+          applicationErrorCodes.forbidden,
+          "Independent rights verification is required.",
+        );
+      const qualification = await repositories.reviewerAuthority.verify(
+        actor.userId,
+        "content-rights",
+        at,
+      );
+      await repositories.rights.create({ ...rights, qualification });
       await appendAuditRecord(
         {
           actorId: actor.userId,
@@ -77,7 +94,7 @@ export async function recordContentPermission(
         },
         { repository: repositories.auditRecords, now: () => at },
       );
-      return rights;
+      return { ...rights, qualification };
     },
   );
   return rights;

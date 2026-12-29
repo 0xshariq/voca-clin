@@ -18,6 +18,7 @@ import {
   offboardStaffMember,
   openStaffAccessReview,
   recordStaffAccessReviewFindings,
+  requestApproval,
   restrictIndividualCapability,
   revokeGrantById,
   revokeStaffInvitationById,
@@ -284,30 +285,104 @@ export async function grantIndividualCapabilityAction(formData: FormData) {
       }
       await requireOperationalAudit();
       const runtime = await getPlatformOperationsRuntime();
-      const grant = await grantIndividualCapability(
-        {
-          targetUserId: readFormString(formData, "targetUserId"),
-          code: readFormString(formData, "code"),
-          scope: readFormString(formData, "scope") || "platform",
-          reason: readFormString(formData, "reason"),
-          expiresAt,
-          actorUserId,
-          approvalRequestId: readFormOptionalString(
-            formData,
-            "approvalRequestId",
-          ),
+      const requestId = await runtime.withAuditTransaction(
+        async (session, audit) => {
+          const approvals = new ApprovalMongoRepository(
+            runtime.database,
+            session,
+          );
+          const staff = new StaffMongoRepository(runtime.database, session);
+          const staffDeps = {
+            ...runtime.staffDeps,
+            repository: staff,
+            approvals,
+          };
+          const code = readFormString(formData, "code");
+          const targetUserId = readFormString(formData, "targetUserId");
+          if (
+            code === "reviewer_qualifications.manage" &&
+            !readFormOptionalString(formData, "approvalRequestId")
+          ) {
+            const target = await staff.findByUserId(targetUserId);
+            const reason = readFormString(formData, "reason").trim();
+            if (
+              !target ||
+              target.status !== "active" ||
+              target.userId === actorUserId ||
+              !target.roles.some(
+                (role) =>
+                  role === "platform_owner" ||
+                  role === "platform_administrator",
+              ) ||
+              !reason ||
+              expiresAt <= new Date() ||
+              expiresAt.getTime() - Date.now() > 30 * 86400000
+            )
+              throw new Error("Invalid designation.");
+            const request = await requestApproval(
+              {
+                actionType: "staff_high_impact_grant_or_restriction",
+                targetType: "staff_grant",
+                targetId: `${targetUserId}:${code}`,
+                targetVersion: null,
+                scope: "platform",
+                payload: {
+                  targetUserId,
+                  code,
+                  capability: "write",
+                  scope: "platform",
+                  expiresAt: expiresAt.toISOString(),
+                  reason,
+                },
+                requesterUserId: actorUserId,
+                subjectUserIds: [targetUserId],
+                reason,
+                summary: "Designate reviewer qualification manager",
+              },
+              { ...runtime.approvalDeps, approvals, staff },
+            );
+            await audit({
+              actorId: actorUserId,
+              actorKind: "user",
+              action: "staff.grant.requested",
+              resourceType: "approval_request",
+              resourceId: request.id,
+              outcome: "success",
+              reason,
+            });
+            return request.id;
+          }
+          const grant = await grantIndividualCapability(
+            {
+              targetUserId: readFormString(formData, "targetUserId"),
+              code: readFormString(formData, "code"),
+              scope: readFormString(formData, "scope") || "platform",
+              reason: readFormString(formData, "reason"),
+              expiresAt,
+              actorUserId,
+              approvalRequestId: readFormOptionalString(
+                formData,
+                "approvalRequestId",
+              ),
+            },
+            staffDeps,
+          );
+          await audit({
+            actorId: actorUserId,
+            actorKind: "user",
+            action: "staff.grant.added",
+            resourceType: "staff_grant",
+            resourceId: grant.id,
+            outcome: "success",
+            reason: `Individual capability ${grant.code} granted with expiration.`,
+          });
+          return null;
         },
-        runtime.staffDeps,
       );
-      await runtime.recordAudit({
-        actorId: actorUserId,
-        actorKind: "user",
-        action: "staff.grant.added",
-        resourceType: "staff_grant",
-        resourceId: grant.id,
-        outcome: "success",
-        reason: `Individual capability ${grant.code} granted with expiration.`,
-      });
+      if (requestId) {
+        await dispatchNotice("approval", requestId);
+        return "Designation sent to the Approval Center.";
+      }
       return "The individual grant was recorded.";
     },
   });
@@ -541,6 +616,8 @@ export async function acceptStaffInvitationAction(formData: FormData) {
   await runAdminAction({
     returnTo: safeAdminReturnPath(formData, "/admin"),
     run: async () => {
+      if (formData.get("adult") !== "yes")
+        throw new Error("Age confirmation required.");
       const [identityRuntime] = await Promise.all([getIdentityAccessRuntime()]);
       const actor = await resolveAuthenticatedActor(identityRuntime);
       if (!actor) {

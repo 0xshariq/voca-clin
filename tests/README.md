@@ -38,3 +38,9 @@ Coverage maps the approved automatic-only boundary; it must not imply human eval
 ## Phase 15
 
 Run pnpm test:api for Route Handler contracts. The webhook suite verifies synthetic signatures, replay, throttling and oversized requests. The notification suite checks anonymous denial and private projections. Playwright defines desktop Chromium, Firefox and WebKit plus mobile Chromium and WebKit. Authenticated journeys require isolated Clerk identities and approved MFA.
+
+## Phase 15 verification
+
+Run pnpm test for onboarding, reviewer, rights and provider tests. Run pnpm test:api for webhook, notification and privacy download contracts. Use a disposable transaction-capable loopback replica set and pnpm test:database --testTimeout=90000 for the MongoDB suites. Each suite uses isolated synthetic data. The new tests cover authoring, exam staging, role checks, appeal ownership, duplicate submissions, grant renewal, shared pilot capacity, notification claims and email limits. Provider tests use a mocked transport.
+
+Run pnpm test:e2e --project=chromium --project=mobile-chromium --workers=2 --timeout=90000 for public and signed-out checks. The full matrix also requires Firefox and WebKit host libraries. The new phase15-protected-routes.spec.ts checks seven private entry points. Authenticated owner testing is separate.
