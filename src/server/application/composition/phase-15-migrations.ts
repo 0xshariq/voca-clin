@@ -1,9 +1,39 @@
 import "server-only";
 import type { MongoMigration } from "../../infrastructure/persistence/mongodb/migration";
+import { noticeSources } from "../../infrastructure/persistence/mongodb/notice-delivery";
 import { phase14bMigrations } from "./phase-14b-migrations";
 
 export const phase15Migrations: MongoMigration[] = [
   ...phase14bMigrations,
+  {
+    version: "2026-12-28-denial-windows-001",
+    description:
+      "Expire equivalent denial counters after their rate limit window",
+    async up(database) {
+      await database
+        .collection("vc_denial_windows")
+        .createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 });
+    },
+  },
+  {
+    version: "2026-12-28-notice-delivery-001",
+    description: "Source-bound notice recovery and expired lease lookup",
+    async up(database) {
+      for (const name of Object.values(noticeSources)) {
+        const records = database.collection(name);
+        await records.createIndex(
+          { "notice.state": 1, "notice.dueAt": 1 },
+          { partialFilterExpression: { "notice.state": { $exists: true } } },
+        );
+        await records.createIndex(
+          { "notice.state": 1, "notice.leaseUntil": 1 },
+          {
+            partialFilterExpression: { "notice.leaseUntil": { $exists: true } },
+          },
+        );
+      }
+    },
+  },
   {
     version: "2026-12-28-assignment-outbox-001",
     description: "Assignment delivery leases and recovery",

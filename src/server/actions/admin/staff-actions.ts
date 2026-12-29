@@ -7,6 +7,7 @@ import { ApplicationError } from "@/server/application/errors/application-error"
 import { applicationErrorCodes } from "@/server/application/errors/error-code";
 import { resolveAuthenticatedActor } from "@/server/modules/identity-access";
 import {
+  ApprovalMongoRepository,
   acceptStaffInvitationByToken,
   addStaffAccessReviewCorrectiveAction,
   assignStaffRoles,
@@ -20,10 +21,12 @@ import {
   restrictIndividualCapability,
   revokeGrantById,
   revokeStaffInvitationById,
+  StaffMongoRepository,
   type StaffRole,
   setStaffMemberStatus,
 } from "@/server/modules/platform-operations";
-import { notify } from "../../application/notifications/events";
+import { requireOperationalAudit } from "../../application/composition/audit-oversight";
+import { dispatchNotice } from "../../application/notifications/events";
 import { verifiedInvitationRecipient } from "../../application/notifications/invitation-recipient";
 import {
   mapAdminActionError,
@@ -88,12 +91,7 @@ export async function createStaffInvitationAction(
       outcome: "success",
       reason: `Pending staff invitation created for ${invitation.roles.join(", ")}.`,
     });
-    await notify(
-      "staff-invitation",
-      intendedUserId,
-      invitation.id,
-      invitation.expiresAt,
-    ).catch(() => undefined);
+    await dispatchNotice("staffInvitation", invitation.id);
     return {
       status: "created",
       message: `Pending invitation created for ${invitation.intendedEmail}. Share this single-use link out of band; it expires ${invitation.expiresAt.toISOString()}.`,
@@ -143,35 +141,48 @@ export async function assignStaffRolesAction(formData: FormData) {
         sensitive: true,
       });
       const actorUserId = context.actorUserId;
+      await requireOperationalAudit();
       const runtime = await getPlatformOperationsRuntime();
-      const staffId = readFormString(formData, "staffId");
-      const roles = readFormList(formData, "roles") as StaffRole[];
-      const updated = await assignStaffRoles(
-        {
-          staffId,
-          roles,
-          reason: readFormString(formData, "reason"),
-          actorUserId,
-          approvalRequestId: readFormOptionalString(
-            formData,
-            "approvalRequestId",
-          ),
-        },
-        runtime.staffDeps,
-      );
-      const privileged =
-        updated.roles.includes("platform_owner") ||
-        updated.roles.includes("platform_administrator");
-      await runtime.recordAudit({
-        actorId: actorUserId,
-        actorKind: "user",
-        action: privileged
-          ? "staff.role.protected-changed"
-          : "staff.role.changed",
-        resourceType: "staff_member",
-        resourceId: updated.id,
-        outcome: "success",
-        reason: `Staff roles set to ${updated.roles.join(", ") || "none"}.`,
+      await runtime.withAuditTransaction(async (session, audit) => {
+        const approvals = new ApprovalMongoRepository(
+          runtime.database,
+          session,
+        );
+        const staff = new StaffMongoRepository(runtime.database, session);
+        const staffDeps = {
+          ...runtime.staffDeps,
+          repository: staff,
+          approvals,
+        };
+        const staffId = readFormString(formData, "staffId");
+        const roles = readFormList(formData, "roles") as StaffRole[];
+        const updated = await assignStaffRoles(
+          {
+            staffId,
+            roles,
+            reason: readFormString(formData, "reason"),
+            actorUserId,
+            approvalRequestId: readFormOptionalString(
+              formData,
+              "approvalRequestId",
+            ),
+          },
+          staffDeps,
+        );
+        const privileged =
+          updated.roles.includes("platform_owner") ||
+          updated.roles.includes("platform_administrator");
+        await audit({
+          actorId: actorUserId,
+          actorKind: "user",
+          action: privileged
+            ? "staff.role.protected-changed"
+            : "staff.role.changed",
+          resourceType: "staff_member",
+          resourceId: updated.id,
+          outcome: "success",
+          reason: `Staff roles set to ${updated.roles.join(", ") || "none"}.`,
+        });
       });
       return "Staff roles were updated.";
     },
@@ -271,6 +282,7 @@ export async function grantIndividualCapabilityAction(formData: FormData) {
           "Individual grants require an expiration.",
         );
       }
+      await requireOperationalAudit();
       const runtime = await getPlatformOperationsRuntime();
       const grant = await grantIndividualCapability(
         {
@@ -374,6 +386,7 @@ export async function liftRestrictionAction(formData: FormData) {
         sensitive: true,
       });
       const actorUserId = context.actorUserId;
+      await requireOperationalAudit();
       const runtime = await getPlatformOperationsRuntime();
       const restriction = await liftRestrictionById(
         {

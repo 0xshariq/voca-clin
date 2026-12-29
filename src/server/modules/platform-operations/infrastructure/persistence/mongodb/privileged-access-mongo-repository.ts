@@ -1,3 +1,7 @@
+import {
+  noticeSources,
+  pendingNotice,
+} from "@/server/infrastructure/persistence/mongodb/notice-delivery";
 import "server-only";
 
 import type { ClientSession, Db, Document } from "mongodb";
@@ -8,7 +12,7 @@ import type {
 import type { PrivilegedAccessRepository } from "../../../ports/privileged-access-repository";
 
 export const privilegedAccessGrantsCollection = "vc_privileged_access_grants";
-export const emergencyAccessGrantsCollection = "vc_emergency_access_grants";
+export const emergencyAccessGrantsCollection = noticeSources.emergency;
 
 type PrivilegedGrantDocument = Document &
   PrivilegedAccessGrant & { _id: string };
@@ -31,7 +35,7 @@ export class PrivilegedAccessMongoRepository
   async findGrantById(id: string): Promise<PrivilegedAccessGrant | null> {
     const document = await this.database
       .collection<PrivilegedGrantDocument>(privilegedAccessGrantsCollection)
-      .findOne({ _id: id });
+      .findOne({ _id: id }, { session: this.session });
     return document ? toPrivilegedGrant(document) : null;
   }
 
@@ -61,6 +65,7 @@ export class PrivilegedAccessMongoRepository
             revision: grant.revision,
           },
         },
+        { session: this.session },
       );
     return result.matchedCount === 1;
   }
@@ -68,7 +73,10 @@ export class PrivilegedAccessMongoRepository
   async insertEmergencyGrant(grant: EmergencyAccessGrant): Promise<void> {
     await this.database
       .collection<EmergencyGrantDocument>(emergencyAccessGrantsCollection)
-      .insertOne({ ...grant, _id: grant.id }, { session: this.session });
+      .insertOne(
+        { ...grant, _id: grant.id, notice: pendingNotice(grant.revision) },
+        { session: this.session },
+      );
   }
 
   async findEmergencyGrantById(
@@ -76,7 +84,7 @@ export class PrivilegedAccessMongoRepository
   ): Promise<EmergencyAccessGrant | null> {
     const document = await this.database
       .collection<EmergencyGrantDocument>(emergencyAccessGrantsCollection)
-      .findOne({ _id: id });
+      .findOne({ _id: id }, { session: this.session });
     return document ? toEmergencyGrant(document) : null;
   }
 
@@ -107,6 +115,7 @@ export class PrivilegedAccessMongoRepository
             revision: grant.revision,
           },
         },
+        { session: this.session },
       );
     return result.matchedCount === 1;
   }

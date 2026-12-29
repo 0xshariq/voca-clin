@@ -1,11 +1,16 @@
 import { type Collection, type Db, type Document, ObjectId } from "mongodb";
 import {
+  noticeSources,
+  pendingNotice,
+} from "@/server/infrastructure/persistence/mongodb/notice-delivery";
+import {
   createOrganizationInvitation,
   type OrganizationInvitation,
 } from "../../../domain/invitation/organization-invitation";
 import type { OrganizationRole } from "../../../domain/membership/organization-role";
 
-export const organizationInvitationsCollectionName = "organization_invitations";
+export const organizationInvitationsCollectionName =
+  noticeSources.institutionInvitation;
 
 type InvitationDocument = Document & {
   _id: ObjectId;
@@ -48,7 +53,12 @@ export class InvitationMongoRepository {
       createdAt: input.createdAt,
       updatedAt: input.updatedAt,
     };
-    await this.collection.insertOne(document);
+    await this.collection.insertOne({
+      ...document,
+      ...(input.intendedUserId
+        ? { notice: pendingNotice(input.updatedAt.getTime()) }
+        : {}),
+    });
     return toInvitation(document);
   }
 
@@ -58,6 +68,12 @@ export class InvitationMongoRepository {
     const document = await this.collection.findOne({
       tokenDigest: input.tokenDigest,
     });
+    return document ? toInvitation(document) : null;
+  }
+
+  async findById(id: string) {
+    if (!ObjectId.isValid(id)) return null;
+    const document = await this.collection.findOne({ _id: new ObjectId(id) });
     return document ? toInvitation(document) : null;
   }
 
@@ -103,6 +119,9 @@ export class InvitationMongoRepository {
         $set: {
           tokenDigest: invitation.tokenDigest,
           status: "pending",
+          ...(invitation.intendedUserId
+            ? { notice: pendingNotice(invitation.updatedAt.getTime()) }
+            : {}),
           expiresAt: invitation.expiresAt,
           updatedAt: invitation.updatedAt,
         },

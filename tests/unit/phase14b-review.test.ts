@@ -1,7 +1,10 @@
 import { expect, it, vi } from "vitest";
 import { searchPublicDiscovery } from "@/server/application/composition/discovery";
 import { materialChange } from "@/server/application/notifications/assignment-outbox";
-import { notifyAssignment } from "@/server/application/notifications/events";
+import {
+  notifyAssignment,
+  recoverNotices,
+} from "@/server/application/notifications/events";
 import { createOrganizationAssignment } from "@/server/modules/organizations";
 
 const mocks = vi.hoisted(() => ({
@@ -15,9 +18,14 @@ const mocks = vi.hoisted(() => ({
   }[],
   insert: vi.fn(),
   warn: vi.fn(),
+  batch: vi.fn(),
 }));
 vi.mock("@/server/infrastructure/persistence/mongodb", () => ({
-  getDatabase: async () => ({}),
+  getDatabase: async () => ({
+    collection: () => ({
+      find: () => ({ sort: () => ({ limit: mocks.batch }) }),
+    }),
+  }),
 }));
 vi.mock("@/server/infrastructure/observability", () => ({
   logger: { warn: mocks.warn },
@@ -155,6 +163,20 @@ it("isolates publication notification failures and retries the same event", asyn
   await notifyAssignment(assignment);
   expect(mocks.insert).toHaveBeenCalledTimes(2);
   expect(mocks.insert.mock.calls[1][0].sourceId).toBe("assignment");
+});
+
+it("recovers a bounded batch of assignment jobs using the original tenant and assignment", async () => {
+  mocks.batch.mockReturnValueOnce({
+    toArray: async () => [
+      { organizationId: "org", assignmentId: "assignment" },
+    ],
+  });
+  mocks.insert.mockClear();
+  expect(await recoverNotices("assignment")).toBe(1);
+  expect(mocks.batch).toHaveBeenCalledWith(50);
+  expect(mocks.insert).toHaveBeenCalledWith(
+    expect.objectContaining({ sourceId: "assignment" }),
+  );
 });
 
 it("keeps learner approvals out of public results even when the index is stale", async () => {

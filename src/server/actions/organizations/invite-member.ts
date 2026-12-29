@@ -7,7 +7,7 @@ import { getOrganizationsRuntime } from "@/server/application/composition/organi
 import { resolveAuthenticatedActor } from "@/server/modules/identity-access";
 import { inviteOrganizationMember } from "@/server/modules/organizations";
 import { inviteOrganizationMemberSchema } from "@/shared/contracts/organizations/invite-member";
-import { notify } from "../../application/notifications/events";
+import { dispatchNotice } from "../../application/notifications/events";
 import { verifiedInvitationRecipient } from "../../application/notifications/invitation-recipient";
 import { membershipHasPermission } from "../../modules/organizations";
 
@@ -91,12 +91,7 @@ export async function inviteMemberAction(
 
   const invitation = result.invitation;
   if (invitation.intendedUserId)
-    await notify(
-      "institution-invitation",
-      invitation.intendedUserId,
-      invitation.id,
-      invitation.expiresAt,
-    ).catch(() => undefined);
+    await dispatchNotice("institutionInvitation", invitation.id);
   revalidatePath(
     `/institution/members?organizationId=${parsed.data.organizationId}`,
   );

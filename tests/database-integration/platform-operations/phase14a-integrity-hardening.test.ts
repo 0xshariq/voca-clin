@@ -10,6 +10,7 @@ import {
   type AuditIntegrityDependencies,
   AuditRecordMongoRepository,
   appendAuditRecord,
+  assertAuditIntegrityOperational,
   Ed25519AuditCheckpointSigner,
   generateAuditCheckpoint,
   Sha256AuditIntegrityVerifier,
@@ -130,6 +131,35 @@ async function createAuditDependencies(now: () => Date) {
 }
 
 describe("Phase 14A audit integrity hardening", () => {
+  it("blocks rollback to a database with no local checkpoints and requires independent resolution", async () => {
+    const { deps, anchorStore } = await createAuditDependencies(() => start);
+    const checkpoint = await generateAuditCheckpoint(deps);
+    const restored = {
+      ...deps,
+      checkpoints: {
+        insert: deps.checkpoints.insert.bind(deps.checkpoints),
+        findById: async () => null,
+        findLatest: async () => null,
+        list: async () => [],
+      },
+    };
+    const report = await verifyAuditIntegrity(restored);
+    expect(report.failures).toContainEqual(
+      expect.objectContaining({
+        code: "anchor-inconsistent",
+        checkpointId: checkpoint.id,
+      }),
+    );
+    await expect(generateAuditCheckpoint(restored)).rejects.toBeInstanceOf(
+      ApplicationError,
+    );
+    expect(anchorStore.store.size).toBe(1);
+    expect((await verifyAuditIntegrity(deps)).valid).toBe(true);
+    await expect(assertAuditIntegrityOperational(deps)).rejects.toBeInstanceOf(
+      ApplicationError,
+    );
+  });
+
   it("completes the external anchor when checkpoint generation is retried after a Blob failure", async () => {
     const { deps, anchorStore } = await createAuditDependencies(() => start);
     anchorStore.setUnavailable(true);

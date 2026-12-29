@@ -5,6 +5,7 @@ import {
 } from "../../modules/examinations";
 import { LearningEnrolmentMongoRepository } from "../../modules/learning";
 import { listTargetedLearnerUserIds } from "../../modules/organizations";
+import { authorizePrivilegedLearnerDataAccess } from "../../modules/platform-operations";
 import { getOrganizationsRuntime } from "../composition/organizations";
 import { getPlatformOperationsRuntime } from "../composition/platform-operations";
 import { NotificationStore } from "./notification-store";
@@ -16,17 +17,26 @@ export async function evaluateGrantReminders(grantId: string) {
   const grant = await runtime.privilegedAccess.findGrantById(grantId);
   if (!grant) throw new Error("Grant unavailable.");
   {
-    const staff = await runtime.staff.findByUserId(grant.recipientUserId);
-    const caseStatus = grant.caseId
-      ? await runtime.privilegedDeps.caseStatusReader?.getCaseStatus(
-          grant.caseId,
-        )
-      : null;
+    const at = new Date();
+    const decision = await authorizePrivilegedLearnerDataAccess(
+      {
+        grantId,
+        actorUserId: grant.recipientUserId,
+        target: grant.target,
+        category: grant.category,
+        operation: "view",
+        at,
+      },
+      runtime.privilegedDeps,
+    );
+    const active =
+      (await runtime.identity.unitOfWork.findUser(grant.recipientUserId))
+        ?.status === "active";
     const current = privilegedReminder({
       grant,
-      at: new Date(),
-      activeStaff: staff?.status === "active",
-      caseStatus: caseStatus ?? null,
+      at,
+      activeStaff: active && decision.allowed,
+      caseStatus: grant.caseId && decision.allowed ? "open" : null,
     });
     await store.reconcile(
       grant.recipientUserId,

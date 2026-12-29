@@ -21,7 +21,11 @@ export async function readProtectedRecord(grantId: string, emergency: boolean) {
   const grant = emergency
     ? await runtime.privilegedAccess.findEmergencyGrantById(grantId)
     : await runtime.privilegedAccess.findGrantById(grantId);
-  if (!grant?.target || !grant.caseId) return null;
+  const deny = async () => {
+    await runtime.recordProtectedDenial(actorUserId, grantId, emergency);
+    return null;
+  };
+  if (!grant?.target || !grant.caseId) return deny();
   const { category, target } = grant;
   const { resourceId, learnerUserId, organizationId } = target;
   const input = { grantId, actorUserId, category, target };
@@ -56,24 +60,7 @@ export async function readProtectedRecord(grantId: string, emergency: boolean) {
     item?.leadInvestigatorUserId !==
       ("approverUserId" in grant ? grant.approverUserId : undefined) &&
     (!support || item?.leadInvestigatorUserId === actorUserId);
-  const audit = async (outcome: "success" | "denied") =>
-    runtime.recordAudit({
-      actorId: actorUserId,
-      actorKind: "user",
-      action:
-        outcome === "success"
-          ? "privileged_access.viewed"
-          : "privileged_access.denied",
-      resourceType: "privileged_access_grant",
-      resourceId: grant.id,
-      outcome,
-      reason:
-        "Protected resource view evaluated against the current grant and case.",
-    });
-  if (!allowed) {
-    await audit("denied");
-    return null;
-  }
+  if (!allowed) return deny();
   let data: unknown = null;
   if (category === "B" && !organizationId && resourceId === learnerUserId) {
     const user = await runtime.identity.unitOfWork.findUser(learnerUserId);
@@ -129,6 +116,18 @@ export async function readProtectedRecord(grantId: string, emergency: boolean) {
       status: item.status,
       categories: item.categories,
     };
-  await audit(data ? "success" : "denied");
-  return data ? JSON.stringify(data, null, 2) : null;
+  if (!data) return deny();
+  await runtime.recordAudit({
+    actorId: actorUserId,
+    actorKind: "user",
+    action: "privileged_access.viewed",
+    resourceType: emergency
+      ? "emergency_access_grant"
+      : "privileged_access_grant",
+    resourceId: grant.id,
+    outcome: "success",
+    reason:
+      "Protected resource view evaluated against the current grant and case.",
+  });
+  return JSON.stringify(data, null, 2);
 }

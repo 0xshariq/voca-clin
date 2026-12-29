@@ -323,6 +323,36 @@ describe("Phase 14A staff governance workflow", () => {
       runtime.approvalDeps,
     );
 
+    const session = database.client.startSession();
+    try {
+      await expect(
+        session.withTransaction(async () => {
+          await assignStaffRoles(
+            {
+              staffId: support.id,
+              roles: nextRoles as never,
+              reason: "Approved promotion",
+              actorUserId: "po-1",
+              approvalRequestId: request.id,
+            },
+            {
+              ...runtime.staffDeps,
+              repository: new StaffMongoRepository(database, session),
+              approvals: new ApprovalMongoRepository(database, session),
+            },
+          );
+          throw new Error("Audit unavailable");
+        }),
+      ).rejects.toThrow("Audit unavailable");
+    } finally {
+      await session.endSession();
+    }
+    expect((await runtime.staff.findStaffById(support.id))?.roles).toEqual(
+      updated.roles,
+    );
+    expect((await runtime.approvals.findById(request.id))?.status).toBe(
+      "approved",
+    );
     const promoted = await assignStaffRoles(
       {
         staffId: support.id,
@@ -522,21 +552,63 @@ describe("Phase 14A privileged access, emergency access and Trust & Safety", () 
       ),
     ).rejects.toMatchObject({ code: "FORBIDDEN" });
 
+    const target = {
+      learnerUserId: "learner-1",
+      organizationId: null,
+      resourceId: "attempt-1",
+    };
+    const access = {
+      requestedByUserId: "tso-1",
+      recipientUserId: "tso-2",
+      target,
+      category: "C" as const,
+      caseId: caseItem.id,
+      durationMs: 3600000,
+      reason: "Case investigation support",
+    };
+    for (const unrelated of [
+      { ...target, organizationId: "other" },
+      { ...target, learnerUserId: "other" },
+      { ...target, resourceId: "other" },
+    ]) {
+      await expect(
+        requestPrivilegedLearnerDataAccess(
+          { ...access, target: unrelated },
+          runtime.privilegedDeps,
+        ),
+      ).rejects.toMatchObject({ code: "FORBIDDEN" });
+    }
+    await expect(
+      requestPrivilegedLearnerDataAccess(
+        { ...access, requestedByUserId: "ss-2" },
+        runtime.privilegedDeps,
+      ),
+    ).rejects.toMatchObject({ code: "FORBIDDEN" });
     const { request } = await requestPrivilegedLearnerDataAccess(
-      {
-        requestedByUserId: "tso-1",
-        recipientUserId: "tso-2",
-        target: {
-          learnerUserId: "learner-1",
-          organizationId: null,
-          resourceId: "attempt-1",
-        },
-        category: "C",
-        caseId: caseItem.id,
-        durationMs: 60 * 60 * 1000,
-        reason: "Case investigation support",
-      },
+      access,
       runtime.privilegedDeps,
+    );
+    const reader = runtime.privilegedDeps.caseStatusReader;
+    if (!reader) throw new Error("Case reader required");
+    const changed = {
+      ...runtime.privilegedDeps,
+      caseStatusReader: {
+        ...reader,
+        getCaseContext: async () => ({
+          related: true,
+          open: true,
+          investigator: "pa-1",
+        }),
+      },
+    };
+    await expect(
+      decidePrivilegedLearnerDataAccess(
+        { requestId: request.id, approverUserId: "pa-1", decision: "approved" },
+        changed,
+      ),
+    ).rejects.toMatchObject({ code: "FORBIDDEN" });
+    expect((await runtime.approvals.findById(request.id))?.status).toBe(
+      "pending",
     );
     await expect(
       decidePrivilegedLearnerDataAccess(
@@ -556,6 +628,12 @@ describe("Phase 14A privileged access, emergency access and Trust & Safety", () 
       },
       runtime.privilegedDeps,
     );
+    await expect(
+      executePrivilegedLearnerDataAccessGrant(
+        { approvalRequestId: request.id, executorUserId: "pa-1" },
+        changed,
+      ),
+    ).rejects.toMatchObject({ code: "FORBIDDEN" });
     const grant = await executePrivilegedLearnerDataAccessGrant(
       { approvalRequestId: request.id, executorUserId: "tso-1" },
       runtime.privilegedDeps,

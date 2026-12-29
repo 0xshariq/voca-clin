@@ -43,3 +43,5 @@ See [the examination operations record](../decisions/phase-10-examinations.md#op
 ## Phase 14B
 
 The code-only migration command pnpm db:migrate:phase14b requires PHASE14B_MIGRATION_ENVIRONMENT=test, PHASE14B_TEST_URI pointing to a dedicated loopback MongoDB instance and PHASE14B_TEST_DATABASE matching vc_test_ plus 26 lowercase hexadecimal digits. Persistent execution remains unauthorized. Authenticated browser coverage requires isolated Clerk learner, multi-institution member, CAA, independent approver, PA, assigned and unassigned SS accounts with approved staff MFA and fresh reauthentication.
+
+For isolated Phase 15 notification recovery, set PHASE15_MIGRATION_ENVIRONMENT=test, PHASE15_TEST_URI to a loopback MongoDB URI and PHASE15_TEST_DATABASE to vc_test_ followed by 26 lowercase hexadecimal digits. Use pnpm worker:notifications assignment for a single batch. Other source arguments are approval, staffInvitation, institutionInvitation, queue, emergency, investigation and appeal. Use synthetic records only. The worker performs writes and requires a transaction-capable MongoDB instance.

@@ -1,6 +1,6 @@
 import "server-only";
 import { randomUUID } from "node:crypto";
-import type { ClientSession, Db } from "mongodb";
+import type { ClientSession, Db, Filter } from "mongodb";
 import type { OrganizationAssignment } from "../../modules/organizations";
 
 export type AssignmentJob = {
@@ -73,6 +73,15 @@ export async function enqueueAssignment(
   );
 }
 
+export function dueAssignmentJobs(at: Date): Filter<AssignmentJob> {
+  return {
+    $or: [
+      { state: { $in: ["pending", "retry"] }, dueAt: { $lte: at } },
+      { state: "processing", leaseUntil: { $lte: at } },
+    ],
+  };
+}
+
 export async function processAssignmentJob(
   db: Db,
   organizationId: string,
@@ -86,10 +95,7 @@ export async function processAssignmentJob(
     {
       organizationId,
       assignmentId,
-      $or: [
-        { state: { $in: ["pending", "retry"] }, dueAt: { $lte: at } },
-        { state: "processing", leaseUntil: { $lte: at } },
-      ],
+      ...dueAssignmentJobs(at),
     },
     {
       $set: { state: "processing", lease, leaseUntil: new Date(+at + 120000) },

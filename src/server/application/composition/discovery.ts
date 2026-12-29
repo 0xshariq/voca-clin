@@ -1,3 +1,4 @@
+import type { ClientSession } from "mongodb";
 import "server-only";
 import {
   type DiscoveryProjection,
@@ -114,13 +115,16 @@ export async function searchPublicDiscovery(
   throw new Error("Discovery scan limit reached.");
 }
 
-export async function indexDiscovery(projection: DiscoveryProjection) {
+export async function indexDiscovery(
+  projection: DiscoveryProjection,
+  session?: ClientSession,
+) {
   const database = await getDatabase();
   await database
     .collection<DiscoveryProjection>("public_discovery")
     .updateOne(
       { approvalId: projection.approvalId },
       { $setOnInsert: projection },
-      { upsert: true },
+      { upsert: true, session },
     );
 }

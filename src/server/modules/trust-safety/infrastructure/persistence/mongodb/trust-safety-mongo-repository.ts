@@ -1,6 +1,10 @@
+import {
+  noticeSources,
+  pendingNotice,
+} from "@/server/infrastructure/persistence/mongodb/notice-delivery";
 import "server-only";
 
-import type { Db, Document } from "mongodb";
+import type { ClientSession, Db, Document } from "mongodb";
 import type { MongoMigration } from "@/server/infrastructure/persistence/mongodb/migration";
 import type {
   EnforcementDecision,
@@ -11,14 +15,17 @@ import type {
 import type { TrustSafetyRepository } from "../../../ports/trust-safety-repository";
 
 export const trustSafetyReportsCollection = "vc_trust_safety_reports";
-export const trustSafetyCasesCollection = "vc_trust_safety_cases";
+export const trustSafetyCasesCollection = noticeSources.investigation;
 export const trustSafetyDecisionsCollection = "vc_trust_safety_decisions";
-export const trustSafetyAppealsCollection = "vc_trust_safety_appeals";
+export const trustSafetyAppealsCollection = noticeSources.appeal;
 
 type Stored<T> = Document & T & { _id: string };
 
 export class TrustSafetyMongoRepository implements TrustSafetyRepository {
-  constructor(private readonly database: Db) {}
+  constructor(
+    private readonly database: Db,
+    private readonly session?: ClientSession,
+  ) {}
 
   private collection<T>(name: string) {
     return this.database.collection<Stored<T>>(name);
@@ -33,7 +40,7 @@ export class TrustSafetyMongoRepository implements TrustSafetyRepository {
   async findReportById(id: string): Promise<TrustSafetyReport | null> {
     const document = await this.collection<TrustSafetyReport>(
       trustSafetyReportsCollection,
-    ).findOne({ _id: id });
+    ).findOne({ _id: id }, { session: this.session });
     return document ? toReport(document) : null;
   }
 
@@ -75,7 +82,7 @@ export class TrustSafetyMongoRepository implements TrustSafetyRepository {
   async findCaseById(id: string): Promise<TrustSafetyCase | null> {
     const document = await this.collection<TrustSafetyCase>(
       trustSafetyCasesCollection,
-    ).findOne({ _id: id });
+    ).findOne({ _id: id }, { session: this.session });
     return document ? toCase(document) : null;
   }
 
@@ -101,6 +108,10 @@ export class TrustSafetyMongoRepository implements TrustSafetyRepository {
         $set: {
           status: item.status,
           leadInvestigatorUserId: item.leadInvestigatorUserId,
+          ...(item.leadInvestigatorUserId &&
+          item.history.at(-1)?.kind === "assigned"
+            ? { notice: pendingNotice(item.revision) }
+            : {}),
           closedAt: item.closedAt,
           evidenceReferences: item.evidenceReferences,
           communications: item.communications,
@@ -121,7 +132,7 @@ export class TrustSafetyMongoRepository implements TrustSafetyRepository {
   async findDecisionById(id: string): Promise<EnforcementDecision | null> {
     const document = await this.collection<EnforcementDecision>(
       trustSafetyDecisionsCollection,
-    ).findOne({ _id: id });
+    ).findOne({ _id: id }, { session: this.session });
     return document ? toDecision(document) : null;
   }
 
@@ -144,7 +155,7 @@ export class TrustSafetyMongoRepository implements TrustSafetyRepository {
   async findAppealById(id: string): Promise<TrustSafetyAppeal | null> {
     const document = await this.collection<TrustSafetyAppeal>(
       trustSafetyAppealsCollection,
-    ).findOne({ _id: id });
+    ).findOne({ _id: id }, { session: this.session });
     return document ? toAppeal(document) : null;
   }
 
@@ -170,6 +181,9 @@ export class TrustSafetyMongoRepository implements TrustSafetyRepository {
         $set: {
           status: appeal.status,
           outcome: appeal.outcome,
+          ...(appeal.status === "decided"
+            ? { notice: pendingNotice(appeal.revision) }
+            : {}),
           outcomeExplanation: appeal.outcomeExplanation,
           decidedByUserId: appeal.decidedByUserId,
           decidedAt: appeal.decidedAt,

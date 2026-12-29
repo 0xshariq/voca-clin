@@ -1,3 +1,4 @@
+import type { ClientSession } from "mongodb";
 import "server-only";
 
 import { ClerkStaffSessionRevoker } from "@/server/infrastructure/integrations/clerk/clerk-staff-session-revoker";
@@ -28,6 +29,7 @@ import {
   TrustSafetyMongoRepository,
 } from "@/server/modules/trust-safety";
 import { getIdentityAccessRuntime } from "./identity-access";
+import { recordProtectedDenial } from "./protected-denial";
 
 /**
  * Binds the Phase 14A platform operations module set: staff governance,
@@ -85,6 +87,31 @@ export async function getPlatformOperationsRuntime() {
     catalog,
   };
 
+  async function withAuditTransaction<T>(
+    run: (
+      session: ClientSession,
+      audit: (
+        input: Parameters<typeof appendAuditRecord>[0],
+      ) => Promise<unknown>,
+    ) => Promise<T>,
+  ) {
+    const session = database.client.startSession();
+    try {
+      return await session.withTransaction(async () => {
+        const repository = new AuditRecordMongoRepository(
+          database,
+          new Sha256AuditIntegrityVerifier(),
+          session,
+        );
+        return run(session, (input) =>
+          appendAuditRecord(input, { repository }),
+        );
+      });
+    } finally {
+      await session.endSession();
+    }
+  }
+
   return {
     database,
     staff,
@@ -109,30 +136,22 @@ export async function getPlatformOperationsRuntime() {
         ) => Promise<unknown>,
       ) => Promise<T>,
     ) {
-      const session = database.client.startSession();
-      try {
-        return await session.withTransaction(async () => {
-          const repository = new AuditRecordMongoRepository(
-            database,
-            new Sha256AuditIntegrityVerifier(),
-            session,
-          );
-          return run(
-            {
-              ...privilegedDeps,
-              approvals: new ApprovalMongoRepository(database, session),
-              repository: new PrivilegedAccessMongoRepository(
-                database,
-                session,
-              ),
-            },
-            (input) => appendAuditRecord(input, { repository }),
-          );
-        });
-      } finally {
-        await session.endSession();
-      }
+      return withAuditTransaction((session, audit) =>
+        run(
+          {
+            ...privilegedDeps,
+            staff: new StaffMongoRepository(database, session),
+            caseStatusReader: createTrustSafetyCaseStatusReader(
+              new TrustSafetyMongoRepository(database, session),
+            ),
+            approvals: new ApprovalMongoRepository(database, session),
+            repository: new PrivilegedAccessMongoRepository(database, session),
+          },
+          audit,
+        ),
+      );
     },
+    withAuditTransaction,
     async saveAuditedEnquiry(
       item: import("../../modules/platform-operations").WorkItem,
       revision: number,
@@ -168,6 +187,11 @@ export async function getPlatformOperationsRuntime() {
         await session.endSession();
       }
     },
+    recordProtectedDenial: (
+      actorId: string,
+      resourceId: string,
+      emergency: boolean,
+    ) => recordProtectedDenial(database, actorId, resourceId, emergency),
     recordAudit: (input: Parameters<typeof appendAuditRecord>[0]) =>
       appendAuditRecord(input, { repository: auditRecords }),
   } as const;

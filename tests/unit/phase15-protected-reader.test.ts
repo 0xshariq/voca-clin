@@ -3,6 +3,7 @@ import { readProtectedRecord } from "@/server/application/composition/protected-
 
 const fixture = vi.hoisted(() => ({
   audit: vi.fn(),
+  deny: vi.fn(),
   find: vi.fn(async () => ({
     id: "learner",
     status: "active",
@@ -41,6 +42,7 @@ vi.mock("@/server/application/composition/platform-operations", () => ({
     },
     identity: { unitOfWork: { findUser: fixture.find } },
     recordAudit: fixture.audit,
+    recordProtectedDenial: fixture.deny,
   }),
 }));
 vi.mock("@/server/modules/platform-operations", () => ({
@@ -54,9 +56,7 @@ it("denies unrelated cases before reading protected data and audits authorized p
   });
   expect(await readProtectedRecord("grant", false)).toBeNull();
   expect(fixture.find).not.toHaveBeenCalled();
-  expect(fixture.audit).toHaveBeenCalledWith(
-    expect.objectContaining({ outcome: "denied" }),
-  );
+  expect(fixture.deny).toHaveBeenCalledWith("staff", "grant", false);
   fixture.report.mockResolvedValue({
     subjectReference: "learner",
     reporterOrganizationId: null,

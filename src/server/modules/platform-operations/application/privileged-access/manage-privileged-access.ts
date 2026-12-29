@@ -120,6 +120,48 @@ export function buildPrivilegedAccessPayload(
   return validatePrivilegedPayload(payload);
 }
 
+async function validateAccessContext(
+  payload: Pick<
+    PrivilegedAccessPayload,
+    "target" | "caseId" | "recipientUserId"
+  >,
+  requesterId: string,
+  dependencies: PrivilegedAccessDependencies,
+  reviewerId?: string,
+  emergency = false,
+) {
+  const capability = emergency
+    ? "emergency_access.invoke"
+    : "privileged_access.request";
+  const actors = new Set([requesterId, payload.recipientUserId]);
+  const context = payload.caseId
+    ? await dependencies.caseStatusReader?.getCaseContext(
+        payload.caseId,
+        payload.target,
+      )
+    : null;
+  if (payload.caseId && !context) invalid("The referenced case was not found.");
+  if (context && !context.open)
+    conflict("The referenced case is no longer open.");
+  if (context && !context.related)
+    forbidden("The case is unrelated to the protected target.");
+  if (reviewerId && context?.investigator === reviewerId)
+    forbidden("The assigned investigator cannot independently review access.");
+  for (const id of actors) {
+    const actor = await resolveStaffCapabilities(id, {
+      ...dependencies,
+      at: dependencies.now?.(),
+    });
+    if (!actor.capabilityCodes.includes(capability))
+      forbidden("The requester or recipient lacks current authorization.");
+    if (
+      actor.staff?.roles.includes("support_specialist") &&
+      context?.investigator !== id
+    )
+      forbidden("Support access requires an assigned case.");
+  }
+}
+
 /**
  * Step 1: an authorized requester (PO/PA/TSO, or SS with a legitimate support
  * case) asks for time-bound access for a named recipient.
@@ -146,15 +188,11 @@ export async function requestPrivilegedLearnerDataAccess(
   if (!requester.capabilityCodes.includes("privileged_access.request")) {
     forbidden("The requester is not authorized to request privileged access.");
   }
-  const requesterStaff = requester.staff;
   if (
-    requesterStaff?.roles.length === 1 &&
-    requesterStaff.roles[0] === "support_specialist" &&
+    requester.staff?.roles.includes("support_specialist") &&
     !input.caseId?.trim()
   ) {
-    forbidden(
-      "Support Specialists may request privileged access only with a legitimate support-case context.",
-    );
+    forbidden("Support access requires an assigned case.");
   }
   const payload = validatePrivilegedPayload({
     category: input.category,
@@ -164,18 +202,7 @@ export async function requestPrivilegedLearnerDataAccess(
     durationMs: input.durationMs,
     reason: input.reason,
   });
-  if (payload.caseId) {
-    const caseStatus = await dependencies.caseStatusReader?.getCaseStatus(
-      payload.caseId,
-    );
-    if (caseStatus === null || caseStatus === undefined) {
-      invalid("The referenced case was not found.");
-    }
-    if (caseStatus !== "open") {
-      conflict("Privileged access can only reference an open case.");
-    }
-  }
-
+  await validateAccessContext(payload, input.requestedByUserId, dependencies);
   const request = await requestApprovalForAccess(payload, input, dependencies);
   return { request, payload };
 }
@@ -237,6 +264,20 @@ export async function decidePrivilegedLearnerDataAccess(
       "The actor does not hold the specific capability required to approve privileged access.",
     );
   }
+  const request = await dependencies.approvals.findById(input.requestId);
+  if (!request || request.actionType !== "privileged_learner_data_access")
+    notFound("The privileged access request was not found.");
+  if (input.decision === "approved") {
+    const payload = validatePrivilegedPayload(
+      request.payload as unknown as PrivilegedAccessPayload,
+    );
+    await validateAccessContext(
+      payload,
+      request.requesterUserId,
+      dependencies,
+      input.approverUserId,
+    );
+  }
   return decideApproval(input, {
     approvals: dependencies.approvals,
     staff: dependencies.staff,
@@ -289,19 +330,18 @@ export async function executePrivilegedLearnerDataAccessGrant(
   if (!approval.decidedByUserId) {
     conflict("The approval has no recorded approver.");
   }
-  if (
-    payload.caseId &&
-    (await dependencies.caseStatusReader?.getCaseStatus(payload.caseId)) !==
-      "open"
-  ) {
-    conflict("The referenced case is no longer open.");
-  }
-  const recipient = await resolveStaffCapabilities(
-    payload.recipientUserId,
+  const approver = await resolveStaffCapabilities(approval.decidedByUserId, {
+    ...dependencies,
+    at: dependencies.now?.(),
+  });
+  if (!approver.capabilityCodes.includes("privileged_access.approve"))
+    forbidden("The approver is no longer authorized.");
+  await validateAccessContext(
+    payload,
+    approval.requesterUserId,
     dependencies,
+    approval.decidedByUserId,
   );
-  if (!recipient.capabilityCodes.includes("privileged_access.request"))
-    forbidden("The recipient is no longer authorized.");
   const now = dependencies.now?.() ?? new Date();
   let grant: PrivilegedAccessGrant;
   try {
@@ -391,11 +431,25 @@ export async function authorizePrivilegedLearnerDataAccess(
 ) {
   const grant = await dependencies.repository.findGrantById(input.grantId);
   const at = input.at ?? dependencies.now?.() ?? new Date();
+  const recipient = await resolveStaffCapabilities(input.actorUserId, {
+    ...dependencies,
+    at,
+  });
   let caseStatus: "open" | "closed" | null = null;
-  if (grant?.caseId) {
-    caseStatus =
-      (await dependencies.caseStatusReader?.getCaseStatus(grant.caseId)) ??
-      null;
+  if (grant?.caseId && grant.target) {
+    const context = await dependencies.caseStatusReader?.getCaseContext(
+      grant.caseId,
+      grant.target,
+    );
+    if (
+      !context?.related ||
+      !context.open ||
+      context.investigator === grant.approverUserId ||
+      (recipient.staff?.roles.includes("support_specialist") &&
+        context.investigator !== input.actorUserId)
+    )
+      return { allowed: false, reason: "case-not-open" } as const;
+    caseStatus = "open";
   }
   const decision = evaluatePrivilegedAccess(grant, {
     at,
@@ -406,11 +460,10 @@ export async function authorizePrivilegedLearnerDataAccess(
     caseStatus,
   });
   if (!decision.allowed) return decision;
-  const recipient = await resolveStaffCapabilities(input.actorUserId, {
-    ...dependencies,
-    at,
-  });
-  if (!recipient.capabilityCodes.includes("privileged_access.request"))
+  if (
+    !recipient.capabilityCodes.includes("privileged_access.request") ||
+    (recipient.staff?.roles.includes("support_specialist") && !grant?.caseId)
+  )
     return { allowed: false, reason: "operation-prohibited" } as const;
   return decision;
 }
@@ -442,21 +495,13 @@ export async function invokeEmergencyAccess(
   if (input.category === "F") {
     forbidden("Category F is prohibited even during an emergency.");
   }
-  if (input.caseId) {
-    const status = await dependencies.caseStatusReader?.getCaseStatus(
-      input.caseId,
-    );
-    if (status === null || status === undefined) {
-      invalid("The referenced case was not found.");
-    }
-    if (status !== "open") conflict("Emergency access requires an open case.");
-  }
-  const recipient = await resolveStaffCapabilities(
-    input.recipientUserId,
+  await validateAccessContext(
+    input,
+    input.invokerUserId,
     dependencies,
+    undefined,
+    true,
   );
-  if (!recipient.capabilityCodes.includes("emergency_access.invoke"))
-    forbidden("The emergency recipient is not authorized.");
   const now = dependencies.now?.() ?? new Date();
   let grant: EmergencyAccessGrant;
   try {
@@ -503,6 +548,16 @@ export async function reviewEmergencyAccessById(
     input.grantId,
   );
   if (!grant) notFound("The emergency access grant was not found.");
+  if (grant.caseId && grant.target) {
+    const context = await dependencies.caseStatusReader?.getCaseContext(
+      grant.caseId,
+      grant.target,
+    );
+    if (!context?.related || context.investigator === input.reviewerUserId)
+      forbidden(
+        "Independent review requires the related case and an independent reviewer.",
+      );
+  }
   let reviewed: EmergencyAccessGrant;
   try {
     reviewed = reviewEmergencyAccess(grant, {
@@ -589,11 +644,25 @@ export async function evaluateEmergencyAccessGrant(
     input.grantId,
   );
   if (!grant) return { allowed: false, reason: "revoked" } as const;
+  const recipient = await resolveStaffCapabilities(
+    input.actorUserId,
+    dependencies,
+  );
   let caseStatus: "open" | "closed" | null = null;
-  if (grant.caseId) {
-    caseStatus =
-      (await dependencies.caseStatusReader?.getCaseStatus(grant.caseId)) ??
-      null;
+  if (grant?.caseId && grant.target) {
+    const context = await dependencies.caseStatusReader?.getCaseContext(
+      grant.caseId,
+      grant.target,
+    );
+    if (
+      !context?.related ||
+      !context.open ||
+      context.investigator === grant.retrospectiveReview.reviewerUserId ||
+      (recipient.staff?.roles.includes("support_specialist") &&
+        context.investigator !== input.actorUserId)
+    )
+      return { allowed: false, reason: "case-not-open" } as const;
+    caseStatus = "open";
   }
   const decision = evaluateEmergencyAccess(grant, {
     at: input.at ?? dependencies.now?.() ?? new Date(),
@@ -603,10 +672,6 @@ export async function evaluateEmergencyAccessGrant(
     caseStatus,
   });
   if (!decision.allowed) return decision;
-  const recipient = await resolveStaffCapabilities(
-    input.actorUserId,
-    dependencies,
-  );
   if (!recipient.capabilityCodes.includes("emergency_access.invoke"))
     return { allowed: false, reason: "operation-prohibited" } as const;
   return decision;

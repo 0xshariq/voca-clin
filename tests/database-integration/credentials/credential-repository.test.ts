@@ -138,6 +138,30 @@ describe("credential persistence", () => {
       at: new Date(issuedAt.getTime() + 90_000),
     });
 
+    const session = getDatabase().client.startSession();
+    try {
+      await expect(
+        session.withTransaction(async () => {
+          const transactional = new CredentialMongoRepository(
+            getDatabase(),
+            session,
+          );
+          expect(
+            await transactional.applyStatusChange({
+              credential: suspended.credential,
+              expectedRevision: 0,
+              event: suspended.event,
+            }),
+          ).toBe("applied");
+          throw new Error("Audit unavailable");
+        }),
+      ).rejects.toThrow("Audit unavailable");
+    } finally {
+      await session.endSession();
+    }
+    expect((await repository.findById(pair.credential.id))?.status).toBe(
+      "active",
+    );
     const statusResults = await Promise.all([
       repository.applyStatusChange({
         credential: suspended.credential,

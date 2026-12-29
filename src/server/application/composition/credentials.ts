@@ -1,3 +1,4 @@
+import type { ClientSession } from "mongodb";
 import "server-only";
 
 import { getDatabase } from "@/server/infrastructure/persistence/mongodb";
@@ -33,8 +34,9 @@ import { getLearningDeliveryRuntime } from "./learning-delivery";
  */
 function createStaffAdministrationGate(
   database: Awaited<ReturnType<typeof getDatabase>>,
+  session?: ClientSession,
 ): CredentialAdministrationGate {
-  const staff = new StaffMongoRepository(database);
+  const staff = new StaffMongoRepository(database, session);
   const catalog = new StaticStaffPermissionCatalog();
   return {
     async authorize(input) {
@@ -66,12 +68,12 @@ function createDenyAllVerificationGate(): ClaimVerificationGate {
   };
 }
 
-export async function getCredentialsRuntime() {
+export async function getCredentialsRuntime(session?: ClientSession) {
   const [database, learning] = await Promise.all([
     getDatabase(),
     getLearningDeliveryRuntime(),
   ]);
-  const credentials = new CredentialMongoRepository(database);
+  const credentials = new CredentialMongoRepository(database, session);
   const claims = new CredentialClaimMongoRepository(database);
   const evidence: CompletionEligibilityReader = {
     findCompletedForLearner: (input) =>
@@ -79,7 +81,7 @@ export async function getCredentialsRuntime() {
     listCompletedForLearner: (learnerUserId) =>
       learning.listCompletedCourseCompletionEvidence(learnerUserId),
   };
-  const administrationGate = createStaffAdministrationGate(database);
+  const administrationGate = createStaffAdministrationGate(database, session);
   const verificationGate = createDenyAllVerificationGate();
 
   return {

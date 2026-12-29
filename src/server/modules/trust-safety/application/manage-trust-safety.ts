@@ -538,6 +538,33 @@ export function createTrustSafetyCaseStatusReader(
   repository: TrustSafetyRepository,
 ) {
   return {
+    async getCaseContext(
+      caseId: string,
+      target: {
+        learnerUserId: string;
+        organizationId: string | null;
+        resourceId: string;
+      },
+    ) {
+      const item = await repository.findCaseById(caseId);
+      if (!item) return null;
+      const reports = await Promise.all(
+        item.reportIds.map((id) => repository.findReportById(id)),
+      );
+      const related = reports.some(
+        (report) =>
+          report?.status === "linked-to-case" &&
+          report.reporterOrganizationId === target.organizationId &&
+          (report.subjectReference === target.learnerUserId ||
+            (report.reporterUserId === target.learnerUserId &&
+              report.subjectReference === target.resourceId)),
+      );
+      return {
+        related,
+        investigator: item.leadInvestigatorUserId,
+        open: item.status !== "closed",
+      };
+    },
     async getCaseStatus(caseId: string): Promise<"open" | "closed" | null> {
       const item = await repository.findCaseById(caseId);
       if (!item) return null;
