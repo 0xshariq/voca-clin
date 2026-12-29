@@ -484,6 +484,7 @@ export type EnforcementDecision = Readonly<{
   id: string;
   caseId: string;
   operation: EnforcementOperation;
+  affectedLearnerId?: string;
   subjectReference: string;
   rationale: string;
   remedy: string | null;

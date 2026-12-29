@@ -128,6 +128,8 @@ export class InvitationAcceptanceMongoRepository {
           _id: ObjectId;
           status: string;
           maximumSeats?: number | null;
+          maximumLearners?: number;
+          maximumStaff?: number;
           sponsorship?: { approvalId: string; endsAt: Date };
         }>(organizationsCollectionName);
         const organizationGuard = await organizations.updateOne(
@@ -165,8 +167,9 @@ export class InvitationAcceptanceMongoRepository {
           );
           if (
             (membership.roles.includes("learner")
-              ? learners >= 50
-              : acceptedSeats - learners >= 10) ||
+              ? learners >= (organization.maximumLearners ?? 50)
+              : acceptedSeats - learners >=
+                (organization.maximumStaff ?? 10)) ||
             acceptedSeats >= maximumSeats
           ) {
             throw new OrganizationCapacityError();

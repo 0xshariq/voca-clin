@@ -3,7 +3,6 @@ import {
   difficulty,
   domain,
   id,
-  label,
   type Material,
   material,
   type QuestionVersion,
@@ -14,12 +13,8 @@ import {
 const text = z.string().trim().max(5000);
 export const settings = z.strictObject({
   evaluationIntent: z.enum(["evaluated", "self_practice"]).optional(),
-  durationMinutes: z
-    .int()
-    .positive()
-    .max(Math.floor(Number.MAX_SAFE_INTEGER / 60000))
-    .nullable(),
-  attemptLimit: z.int().positive().nullable(),
+  durationMinutes: z.int().positive().max(240).nullable(),
+  attemptLimit: z.int().positive().max(100).nullable(),
   shuffleQuestions: z.boolean(),
   shuffleOptions: z.boolean(),
   backward: z.boolean(),
@@ -30,31 +25,45 @@ export const settings = z.strictObject({
 export const group = z.strictObject({
   id,
   material: material.nullable(),
-  questions: z.array(reference).max(200),
+  questions: z.array(reference).min(1).max(200),
 });
 export const section = z.strictObject({
   id,
   title: text,
   instructions: text,
   shuffle: z.boolean().nullable(),
-  groups: z.array(group).max(200),
+  groups: z.array(group).min(1).max(20),
 });
-export const draft = z.strictObject({
-  title: label,
-  description: text,
-  instructions: text,
-  domain,
-  difficulty,
-  purpose: z.enum(["practice", "mock", "formal", "placement"]),
-  visibility: z.enum([
-    "private",
-    "institution_restricted",
-    "eligible_platform",
-  ]),
-  framework: reference.nullable(),
-  settings,
-  sections: z.array(section).max(100),
-});
+export const draft = z
+  .strictObject({
+    title: z.string().trim().min(1).max(160),
+    description: text,
+    instructions: text,
+    domain,
+    difficulty,
+    purpose: z.enum(["practice", "mock", "formal", "placement"]),
+    visibility: z.enum([
+      "private",
+      "institution_restricted",
+      "eligible_platform",
+    ]),
+    framework: reference.nullable(),
+    settings,
+    sections: z.array(section).min(1).max(20),
+  })
+  .refine(
+    (value) =>
+      value.sections.reduce(
+        (count, section) =>
+          count +
+          section.groups.reduce(
+            (total, group) => total + group.questions.length,
+            0,
+          ),
+        0,
+      ) <= 200,
+    "Use at most 200 questions per examination.",
+  );
 export type Draft = z.infer<typeof draft>;
 export type Settings = Draft["settings"];
 export type Item = {

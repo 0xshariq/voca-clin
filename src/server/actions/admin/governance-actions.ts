@@ -4,6 +4,7 @@ import { z } from "zod";
 import { getPlatformOperationsRuntime } from "@/server/application/composition/platform-operations";
 import { ApplicationError } from "@/server/application/errors/application-error";
 import { applicationErrorCodes } from "@/server/application/errors/error-code";
+import { limitRequest } from "@/server/application/request-limits";
 import {
   decideApproval,
   decidePrivilegedLearnerDataAccess,
@@ -34,6 +35,7 @@ export async function decideApprovalRequestAction(formData: FormData) {
       const context = await requireStaffCapability("approvals.read", {
         sensitive: true,
       });
+      await limitRequest("decision", context.actorUserId);
       const decision = readFormString(formData, "decision");
       if (decision !== "approved" && decision !== "rejected") {
         throw new ApplicationError(
@@ -125,6 +127,7 @@ export async function requestPrivilegedAccessAction(formData: FormData) {
         "privileged_access.request",
         { sensitive: true },
       );
+      await limitRequest("access", context.actorUserId);
       const category = readFormString(formData, "category");
       const hours = readFormInt(formData, "durationHours") ?? 1;
       if (!["B", "C", "D", "E"].includes(category)) {

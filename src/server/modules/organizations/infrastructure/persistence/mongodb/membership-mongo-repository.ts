@@ -138,7 +138,18 @@ export class MembershipMongoRepository {
             },
             { session },
           );
-          if (count >= (learner ? 50 : 10))
+          const policy = await this.database
+            .collection(organizationsCollectionName)
+            .findOne(
+              { _id: new ObjectId(input.organizationId) },
+              { session, projection: { maximumLearners: 1, maximumStaff: 1 } },
+            );
+          if (
+            count >=
+            (learner
+              ? (policy?.maximumLearners ?? 50)
+              : (policy?.maximumStaff ?? 10))
+          )
             throw new OrganizationCapacityError();
         }
         const result = await this.collection.findOneAndUpdate(

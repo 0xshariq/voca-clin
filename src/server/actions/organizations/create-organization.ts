@@ -8,6 +8,7 @@ import {
   institutionApplications,
 } from "@/server/application/composition/institution-applications";
 import { getPlatformOperationsRuntime } from "@/server/application/composition/platform-operations";
+import { limitRequest } from "@/server/application/request-limits";
 import { resolveAuthenticatedActor } from "@/server/modules/identity-access";
 import {
   applicationFields,
@@ -26,6 +27,8 @@ export async function createOrganizationAction(form: FormData): Promise<never> {
   const runtime = await getPlatformOperationsRuntime();
   const user = await currentUser();
   try {
+    if (operation !== "draft" && operation !== "withdraw")
+      await limitRequest("registration", actor.userId);
     await runtime.withAuditTransaction(async (session, audit) => {
       const collection = await institutionApplications();
       const current = await collection.findOne(

@@ -274,3 +274,51 @@ it("preserves effective access when a revoked grant overlaps uninterrupted cover
     effective: 20,
   });
 });
+
+it("enforces the approved examination configuration without rewriting historical versions", () => {
+  const { exam, version } = fixture();
+  const original = structuredClone(version);
+  const input = exam.draft;
+  const check = (change: Partial<typeof input>) =>
+    validateDraft({ ...input, ...change }, exam.owner);
+  expect(
+    check({
+      settings: { ...input.settings, durationMinutes: 240, attemptLimit: 100 },
+    }).settings.durationMinutes,
+  ).toBe(240);
+  for (const settings of [{ durationMinutes: 241 }, { attemptLimit: 101 }])
+    expect(() =>
+      check({ settings: { ...input.settings, ...settings } }),
+    ).toThrow();
+  expect(() => check({ title: "a".repeat(161) })).toThrow();
+  expect(() => check({ sections: [] })).toThrow();
+  const section = input.sections[0];
+  expect(() =>
+    check({
+      sections: Array.from({ length: 21 }, () => ({ ...section, id: uuid() })),
+    }),
+  ).toThrow();
+  expect(() =>
+    check({
+      sections: [
+        {
+          ...section,
+          groups: Array.from({ length: 21 }, () => ({
+            ...section.groups[0],
+            id: uuid(),
+          })),
+        },
+      ],
+    }),
+  ).toThrow();
+  const groups = [100, 101].map((count) => ({
+    ...section.groups[0],
+    id: uuid(),
+    questions: Array.from({ length: count }, () => ({
+      id: uuid(),
+      version: uuid(),
+    })),
+  }));
+  expect(() => check({ sections: [{ ...section, groups }] })).toThrow();
+  expect(version).toEqual(original);
+});

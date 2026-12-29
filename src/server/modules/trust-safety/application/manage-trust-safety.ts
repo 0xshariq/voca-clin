@@ -415,18 +415,22 @@ export async function fileTrustSafetyAppeal(
     input.decisionId,
   );
   if (!decision) notFound("The enforcement decision was not found.");
+  const affected =
+    decision.operation === "examination_attempt_invalidation"
+      ? decision.affectedLearnerId
+      : decision.subjectReference;
   if (
     input.authenticatedAppellantId &&
     (input.filedByKind !== "learner" ||
       input.authenticatedAppellantId !== input.filedByReference ||
-      input.authenticatedAppellantId !== decision.subjectReference)
+      input.authenticatedAppellantId !== affected)
   ) {
     forbidden("Only the affected learner may file this appeal.");
   }
   const institution = input.filedByKind === "institution_representative";
   if (
     (institution && !input.representativeUserId) ||
-    input.filedByReference !== decision.subjectReference ||
+    input.filedByReference !== affected ||
     institution !== decision.operation.startsWith("organization_") ||
     decision.operation === "content_withholding" ||
     decision.availableToAffectedPartyAt > nowOf(dependencies)

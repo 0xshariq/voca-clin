@@ -75,7 +75,14 @@ export class InvitationMongoRepository {
           },
           { session },
         );
-        if (pending >= 25) throw new OrganizationCapacityError();
+        const policy = await this.database
+          .collection(organizationsCollectionName)
+          .findOne(
+            { _id: new ObjectId(input.organizationId) },
+            { session, projection: { maximumInvitations: 1 } },
+          );
+        if (pending >= (policy?.maximumInvitations ?? 25))
+          throw new OrganizationCapacityError();
         await this.collection.insertOne(
           {
             ...document,

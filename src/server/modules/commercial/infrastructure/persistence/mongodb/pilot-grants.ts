@@ -20,9 +20,12 @@ export async function reservePilotParticipant(
     { session, upsert: true },
   );
   const policy = await db
-    .collection<{ _id: string; startedAt: Date; participants: number }>(
-      "vc_pilot_limits",
-    )
+    .collection<{
+      _id: string;
+      startedAt: Date;
+      participants: number;
+      maximumParticipants?: number;
+    }>("vc_pilot_limits")
     .findOneAndUpdate(
       { _id: pilotId },
       {
@@ -33,7 +36,7 @@ export async function reservePilotParticipant(
     );
   if (
     !policy ||
-    policy.participants > 100 ||
+    policy.participants > (policy.maximumParticipants ?? 100) ||
     now.getTime() >= policy.startedAt.getTime() + pilotDuration
   )
     throw new Error("Pilot limit reached");

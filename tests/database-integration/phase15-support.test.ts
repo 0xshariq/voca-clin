@@ -1,4 +1,5 @@
 import { expect, it } from "vitest";
+import { applyEnforcement } from "@/server/application/composition/enforcement";
 import {
   createEnforcementDecision,
   createTrustSafetyAppeal,
@@ -81,6 +82,83 @@ it("scopes report history and decisions, rolls back failed submission and serial
     expect((await repo.decisionsFor("one", false, now))[0].appeal?.status).toBe(
       "submitted",
     );
+  } finally {
+    await test.close();
+  }
+});
+
+it("rolls back enforcement, rejects restoration of closed accounts and isolates invalidated attempts", async () => {
+  const test = await createMongoTestDatabase();
+  const db = test.database;
+  const now = new Date();
+  const repo = new TrustSafetyMongoRepository(db);
+  const decision = {
+    id: "test-decision",
+    caseId: "case",
+    subjectReference: "learner",
+    rationale: "Test",
+    decidedAt: now,
+    decidedByUserId: "staff",
+    approvalRequestId: "approval",
+    availableToAffectedPartyAt: now,
+    remedy: null,
+    operation: "account_suspension" as const,
+  };
+  const users = db.collection<{ _id: string; status: string }>(
+    "vc_identity_users",
+  );
+  try {
+    await users.insertOne({ _id: "learner", status: "active" });
+    await expect(
+      db.client.withSession((session) =>
+        session.withTransaction(async () => {
+          await applyEnforcement(db, session, decision);
+          throw new Error("Rollback");
+        }),
+      ),
+    ).rejects.toThrow("Rollback");
+    expect(await users.findOne({ _id: "learner" })).toMatchObject({
+      status: "active",
+    });
+    await users.updateOne(
+      { _id: "learner" },
+      { $set: { status: "deactivated" } },
+    );
+    await expect(
+      db.client.withSession((session) =>
+        session.withTransaction(() =>
+          applyEnforcement(db, session, {
+            ...decision,
+            operation: "account_restoration",
+          }),
+        ),
+      ),
+    ).rejects.toThrow();
+    await db.collection("examination_attempts").insertOne({
+      id: "attempt",
+      learner: "learner",
+      status: "submitted",
+      revision: 1,
+      submitted: 123,
+    });
+    const invalidation = {
+      ...decision,
+      operation: "examination_attempt_invalidation" as const,
+      subjectReference: "attempt",
+    };
+    await db.client.withSession((session) =>
+      session.withTransaction(async () => {
+        await new TrustSafetyMongoRepository(db, session).insertDecision(
+          invalidation,
+        );
+        await applyEnforcement(db, session, invalidation);
+      }),
+    );
+    expect(
+      await db.collection("examination_attempts").findOne({ id: "attempt" }),
+    ).toMatchObject({ status: "frozen", submitted: 123 });
+    expect(await repo.decisionsFor("learner", false, now)).toHaveLength(1);
+    expect(await repo.decisionsFor("other", false, now)).toHaveLength(0);
   } finally {
     await test.close();
   }

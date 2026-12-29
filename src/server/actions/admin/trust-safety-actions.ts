@@ -1,8 +1,11 @@
 "use server";
 
+import { applyEnforcement } from "@/server/application/composition/enforcement";
 import { getPlatformOperationsRuntime } from "@/server/application/composition/platform-operations";
 import { ApplicationError } from "@/server/application/errors/application-error";
 import { applicationErrorCodes } from "@/server/application/errors/error-code";
+import { limitRequest } from "@/server/application/request-limits";
+import { requestApproval } from "@/server/modules/platform-operations";
 import {
   addTrustSafetyCaseEvidence,
   approvedEnforcementOperations,
@@ -14,6 +17,7 @@ import {
   recordTrustSafetyCaseCommunication,
   recordTrustSafetyEnforcementDecision,
   submitTrustSafetyReport,
+  TrustSafetyMongoRepository,
   triageTrustSafetyReport,
   trustSafetyReportCategories,
 } from "@/server/modules/trust-safety";
@@ -41,6 +45,7 @@ export async function recordStaffTrustSafetyReportAction(formData: FormData) {
         );
       }
       const runtime = await getPlatformOperationsRuntime();
+      await limitRequest("report", context.actorUserId);
       const report = await submitTrustSafetyReport(
         {
           category: category as (typeof trustSafetyReportCategories)[number],
@@ -243,46 +248,121 @@ export async function recordTrustSafetyDecisionAction(formData: FormData) {
         );
       }
       const runtime = await getPlatformOperationsRuntime();
-      const result = await recordTrustSafetyEnforcementDecision(
-        {
-          caseId: readFormString(formData, "caseId"),
-          operation: operation as (typeof enforcementOperations)[number],
-          subjectReference: readFormString(formData, "subjectReference"),
-          rationale: readFormString(formData, "rationale"),
-          remedy: readFormOptionalString(formData, "remedy"),
-          approvalRequestId: readFormOptionalString(
-            formData,
-            "approvalRequestId",
-          ),
-          availableToAffectedPartyAt: readFormDate(
-            formData,
-            "availableToAffectedPartyAt",
-          ),
-          actorUserId: context.actorUserId,
+      await runtime.withPrivilegedTransaction(
+        async (privileged, audit, session) => {
+          const deps = {
+            ...runtime.trustSafetyDeps,
+            staff: privileged.staff,
+            approvals: privileged.approvals,
+            repository: new TrustSafetyMongoRepository(
+              runtime.database,
+              session,
+            ),
+          };
+          if (formData.get("requestApproval") === "yes") {
+            const caseId = readFormString(formData, "caseId");
+            const item = await deps.repository.findCaseById(caseId);
+            const subjectReference = readFormString(
+              formData,
+              "subjectReference",
+            ).trim();
+            const rationale = readFormString(formData, "rationale").trim();
+            if (
+              !item ||
+              item.status === "closed" ||
+              !subjectReference ||
+              !rationale ||
+              !approvedEnforcementOperations.includes(operation as never)
+            )
+              throw new Error("Unavailable");
+            const affected =
+              operation === "examination_attempt_invalidation"
+                ? (
+                    await runtime.database
+                      .collection("examination_attempts")
+                      .findOne(
+                        { id: subjectReference },
+                        { session, projection: { learner: 1 } },
+                      )
+                  )?.learner
+                : operation.startsWith("account_")
+                  ? subjectReference
+                  : null;
+            if (operation === "examination_attempt_invalidation" && !affected)
+              throw new Error("Attempt unavailable.");
+            const approval = await requestApproval(
+              {
+                actionType: "enforcement_decision",
+                targetType: "trust_safety_case",
+                targetId: caseId,
+                targetVersion: null,
+                scope: operation,
+                payload: { caseId, operation, subjectReference, rationale },
+                requesterUserId: context.actorUserId,
+                subjectUserIds: affected ? [affected] : [],
+                summary: "Enforcement for case " + caseId,
+                reason: rationale,
+              },
+              deps,
+            );
+            await audit({
+              actorId: context.actorUserId,
+              actorKind: "user",
+              action: "trust_safety.enforcement.requested",
+              resourceType: "approval_request",
+              resourceId: approval.id,
+              outcome: "success",
+              reason: rationale,
+            });
+            return;
+          }
+          const result = await recordTrustSafetyEnforcementDecision(
+            {
+              caseId: readFormString(formData, "caseId"),
+              operation: operation as (typeof enforcementOperations)[number],
+              subjectReference: readFormString(formData, "subjectReference"),
+              rationale: readFormString(formData, "rationale"),
+              remedy: readFormOptionalString(formData, "remedy"),
+              approvalRequestId: readFormOptionalString(
+                formData,
+                "approvalRequestId",
+              ),
+              availableToAffectedPartyAt: readFormDate(
+                formData,
+                "availableToAffectedPartyAt",
+              ),
+              actorUserId: context.actorUserId,
+            },
+            deps,
+          );
+          await applyEnforcement(runtime.database, session, result.decision);
+          await audit({
+            actorId: context.actorUserId,
+            actorKind: "user",
+            action: "trust_safety.decision.recorded",
+            resourceType: "trust_safety_case",
+            resourceId: result.case.id,
+            outcome: "success",
+            reason: `Enforcement decision recorded: ${result.decision.operation}.`,
+          });
+          if (
+            approvedEnforcementOperations.includes(result.decision.operation)
+          ) {
+            await audit({
+              actorId: context.actorUserId,
+              actorKind: "user",
+              action: "approval.executed",
+              resourceType: "approval_request",
+              resourceId: result.decision.approvalRequestId ?? "unspecified",
+              outcome: "success",
+              reason:
+                "High-impact enforcement approval executed and requires review.",
+            });
+          }
         },
-        runtime.trustSafetyDeps,
       );
-      await runtime.recordAudit({
-        actorId: context.actorUserId,
-        actorKind: "user",
-        action: "trust_safety.decision.recorded",
-        resourceType: "trust_safety_case",
-        resourceId: result.case.id,
-        outcome: "success",
-        reason: `Enforcement decision recorded: ${result.decision.operation}.`,
-      });
-      if (approvedEnforcementOperations.includes(result.decision.operation)) {
-        await runtime.recordAudit({
-          actorId: context.actorUserId,
-          actorKind: "user",
-          action: "approval.executed",
-          resourceType: "approval_request",
-          resourceId: result.decision.approvalRequestId ?? "unspecified",
-          outcome: "success",
-          reason:
-            "High-impact enforcement approval executed and requires review.",
-        });
-      }
+      if (formData.get("requestApproval") === "yes")
+        return "Enforcement approval requested.";
       return "The enforcement decision was recorded.";
     },
   });

@@ -5,6 +5,7 @@ import {
 import {
   type QuestionVersion,
   question,
+  withinQuestionLimits,
 } from "@/shared/contracts/question-bank/question";
 import { validKey } from "./answer-key";
 export type Owner = {
@@ -39,6 +40,10 @@ export function createVersion(
   )
     throw new Error("Question unavailable");
   const { content, key } = authorQuestion.parse(input);
+  if (!withinQuestionLimits(content.fields))
+    throw new Error(
+      "Use up to 10 choice options or 20 matching, ordering or blank fields.",
+    );
   if (key && !validKey(content, key))
     throw new Error("Invalid answer references");
   if (

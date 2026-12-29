@@ -13,6 +13,7 @@ import {
   labelize,
   statusTone,
 } from "@/features/admin/components/admin-ui";
+import { RecoveryForm } from "@/features/admin/components/recovery-form";
 import { recoverDelivery } from "@/server/actions/admin/delivery-recovery";
 import {
   addWorkItemNoteAction,
@@ -483,6 +484,7 @@ export default async function AdminSettingsPage(
           ) : null}
         </AdminSection>
 
+        <RecoveryForm capabilities={capabilities} />
         {(has("reminders.assignment") || has("reminders.privileged")) && (
           <AdminSection title="Reminder evaluation">
             {has("reminders.assignment") && (

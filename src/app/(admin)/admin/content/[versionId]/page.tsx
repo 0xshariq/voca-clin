@@ -54,8 +54,8 @@ export default async function AdminContentDetailPage(
   const capabilities = context.permissions.map((permission) => permission.code);
   const runtime = await getGovernanceRuntime();
   const record = await runtime.content.findById(versionId);
-  const activity =
-    record?.contentType === "reading" &&
+  const draft =
+    (record?.contentType === "reading" || record?.contentType === "activity") &&
     record.owner.type === "platform" &&
     record.currentVersion?.module === "learning" &&
     record.currentVersion.contentId === record.id
@@ -66,8 +66,9 @@ export default async function AdminContentDetailPage(
             activityId: record.id,
             publishedVersionId: record.currentVersion.versionId,
           })
-        )?.activity.content
+        )?.activity
       : null;
+  const activity = draft?.content;
   const review = record?.activeReviewId
     ? await runtime.reviews.findById(record.activeReviewId)
     : null;
@@ -149,7 +150,22 @@ export default async function AdminContentDetailPage(
           </div>
         </AdminSection>
       )}
-      {(activity?.type === "reading" ||
+      {activity && activity.type !== "reading" && (
+        <AdminSection title="Activity preview">
+          <pre className="whitespace-pre-wrap break-words">
+            {JSON.stringify(activity.payload, null, 2)}
+          </pre>
+        </AdminSection>
+      )}
+      {draft?.evaluation &&
+        context.staff?.roles.includes("content_academic_administrator") && (
+          <AdminSection title="Protected evaluation">
+            <pre className="whitespace-pre-wrap break-words">
+              {JSON.stringify(draft.evaluation.answerKey, null, 2)}
+            </pre>
+          </AdminSection>
+        )}
+      {(activity ||
         record.contentType === "curriculum" ||
         record.contentType === "examination") &&
         record.status === "draft" &&

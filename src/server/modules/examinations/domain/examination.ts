@@ -10,6 +10,7 @@ import {
   draft,
   type Item,
 } from "@/shared/contracts/examinations/examination";
+import { withinQuestionLimits } from "@/shared/contracts/question-bank/question";
 export class ExamError extends Error {}
 export function requireExam(
   condition: unknown,
@@ -115,6 +116,10 @@ export function freezeVersion(
     requireExam(
       q.content.fields.type !== "spoken_response",
       "Spoken responses are unavailable.",
+    );
+    requireExam(
+      withinQuestionLimits(q.content.fields),
+      "Use up to 10 choice options or 20 matching, ordering or blank fields.",
     );
     requireExam(
       d.settings.evaluationIntent !== "evaluated" || validKey(q.content, q.key),

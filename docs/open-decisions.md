@@ -138,3 +138,9 @@ The owner approved the reviewer qualification amendment on 2026-12-29. Designati
 Q45–47, Q50–51, Q59, Q61 and Q67 implementation status is recorded in the Phase 15 decision record. Company confirmation of age assurance, privacy policy, actual reviewer evidence and pilot authorization remain operational gates.
 
 The final owner amendment approves engineering and isolated test work. The Phase 14B record specifies the existing five mailboxes. Sender confirmation, verified production configuration, live tests and the owner’s signed-in acceptance remain separate gates.
+
+The Phase 15 review package is prepared offline. Company review, rights clearance and publication remain open. The owner will run authenticated manual acceptance. See the [Phase 15 record](decisions/phase-15-release-readiness.md) for current engineering status.
+
+See the [acceptance and operations checklist](phase-15-acceptance.md) for current engineering gaps, role tests and the external approval register.
+
+Phase 14B closed at its engineering boundary on 2026-12-29. Signed-in acceptance and intermittent Clerk development redirects are tracked under Phase 15 Q92. External delivery and scheduler activation remain gated.

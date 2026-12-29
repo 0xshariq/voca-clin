@@ -11,6 +11,7 @@ import {
   formatDateTime,
   statusTone,
 } from "@/features/admin/components/admin-ui";
+import { RecoveryForm } from "@/features/admin/components/recovery-form";
 import { getGovernanceRuntime } from "@/server/application/composition/governance";
 import { evaluateCurrentStaffAccess } from "@/server/application/composition/staff-access";
 
@@ -70,12 +71,17 @@ export default async function AdminContentPage() {
       >
         Competencies
       </Link>
+      <RecoveryForm
+        capabilities={capabilities.filter(
+          (code) => code === "learning.recover",
+        )}
+      />
       <AdminSection
         title="Content records"
         action={
           context.staff?.roles.includes("content_academic_administrator") ? (
             <Link className={buttonVariants()} href="/admin/content/new">
-              New reading draft
+              New activity draft
             </Link>
           ) : undefined
         }

@@ -90,6 +90,19 @@ export default async function AdminPrivacy({
                       <Button name="operation" value="decline">
                         Decline
                       </Button>
+                      {item.kind === "Account closure" &&
+                        item.status === "reviewed" && (
+                          <>
+                            <Button name="operation" value="requestClosure">
+                              Request independent closure approval
+                            </Button>
+                            {item.approvalId && (
+                              <Button name="operation" value="close">
+                                Execute approved closure
+                              </Button>
+                            )}
+                          </>
+                        )}
                       {item.kind === "Export" && (
                         <Button name="operation" value="prepare">
                           Authorize profile download

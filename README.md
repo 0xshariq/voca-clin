@@ -15,7 +15,7 @@ VocaClin is a healthcare-language learning and assessment platform. This reposit
 
 ## Current state
 
-[Phase 15](docs/decisions/phase-15-release-readiness.md) is in progress on phase-15-implementation. Phase 11 is closed at its deterministic boundary. Phase 14B follow-up work continues here. See scope §27 for the current verification and remaining gates.
+[Phase 15](docs/decisions/phase-15-release-readiness.md) is in progress on phase-15-implementation. Phase 11 is closed at its deterministic boundary. Phase 14B engineering is complete within its approved boundary. Phase 15 owns authenticated acceptance. See scope §27 for the current verification and remaining gates.
 
 [Phase 10 examinations](docs/decisions/phase-10-examinations.md) covers private authoring, versioned delivery, attempt history and local deadline processing. [Phase 11](docs/decisions/phase-11-evaluation.md) is approved for a bounded deterministic evaluation core; its bounded implementation and verification are complete. Human evaluation, institution evaluator UI, AI-assisted evaluation and placement remain gated. [Phase 12](docs/decisions/phase-12-credentials.md) is complete at its approved bounded credentials and learner-journey scope: VocaClin course-completion records (never proficiency), self-reported external credential claims, deny-by-default credential administration, and the `/learn` dashboard with `/learn/credentials` views. Authenticated browser verification of signed-in screens remains an outstanding verification item, and R3 proficiency credentials, public verification, claim verification, staff credential administration (SPEC-26), institution-issued credentials, placement and assessment-backed claims remain gated.
 
@@ -30,3 +30,5 @@ Use pnpm 11.21.0. Install with `pnpm install --frozen-lockfile`, then run `pnpm 
 Approved pages can use the design system wherever a state or mockup is missing. See [scope §3.4.1](scope.md#341-pages-without-complete-ux-pilot-coverage).
 
 Phase 15 now includes all 16 planned page paths. See the [Phase 15 record](docs/decisions/phase-15-release-readiness.md) for outstanding workflows and verification. The owner will conduct authenticated manual testing.
+
+The [Phase 15 acceptance checklist](docs/phase-15-acceptance.md) covers local role testing, draft review, recovery and external gates. Current implementation status is in [scope §27](scope.md#27-phase-completion-record).

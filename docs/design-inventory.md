@@ -156,3 +156,7 @@ The platform examination authoring routes reuse the question-bank editor and exa
 The institution application, settings, support and appeal screens use the existing workspace components. The restricted account appeal page omits the workspace shell. Privacy and pilot access use the learner shell. Staff review uses the existing administration and approval screens.
 
 The existing staff settings page includes a transactional delivery review panel. The panel projects only category, status, attempt count, date and hashed reference. Recovery controls require the designated capability.
+
+Phase 15 extends the existing profile form with optional personalization and the Approval Center with capacity and examination eligibility requests. These use existing form and section components. The signed-in review should exercise both desktop and mobile layouts.
+
+The existing /admin/content/new and /admin/content/[versionId] screens now use the same admin form layout for structured activities and protected evaluation previews.

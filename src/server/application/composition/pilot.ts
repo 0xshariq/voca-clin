@@ -60,6 +60,18 @@ export async function provisionPracticeEligibility(
     )
       return;
     const records = db.collection<Eligibility>("examination_eligibility");
+    await db.collection<{ _id: string }>("vc_resource_capacity").updateOne(
+      {
+        _id: JSON.stringify([
+          "eligibility",
+          userId,
+          version.id,
+          version.version,
+        ]),
+      },
+      { $inc: { revision: 1 } },
+      { upsert: true, session },
+    );
     const history = await records
       .find(
         { learner: userId, examId: version.id, version: version.version },

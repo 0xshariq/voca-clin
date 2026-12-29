@@ -1,3 +1,4 @@
+import { requireCapacity } from "@/server/infrastructure/persistence/mongodb/resource-capacity";
 import "server-only";
 
 import { type Collection, type Db, type Document, ObjectId } from "mongodb";
@@ -19,20 +20,35 @@ type CohortDocument = Document & {
 
 export class CohortMongoRepository implements CohortRepository {
   private readonly collection: Collection<CohortDocument>;
-  constructor(database: Db) {
+  constructor(private readonly database: Db) {
     this.collection = database.collection(organizationCohortsCollectionName);
   }
   async create(cohort: OrganizationCohort): Promise<void> {
-    await this.collection.insertOne({
-      _id: new ObjectId(cohort.id),
-      organizationId: cohort.organizationId,
-      name: cohort.name,
-      description: cohort.description,
-      status: cohort.status,
-      createdByUserId: cohort.createdByUserId,
-      createdAt: cohort.createdAt,
-      updatedAt: cohort.updatedAt,
-    });
+    await this.database.client.withSession((session) =>
+      session.withTransaction(async () => {
+        await requireCapacity(
+          this.database,
+          session,
+          { kind: "institution", id: cohort.organizationId },
+          "cohorts",
+          organizationCohortsCollectionName,
+          { organizationId: cohort.organizationId, status: "active" },
+        );
+        await this.collection.insertOne(
+          {
+            _id: new ObjectId(cohort.id),
+            organizationId: cohort.organizationId,
+            name: cohort.name,
+            description: cohort.description,
+            status: cohort.status,
+            createdByUserId: cohort.createdByUserId,
+            createdAt: cohort.createdAt,
+            updatedAt: cohort.updatedAt,
+          },
+          { session },
+        );
+      }),
+    );
   }
   async findByIdForTenant(input: {
     organizationId: string;

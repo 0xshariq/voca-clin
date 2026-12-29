@@ -9,8 +9,14 @@ import {
   privacyRequests,
 } from "@/server/application/composition/privacy";
 import { dispatchNotice } from "@/server/application/notifications/events";
+import { limitRequest } from "@/server/application/request-limits";
 import { pendingNotice } from "@/server/infrastructure/persistence/mongodb/notice-delivery";
+import { IdentityMongoUnitOfWork } from "@/server/modules/identity-access/infrastructure/persistence/mongodb/identity-mongo-unit-of-work";
 import {
+  ApprovalMongoRepository,
+  markApprovalExecutedRecord,
+  requestApproval,
+  requireApprovedExecution,
   resolveStaffCapabilities,
   StaffMongoRepository,
 } from "@/server/modules/platform-operations";
@@ -29,6 +35,7 @@ export async function requestPrivacyAction(form: FormData) {
     .safeParse(form.get("details"));
   if (!kind.success || !details.success) redirect(path + "?error=invalid");
   const runtime = await getPlatformOperationsRuntime();
+  await limitRequest("privacy", actor.userId);
   const id = randomUUID();
   await runtime.withAuditTransaction(async (session, audit) => {
     await (await privacyRequests()).insertOne(
@@ -63,7 +70,15 @@ export async function processPrivacyAction(form: FormData) {
     returnTo: "/admin/privacy",
     run: async () => {
       const operation = z
-        .enum(["assign", "triage", "review", "decline", "prepare"])
+        .enum([
+          "assign",
+          "triage",
+          "review",
+          "decline",
+          "prepare",
+          "requestClosure",
+          "close",
+        ])
         .parse(form.get("operation"));
       const permission =
         operation === "triage" ? "privacy.triage" : "privacy.process";
@@ -95,7 +110,71 @@ export async function processPrivacyAction(form: FormData) {
         )
           throw new Error("Unavailable");
         const change: Record<string, unknown> = {};
-        if (operation === "assign") {
+        if (operation === "requestClosure" || operation === "close") {
+          if (item.kind !== "Account closure" || item.status !== "reviewed")
+            throw new Error("Review required.");
+          const approvals = new ApprovalMongoRepository(
+            runtime.database,
+            session,
+          );
+          const dependencies = { ...deps, approvals };
+          const stored = item.approvalId
+            ? await approvals.findById(item.approvalId)
+            : null;
+          const target = {
+            actionType: "privacy_fulfilment" as const,
+            targetType: "privacy_request",
+            targetId: id,
+            targetVersion: String(
+              operation === "close" ? item.revision : item.revision + 1,
+            ),
+            scope: "closure",
+            payload: { userId: item.userId, kind: item.kind },
+          };
+          if (operation === "requestClosure") {
+            if (
+              stored &&
+              ["pending", "approved"].includes(stored.status) &&
+              stored.expiresAt > new Date()
+            )
+              throw new Error("Pending approval.");
+            const approval = await requestApproval(
+              {
+                ...target,
+                summary: "Approve account closure",
+                requesterUserId: actor.actorUserId,
+                reason,
+                subjectUserIds: [item.userId],
+              },
+              dependencies,
+            );
+            change.approvalId = approval.id;
+          } else {
+            if (!stored || stored.requesterUserId !== actor.actorUserId)
+              throw new Error("Unavailable");
+            const approval = await requireApprovedExecution(
+              {
+                ...target,
+                approvalRequestId: stored.id,
+                executorUserId: actor.actorUserId,
+              },
+              dependencies,
+            );
+            await new IdentityMongoUnitOfWork(runtime.database).closeAccount(
+              item.userId,
+              new Date(),
+              session,
+            );
+            await markApprovalExecutedRecord(
+              approval,
+              { executedByUserId: actor.actorUserId },
+              dependencies,
+            );
+            change.status = "delivered";
+            change.response =
+              "Account closed. Retention reconciliation is pending.";
+          }
+        } else if (operation === "assign") {
           const assignedTo = String(form.get("assignedTo")).trim();
           const assignee = await resolveStaffCapabilities(assignedTo, deps);
           if (
@@ -121,7 +200,11 @@ export async function processPrivacyAction(form: FormData) {
           change.status = operation === "decline" ? "declined" : "reviewed";
           change.response = reason;
         }
-        if (operation !== "assign" && operation !== "triage")
+        if (
+          operation !== "assign" &&
+          operation !== "triage" &&
+          operation !== "requestClosure"
+        )
           change.notice = pendingNotice(item.revision + 1);
         const saved = await requests.updateOne(
           { _id: id, revision: item.revision },

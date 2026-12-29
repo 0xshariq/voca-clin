@@ -31,6 +31,73 @@ const draft = {
   reason: "New draft",
   reviewDomain: "general-english" as const,
 };
+it("binds structured text evaluation to a new draft and refuses media or invalid keys", async () => {
+  const test = await createMongoTestDatabase();
+  try {
+    const db = test.database;
+    await runMigrations(db, phase8Migrations);
+    const content = {
+      id: "source",
+      version: 9,
+      type: "single_choice",
+      skills: ["reading"],
+      payload: {
+        prompt: "Pick a greeting",
+        options: [
+          { id: "a", text: "Hello" },
+          { id: "b", text: "Goodbye" },
+        ],
+      },
+    };
+    const evaluation = {
+      type: "single_choice",
+      answerKey: { correctOptionId: "a" },
+    };
+    const save = (data: unknown) =>
+      createReadingDraft(db, {
+        ...draft,
+        structured: true,
+        text: JSON.stringify(data),
+      });
+    await expect(save({ content })).rejects.toThrow();
+    await expect(
+      save({
+        content,
+        evaluation: { ...evaluation, answerKey: { correctOptionId: "c" } },
+      }),
+    ).rejects.toThrow();
+    await expect(
+      save({
+        content: {
+          ...content,
+          type: "speaking_practice",
+          payload: {
+            prompt: "Hello",
+            instructions: "Say hello",
+            referenceAudio: { mediaId: "x", version: 1 },
+          },
+        },
+      }),
+    ).rejects.toThrow();
+    const record = await save({ content, evaluation });
+    expect(record).toMatchObject({ status: "draft", contentType: "activity" });
+    const stored = await new LearningActivityMongoRepository(
+      db,
+    ).findByPublishedVersion({
+      activityId: record.id,
+      publishedVersionId: "1",
+    });
+    expect(stored?.activity.evaluation).toMatchObject({
+      activityId: record.id,
+      activityVersion: 1,
+      answerKey: { correctOptionId: "a" },
+    });
+    expect(stored?.activity.content).not.toHaveProperty("evaluation");
+  } finally {
+    await test.close();
+  }
+});
+
 it("writes private reading drafts atomically and rejects stale review submission", async () => {
   const test = await createMongoTestDatabase();
   try {

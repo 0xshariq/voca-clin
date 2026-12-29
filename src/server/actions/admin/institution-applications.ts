@@ -120,13 +120,17 @@ export async function reviewInstitution(form: FormData) {
             const pilot = runtime.database.collection<{
               _id: string;
               institutions: number;
+              maximumInstitutions?: number;
             }>("vc_pilot_limits");
             const limits = await pilot.findOneAndUpdate(
               { _id: "india-pilot-1" },
               { $inc: { institutions: 1 } },
               { session, upsert: true, returnDocument: "after" },
             );
-            if (!limits || limits.institutions > 2)
+            if (
+              !limits ||
+              limits.institutions > (limits.maximumInstitutions ?? 2)
+            )
               throw new Error("Institution limit reached");
             const organizationId = new ObjectId().toHexString();
             await registerOrganization(

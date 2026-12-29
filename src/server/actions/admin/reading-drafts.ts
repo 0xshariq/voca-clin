@@ -43,9 +43,10 @@ export async function saveReadingDraft(form: FormData) {
       );
     const record = await createReadingDraft(await getDatabase(), {
       ...result.data,
+      structured: form.get("format") === "structured",
       actorId,
     });
-    path = `/admin/content/${record.id}?notice=Reading+draft+saved`;
+    path = `/admin/content/${record.id}?notice=Activity+draft+saved`;
   } catch (error) {
     path =
       "/admin/content/new?error=" +
@@ -67,7 +68,7 @@ export async function submitDraftReview(form: FormData) {
         !reason ||
         reason.length > 1000 ||
         !record ||
-        !["reading", "curriculum", "examination"].includes(
+        !["reading", "activity", "curriculum", "examination"].includes(
           record.contentType,
         ) ||
         record.owner.type !== "platform" ||

@@ -17,6 +17,24 @@ type OrganizationDocument = Document & {
   updatedAt: Date;
 };
 
+export async function applyOrganizationSuspension(
+  db: Db,
+  session: import("mongodb").ClientSession,
+  id: string,
+  suspend: boolean,
+  at: Date,
+) {
+  const result = await db.collection(organizationsCollectionName).updateOne(
+    { _id: new ObjectId(id), status: suspend ? "active" : "suspended" },
+    {
+      $set: { status: suspend ? "suspended" : "active", updatedAt: at },
+      $inc: { membershipRevision: 1 },
+    },
+    { session },
+  );
+  if (!result.modifiedCount) throw new Error("Institution state changed.");
+}
+
 export class OrganizationMongoRepository {
   private readonly collection: Collection<OrganizationDocument>;
 

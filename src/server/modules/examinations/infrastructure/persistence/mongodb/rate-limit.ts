@@ -1,7 +1,7 @@
 import type { Db } from "mongodb";
 
 export const assessmentLimits = { start: 30, author: 60 } as const;
-const windowMs = 60_000;
+
 type Bucket = {
   _id: string;
   recent: Date[];
@@ -15,10 +15,24 @@ export async function assessmentRetryAfter(
   learner: string,
   category: keyof typeof assessmentLimits,
 ) {
+  return retryAfter(
+    db,
+    `${category}:${learner}`,
+    assessmentLimits[category],
+    60000,
+  );
+}
+
+export async function retryAfter(
+  db: Db,
+  key: string,
+  limit: number,
+  windowMs: number,
+) {
   const bucket = await db
     .collection<Bucket>("examination_rate_limits")
     .findOneAndUpdate(
-      { _id: `${category}:${learner}` },
+      { _id: key },
       [
         {
           $set: {
@@ -34,7 +48,7 @@ export async function assessmentRetryAfter(
         {
           $set: {
             allowed: {
-              $lt: [{ $size: "$recent" }, assessmentLimits[category]],
+              $lt: [{ $size: "$recent" }, limit],
             },
             expiresAt: { $add: ["$$NOW", windowMs] },
           },

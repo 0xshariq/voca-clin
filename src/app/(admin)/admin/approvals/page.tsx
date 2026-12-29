@@ -16,7 +16,10 @@ import {
   statusTone,
 } from "@/features/admin/components/admin-ui";
 import { ProtectedView } from "@/features/admin/components/protected-view";
+import { replaceAttempt } from "@/server/actions/admin/attempt-replacement";
+import { changeCapacity } from "@/server/actions/admin/capacity";
 import { requestDiscovery } from "@/server/actions/admin/discovery";
+import { manageExamEligibility } from "@/server/actions/admin/exam-eligibility";
 import {
   invokeEmergencyAccessAction,
   requestPrivilegedAccessAction,
@@ -73,6 +76,130 @@ export default async function ApprovalCenterPage(
         context.outcome.actor.sessionStartedAt?.toISOString() ?? null
       }
     >
+      {context.permissions.some(
+        (p) => p.code === "examinations.governance",
+      ) && (
+        <AdminSection title="Replacement attempt">
+          <form action={replaceAttempt} className="grid gap-3">
+            <Input
+              name="attempt"
+              aria-label="Original attempt ID"
+              placeholder="Original attempt ID"
+              required
+            />
+            <Input
+              name="evidence"
+              aria-label="Resolved incident or overturned appeal ID"
+              placeholder="Resolved incident or overturned appeal ID"
+              required
+            />
+            <Input
+              name="reason"
+              aria-label="Reason for replacement"
+              placeholder="Reason for replacement"
+              required
+              maxLength={500}
+            />
+            <Button type="submit">Request replacement attempt</Button>
+          </form>
+        </AdminSection>
+      )}
+      {context.permissions.some((p) => p.code === "settings.manage") && (
+        <AdminSection title="Capacity changes">
+          <form action={changeCapacity} className="grid gap-3">
+            <select
+              name="kind"
+              aria-label="Scope"
+              className="rounded border p-2"
+            >
+              <option value="pilot">Pilot</option>
+              <option value="institution">Institution</option>
+              <option value="personal">Personal</option>
+            </select>
+            <Input
+              name="owner"
+              aria-label="Owner ID"
+              placeholder="Owner ID or india-pilot-1"
+              required
+            />
+            <select
+              name="resource"
+              aria-label="Limit"
+              className="rounded border p-2"
+            >
+              {[
+                "maximumInstitutions",
+                "maximumParticipants",
+                "maximumSeats",
+                "maximumLearners",
+                "maximumStaff",
+                "maximumInvitations",
+                "cohorts",
+                "cohortLearners",
+                "goals",
+                "banks",
+                "questions",
+                "examinations",
+                "assignments",
+                "attempts",
+              ].map((item) => (
+                <option key={item}>{item}</option>
+              ))}
+            </select>
+            <Input
+              name="maximum"
+              type="number"
+              min={1}
+              aria-label="New limit"
+              placeholder="New limit"
+              required
+            />
+            <Input
+              name="reason"
+              aria-label="Reason"
+              placeholder="Reason"
+              maxLength={500}
+              required
+            />
+            <Button type="submit">Request capacity change</Button>
+          </form>
+        </AdminSection>
+      )}
+      {context.permissions.some((p) => p.code === "pilot.request") && (
+        <AdminSection title="Individual examination eligibility">
+          <form action={manageExamEligibility} className="grid gap-3">
+            <label htmlFor="eligibility-learner">
+              Learner ID
+              <Input id="eligibility-learner" name="learner" required />
+            </label>
+            <label htmlFor="eligibility-examId">
+              Examination ID
+              <Input id="eligibility-examId" name="examId" required />
+            </label>
+            <label htmlFor="eligibility-version">
+              Exact version
+              <Input id="eligibility-version" name="version" required />
+            </label>
+            <label htmlFor="eligibility-reason">
+              Reason
+              <Input
+                id="eligibility-reason"
+                name="reason"
+                maxLength={500}
+                required
+              />
+            </label>
+            <div className="flex flex-wrap gap-3">
+              <Button type="submit" name="operation" value="issue">
+                Request eligibility
+              </Button>
+              <Button type="submit" name="operation" value="revoke">
+                Request revocation
+              </Button>
+            </div>
+          </form>
+        </AdminSection>
+      )}
       {context.permissions.some((p) => p.code === "pilot.request") && (
         <AdminSection title="Pilot access requests">
           {(

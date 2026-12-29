@@ -341,6 +341,20 @@ export const staffPermissionDefinitions = [
     true,
   ),
   definition(
+    "deadlines.recover",
+    "write",
+    "operations",
+    "Recover a parked examination deadline.",
+    true,
+  ),
+  definition(
+    "learning.recover",
+    "write",
+    "operations",
+    "Recover a specific enrolment or credential.",
+    true,
+  ),
+  definition(
     "operations.read",
     "read",
     "operations",
@@ -381,6 +395,7 @@ export const staffRolePermissions: Readonly<
   Record<StaffRole, readonly StaffPermissionCode[]>
 > = {
   platform_owner: [
+    "deadlines.recover",
     "pilot.approve",
     "reminders.privileged",
     "staff.read",
@@ -417,6 +432,8 @@ export const staffRolePermissions: Readonly<
     "search.staff",
   ],
   platform_administrator: [
+    "deadlines.recover",
+    "learning.recover",
     "delivery.inspect",
     "delivery.recover",
     "pilot.request",
@@ -467,6 +484,7 @@ export const staffRolePermissions: Readonly<
     "search.staff",
   ],
   content_academic_administrator: [
+    "learning.recover",
     "approvals.request",
     "approvals.read",
     "approvals.decide",

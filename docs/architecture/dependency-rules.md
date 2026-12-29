@@ -46,3 +46,5 @@ These rules summarize `scope.md` for implementation reviews. The architecture an
 - Vitest and Playwright remain the selected test tools. Phase 0 records current tooling and unresolved product/company choices; it does not resolve provider or deployment approvals.
 
 Phase 15 uses the shared transaction for approval execution, grant creation, institution registration and audit. Application services check active membership and the sponsoring organization before resolving assignment access. Private downloads require current actor identity and consume the request in the same transaction as the delivery audit.
+
+The identity deletion transaction coordinates entitlement and examination revocation with a governance work item. The Approval Center retains independent authorization for capacity and eligibility execution. The offline catalogue is a consumer of domain validation only.

@@ -900,6 +900,7 @@ export async function getLearningDeliveryRuntime() {
       }
       return { attempt, completedEnrolmentId };
     },
+    recoverCompletion: evaluateEnrolmentCompletion,
     reconcileActiveEnrolmentCompletions:
       reconcileActivePersonalEnrolmentCompletions,
     async getLearnerSummary(input: {

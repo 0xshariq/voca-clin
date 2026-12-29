@@ -3623,3 +3623,53 @@ Q74 remains open. The current examination schema allows more than 20 sections an
 The owner authorized all outstanding engineering and automated checks, isolated browser dependencies and original catalogue drafts. Engineering completion, release acceptance and production authorization are separate milestones. Signed-in manual testing belongs to the owner. The approved technical, academic, security, privacy and operational authorities retain independent sign-off. The corrected Section 4 in the Phase 14B record supersedes earlier sender suggestions. No live delivery or deployment was authorized.
 
 The draft target is six courses with twelve activities each, thirty standalone activities, four practice examinations and one hundred distinct questions. The proposed distribution covers English Foundations, Everyday English Communication, Professional English Communication, Healthcare English Foundations, English for Nursing Professionals and English for Medical Professionals. The draft titles and objectives require academic review. No generated material counts as reviewed or rights-cleared.
+
+### Q74–76 capacity implementation, 2026-12-29
+
+New and revised examinations require 1–20 sections and groups, at least one question per group, no more than 200 questions overall, a title up to 160 characters, a duration up to 240 minutes and a finite attempt ceiling of 100. Untimed and unlimited practice options remain available. New question versions and exam activation enforce the approved choice and item limits. Short and extended written responses have separate limits. Historical records retain their stored version and attempt state.
+
+The resource-capacity helper serializes creation with a transactional owner and resource guard. It counts existing active records before writing goals, banks, questions, exams, personal attempts, cohorts, cohort memberships and published assignments. Retired and archived records remain available. Personal and institutional limits are independent. The guard supports a stored capacity override. Approval and administration of changes to those limits remain open. Verification pending.
+
+### Q27, Q34 and Q77 implementation, 2026-12-29
+
+The review package in docs/catalogue contains original, versioned draft material. prepare.ts builds six sequential courses, 30 standalone activities and four objective practice sets with 25 distinct items each. The draft builder validates activity and question payloads, supplies separate keys, and identifies proposed competencies and prerequisites. Drafts stay outside the application and database. Company verification, rights, mapping activation and independent publication remain required. The package needs an authorized authoring path for non-reading formats.
+
+Learners can edit optional personalization at /learn/settings. The profile schema restricts stage and self-reported level, checks timezone names and limits free text. ProfileMongoRepository stores the fields by authenticated user. The notification endpoint projects the preferred timezone for deadline rendering, with browser time as the fallback. Existing profiles retain their name and language preferences. The learner can clear the optional fields.
+
+The request-limits module reuses the MongoDB sliding window and existing TTL index. Search, enquiry, institutional registration and invitations, privacy, reports, staff invitations, privileged requests, decisions and staff actions check their limits before mutation or results. Anonymous requests use the managed Vercel client address or a shared unidentified bucket. Verify trusted ingress before production. The existing enquiry email cap also applies. Verification pending.
+
+### Q47 and Q86, 2026-12-29
+
+The Approval Center supports individual platform exam eligibility and revocation requests. A PA uses pilot.request. Independent pilot.approve and the original requester's fresh authorization are required for execution. The target binds the learner, exam, version and operation. Issuance checks active identity, personal exam capability and publication with rights. A shared transaction guard serializes pilot and exceptional issuance. Revocation excludes institutional assignments. The approval and audit commit with the eligibility change.
+
+Clerk deletion now revokes the internal user's grants and exam eligibility and opens a governance reconciliation task in the deactivation transaction. Existing identity tombstones block late reactivation. The task identifies records requiring retention decisions. No historical records are erased automatically. Verification pending.
+
+### Q49, Q75 and Q76 capacity administration, 2026-12-29
+
+The Approval Center accepts capacity requests through admin/capacity.ts. Staff need settings.manage and fresh verification to request and independently approve. Execution binds the request to the owner, policy revision, resource and proposed limit. A changed revision requires a fresh approval. The operation writes the policy, operational maximum, execution history and audit together. Existing memberships remain active after a reduction. Registration, pilot enrollment, invitation, acceptance and role changes read current limits. The capacity guard serializes resource creation. Verification pending.
+
+### Structured activity authoring, 2026-12-29
+
+The existing /admin/content/new CAA form accepts plain reading text or a structured JSON activity with content and evaluation. The server assigns a new identity and version, rejects unsupported media and validates evaluation references through createLearningActivity. Draft, registry and audit commit together. The content detail page displays the activity and restricts evaluation preview to CAA. Existing review, rights and publication gates apply. The offline catalogue can supply individual activities. Verification pending.
+
+### Enforcement execution, 2026-12-29
+
+The case detail form requests independent approval for the exact operation, subject and rationale. The existing Trust & Safety workflow now commits the decision, case revision, approval, owning-module effect and audit together. Account and organization changes check current state, content withholding invokes governance unpublication, and attempt invalidation freezes the attempt with its original answers and submission timestamp. The affected learner is bound to the decision for appeal visibility. Formal warnings remain recorded decisions. Verification pending.
+
+### Q69 manual recovery, 2026-12-29
+
+The operations settings screen offers single-target recovery. PO and PA can requeue a parked examination deadline. PA and CAA can recheck completion evidence or retry credential issuance for an active learner. Fresh staff verification and a reason are required. Deadline requeue and audit share a transaction. Learning recovery records the request and outcome around the existing idempotent domain services. No scheduler was configured. Verification pending.
+
+The content screen also exposes the academic recovery form for authorized CAA users without extending access to staff settings or operational records.
+
+### Q57 replacement attempts, 2026-12-29
+
+The Approval Center checks for a resolved incident linked to the original attempt or an overturned appeal linked to its invalidation. Independent examination governance approval binds the original revision, learner, version, context and assignment. The original requester executes with fresh authorization. The service checks active identity, delivery rights and current access. A unique original-attempt record restores one allowance. A new start consumes the authorization in the same transaction and links the new attempt to the original. Historical records are preserved. Verification pending.
+
+### Q59 and Q86 account closure, 2026-12-29
+
+Privacy processing now supports a reviewed account-closure request followed by independent approval and execution by its original PA requester. The approval binds the user, request and revision. The shared deletion workflow deactivates access, revokes grants and eligibility, and creates a retention reconciliation task. Privacy status and audit commit with the effect. The profile export now includes the six optional fields through an explicit projection. Destructive retention and erasure remain subject to legal review. Verification pending.
+
+### Current verification and handoff, 2026-12-29
+
+The [acceptance record](../phase-15-acceptance.md) consolidates the test results, manual checklist, traceability and open work. Automated checks include original draft validation, resource concurrency, exact-version remedies, account closure rollback and enforcement isolation. The previous reconciliation remains historical. No live email, production data changes or scheduler activation occurred.

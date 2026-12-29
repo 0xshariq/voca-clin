@@ -15,7 +15,7 @@ import { saveReadingDraft } from "@/server/actions/admin/reading-drafts";
 import { evaluateCurrentStaffAccess } from "@/server/application/composition/staff-access";
 import { academicDomains } from "@/server/modules/governance";
 
-export const metadata = { title: "New reading draft | VocaClin" };
+export const metadata = { title: "New activity draft | VocaClin" };
 export default async function NewReadingPage(
   props: PageProps<"/admin/content/new">,
 ) {
@@ -39,12 +39,12 @@ export default async function NewReadingPage(
       }
     >
       <PageHeading
-        title="New reading draft"
+        title="New activity draft"
         description="Use original or licensed text. Keep clinical scenarios fictional and omit patient information."
       />
       <AdminFeedback searchParams={await props.searchParams} />
       {context.staff?.roles.includes("content_academic_administrator") ? (
-        <AdminSection title="Reading activity">
+        <AdminSection title="Text activity">
           <form action={saveReadingDraft} className="grid gap-5">
             <div className="grid gap-2">
               <Label htmlFor="reviewDomain">Academic domain</Label>
@@ -70,7 +70,16 @@ export default async function NewReadingPage(
               <Input id="title" name="title" required maxLength={200} />
             </div>
             <div className="grid gap-2">
-              <Label htmlFor="text">Reading text</Label>
+              <Label htmlFor="format">Input format</Label>
+              <select id="format" name="format" className="rounded border p-2">
+                <option value="reading">Reading text</option>
+                <option value="structured">Structured activity (JSON)</option>
+              </select>
+              <Label htmlFor="text">Reading text or activity JSON</Label>
+              <p className="text-sm text-muted-foreground">
+                For a structured activity, paste the content and evaluation
+                objects together. The server assigns the ID and version.
+              </p>
               <Textarea
                 id="text"
                 name="text"

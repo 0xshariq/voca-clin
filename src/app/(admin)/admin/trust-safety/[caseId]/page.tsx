@@ -395,6 +395,16 @@ export default async function TrustSafetyCasePage(
                   />
                 </label>
               </div>
+              {canInvestigate && (
+                <button
+                  type="submit"
+                  name="requestApproval"
+                  value="yes"
+                  className="min-h-9 w-fit rounded-lg border px-3"
+                >
+                  Request independent approval
+                </button>
+              )}
               <button
                 className="min-h-9 w-fit rounded-lg bg-brand-teal px-3 text-sm font-semibold text-white"
                 type="submit"

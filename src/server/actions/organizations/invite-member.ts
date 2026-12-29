@@ -4,6 +4,7 @@ import { currentUser } from "@clerk/nextjs/server";
 import { revalidatePath } from "next/cache";
 import { getIdentityAccessRuntime } from "@/server/application/composition/identity-access";
 import { getOrganizationsRuntime } from "@/server/application/composition/organizations";
+import { limitRequest } from "@/server/application/request-limits";
 import { resolveAuthenticatedActor } from "@/server/modules/identity-access";
 import { inviteOrganizationMember } from "@/server/modules/organizations";
 import { inviteOrganizationMemberSchema } from "@/shared/contracts/organizations/invite-member";
@@ -57,6 +58,10 @@ export async function inviteMemberAction(
         inviteUrl: null,
         error: "You do not have permission to invite members.",
       };
+    await limitRequest(
+      "invite",
+      JSON.stringify([parsed.data.organizationId, actor.userId]),
+    );
     const intendedUserId = await verifiedInvitationRecipient(parsed.data.email);
     if (!intendedUserId)
       return {

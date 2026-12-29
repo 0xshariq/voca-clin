@@ -687,3 +687,13 @@ The targeted unit run covered sender confirmation, invitation binding, reminders
 - Browser verification continues with the isolated dependency directory. The signed-in journeys require isolated Clerk identities. Live email, company verification, scheduler activation and persistent migrations remain separately controlled.
 
 The Phase 14B record covers the approved community exclusion, AI foundation, discovery, navigation, public enquiry, English localization, polling and notification paths. Phase 15 owns the release-wide browser matrix and owner acceptance. Engineering closure remains subject to the remaining verification and failure recovery checks.
+
+Phase 15 extends enquiry and discovery throttling with the shared MongoDB window. Public requests use the managed platform address where available. Unidentified requests share a bucket. The full browser and recovery checks are tracked in the Phase 15 record. Verification pending.
+
+### Integration handoff, 2026-12-29
+
+The integration checks now include recipient-scoped timezone projection, atomic request throttling and recovery. The mocked provider and outbox checks passed in the Phase 15 suites. The public search, enquiry and notification checks passed across all five browser projects. Two mobile WebKit private-route tests encountered repeated Clerk development handshakes. See the [verification record](../phase-15-acceptance.md) for exact commands and remaining checks. Authentication acceptance, live delivery and operational scheduling remain separate gates.
+
+### Phase 14B engineering closure, 2026-12-29
+
+The Phase 15 follow-ups resolved the integration items listed above. Verified invitation binding, material revisions, handoffs, scoped reminder actions, polling and delivery recovery now have implementation and regression coverage. Mocked Zoho delivery and reconciliation use the five approved mailboxes. The bounded Phase 14B engineering scope is complete. Q4 transfers signed-in browser acceptance and the intermittent Clerk development redirects to Phase 15. Sender verification, live delivery and worker activation still require authorization. See the [acceptance record](../phase-15-acceptance.md).

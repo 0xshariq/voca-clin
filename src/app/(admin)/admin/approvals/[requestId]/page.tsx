@@ -13,10 +13,13 @@ import {
   labelize,
   statusTone,
 } from "@/features/admin/components/admin-ui";
+import { replaceAttempt } from "@/server/actions/admin/attempt-replacement";
+import { changeCapacity } from "@/server/actions/admin/capacity";
 import { executeCompetency } from "@/server/actions/admin/competencies";
 import { executeRelease } from "@/server/actions/admin/content-release";
 import { executeCredentialApprovalAction } from "@/server/actions/admin/credentials-admin-actions";
 import { executeDiscovery } from "@/server/actions/admin/discovery";
+import { manageExamEligibility } from "@/server/actions/admin/exam-eligibility";
 import {
   decideApprovalRequestAction,
   executePrivilegedAccessGrantAction,
@@ -265,6 +268,48 @@ export default async function ApprovalRequestPage(
                 className="rounded-lg bg-brand-teal px-4 py-2 text-white"
               >
                 Issue sponsored grants
+              </button>
+            </form>
+          )}
+        {state === "approved" &&
+          request.actionType === "attempt_replacement" &&
+          actorUserId === request.requesterUserId &&
+          has("examinations.governance") && (
+            <form action={replaceAttempt}>
+              <input type="hidden" name="requestId" value={request.id} />
+              <button
+                type="submit"
+                className="rounded-lg bg-brand-teal px-4 py-2 text-white"
+              >
+                Authorize replacement attempt
+              </button>
+            </form>
+          )}
+        {state === "approved" &&
+          request.actionType === "capacity_change" &&
+          actorUserId === request.requesterUserId &&
+          has("settings.manage") && (
+            <form action={changeCapacity}>
+              <input type="hidden" name="requestId" value={request.id} />
+              <button
+                type="submit"
+                className="rounded-lg bg-brand-teal px-4 py-2 text-white"
+              >
+                Apply approved capacity change
+              </button>
+            </form>
+          )}
+        {state === "approved" &&
+          request.actionType === "exam_eligibility" &&
+          actorUserId === request.requesterUserId &&
+          has("pilot.request") && (
+            <form action={manageExamEligibility}>
+              <input type="hidden" name="requestId" value={request.id} />
+              <button
+                type="submit"
+                className="rounded-lg bg-brand-teal px-4 py-2 text-white"
+              >
+                Apply approved eligibility change
               </button>
             </form>
           )}

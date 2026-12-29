@@ -123,7 +123,7 @@ export async function assessmentQueries(user: string) {
       const personal = exam.owner.kind === "personal" && exam.owner.id === user;
       const pendingAttempts = await repo.pending(user, id);
       const pending = pendingAttempts[0] ?? null;
-      const context =
+      let context =
         pending?.context ??
         (exam.owner.kind === "institution"
           ? `institution:${exam.owner.id}`
@@ -133,6 +133,7 @@ export async function assessmentQueries(user: string) {
       const v = version ? await service.authorized(exam, version) : null;
       const d = v?.definition ?? exam.draft;
       let limit = d.settings.attemptLimit;
+      let assignmentId = pending?.assignmentId;
       if (!pending && v && exam.owner.kind !== "personal") {
         const institutional = await policy.institutional?.({
           exam,
@@ -140,6 +141,16 @@ export async function assessmentQueries(user: string) {
           user,
           at: Date.now(),
         });
+        if (
+          institutional &&
+          !(
+            exam.owner.kind === "platform" &&
+            (await policy.eligible(v, user, Date.now()))
+          )
+        ) {
+          context = `institution:${institutional.organizationId}`;
+          assignmentId = institutional.assignmentId;
+        }
         if (institutional?.attemptLimit != null) {
           limit =
             limit === null
@@ -148,7 +159,14 @@ export async function assessmentQueries(user: string) {
         }
       }
       const exhausted =
-        limit !== null && (await repo.count(user, id, context)) >= limit;
+        limit !== null &&
+        (await repo.count(
+          user,
+          id,
+          context,
+          version ?? undefined,
+          assignmentId,
+        )) >= limit;
 
       return {
         personal,

@@ -1,3 +1,4 @@
+import { requireCapacity } from "@/server/infrastructure/persistence/mongodb/resource-capacity";
 import "server-only";
 
 import { type Collection, type Db, type Document, ObjectId } from "mongodb";
@@ -26,15 +27,28 @@ type LearningGoalDocument = Document & {
 export class LearningGoalMongoRepository implements LearningGoalRepository {
   private readonly collection: Collection<LearningGoalDocument>;
 
-  constructor(database: Db) {
+  constructor(private readonly database: Db) {
     this.collection = database.collection(learningGoalsCollectionName);
   }
 
   async create(goal: LearningGoal): Promise<void> {
-    await this.collection.insertOne({
-      _id: new ObjectId(),
-      ...goal,
-    });
+    await this.database.client.withSession((session) =>
+      session.withTransaction(async () => {
+        if (goal.status === "active")
+          await requireCapacity(
+            this.database,
+            session,
+            { kind: "personal", id: goal.learnerUserId },
+            "goals",
+            learningGoalsCollectionName,
+            { learnerUserId: goal.learnerUserId, status: "active" },
+          );
+        await this.collection.insertOne(
+          { _id: new ObjectId(), ...goal },
+          { session },
+        );
+      }),
+    );
   }
 
   async findByIdForLearner(input: {
@@ -68,25 +82,48 @@ export class LearningGoalMongoRepository implements LearningGoalRepository {
   }): Promise<boolean> {
     const { goal, expectedRevision } = input;
     if (goal.revision !== expectedRevision + 1) return false;
-    const result = await this.collection.updateOne(
-      {
-        id: goal.id,
-        learnerUserId: goal.learnerUserId,
-        revision: expectedRevision,
-        status: { $nin: ["archived", "completed"] },
-      },
-      {
-        $set: {
-          title: goal.title,
-          description: goal.description,
-          targetDate: goal.targetDate,
-          status: goal.status,
-          revision: goal.revision,
-          updatedAt: goal.updatedAt,
-        },
-      },
+    return this.database.client.withSession((session) =>
+      session.withTransaction(async () => {
+        const current = await this.collection.findOne(
+          {
+            id: goal.id,
+            learnerUserId: goal.learnerUserId,
+            revision: expectedRevision,
+          },
+          { session },
+        );
+        if (!current) return false;
+        if (goal.status === "active" && current.status !== "active")
+          await requireCapacity(
+            this.database,
+            session,
+            { kind: "personal", id: goal.learnerUserId },
+            "goals",
+            learningGoalsCollectionName,
+            { learnerUserId: goal.learnerUserId, status: "active" },
+          );
+        const result = await this.collection.updateOne(
+          {
+            id: goal.id,
+            learnerUserId: goal.learnerUserId,
+            revision: expectedRevision,
+            status: { $nin: ["archived", "completed"] },
+          },
+          {
+            $set: {
+              title: goal.title,
+              description: goal.description,
+              targetDate: goal.targetDate,
+              status: goal.status,
+              revision: goal.revision,
+              updatedAt: goal.updatedAt,
+            },
+          },
+          { session },
+        );
+        return result.modifiedCount === 1;
+      }),
     );
-    return result.modifiedCount === 1;
   }
 }
 

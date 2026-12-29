@@ -1,0 +1,30 @@
+Reading a timetable|The first bus leaves at six. The next leaves at half past six.|Which bus leaves later?|The second bus
+Finding a venue|The talk has moved from the hall to the garden.|Where is the talk now?|The garden
+Describing a habit|I read the news on the train every morning.|How often does the speaker read the news?|Every morning
+Understanding a note|Please return the keys to the front desk before you leave.|What must be returned?|The keys
+Reading an invitation|The party starts at seven. Bring a dish to share.|What should guests bring?|A dish
+Reading a receipt|Two tickets cost twelve pounds in total.|How much is one ticket?|Six pounds
+Recognizing a condition|If the shop is shut, leave the parcel with Jo.|When should Jo get the parcel?|If the shop is shut
+Asking about availability|I’m free until noon, then I’m in a meeting.|When is the speaker available?|Before noon
+Identifying a preference|I can take either route, but I’d rather walk through the park.|Which route is preferred?|Through the park
+Understanding a reminder|Please renew your library card by Friday.|What is the deadline?|Friday
+Interpreting feedback|The report is thorough, though the summary could be shorter.|What needs improvement?|The length of the summary
+Reading a notice|The office is closed for repairs. Call the main branch for help.|Who can help?|The main branch
+Identifying a reservation|I support the project, provided we can keep costs down.|What condition is attached?|Keeping costs down
+Understanding an apology|I’m sorry I missed the call. My train was delayed.|What caused the missed call?|A train delay
+Recognizing a request|Could you send the agenda ahead of the meeting?|What should be sent?|The agenda
+Revising a plan|The visit was planned for May. It has been moved to June.|When will the visit take place?|June
+Checking a deadline|Please respond within two working days.|How much time is allowed?|Two working days
+Reading an update|The team is waiting for approval before ordering equipment.|What is needed first?|Approval
+Understanding a reminder|The orientation is online. Use the link in your welcome pack.|Where is the link?|In the welcome pack
+Recognizing a priority|Please check the numbers first. The layout can wait.|What comes first?|Checking the numbers
+Welcoming a visitor|The reception team will show you to the waiting area.|Who will give directions?|The reception team
+Recognizing a preference|I’d prefer a written message to a phone call.|Which method is preferred?|A written message
+Reading a clinic notice|The lift is being serviced. Please ask reception for assistance.|Where can visitors get help?|Reception
+Recognizing a concern|I’m worried I’ll miss the last bus if the visit runs late.|What worries the visitor?|Missing the last bus
+Checking a request|Could you put the appointment time in writing?|What should be written down?|The appointment time
+Understanding a handover|The interpreter has arrived, but the meeting room is still occupied.|What is preventing the meeting?|The room is occupied
+Clarifying a message|The visitor would like to speak to someone about the booking.|What is the topic?|The booking
+Reading a follow-up|The office will send a letter once the date is confirmed.|What must happen first?|The date must be confirmed
+Understanding a correction|I gave you the wrong extension. Please dial forty instead.|Which extension is correct?|Forty
+Confirming a next step|We’ll check the timetable and call you tomorrow.|When will the call happen?|Tomorrow

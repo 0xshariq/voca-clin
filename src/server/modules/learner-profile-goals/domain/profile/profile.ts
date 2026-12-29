@@ -1,9 +1,11 @@
+import type { Personalization } from "@/shared/schemas/learner-profile-goals/profile-update";
 import type { UserPreferences } from "../preferences/user-preferences";
 import { createDefaultUserPreferences } from "../preferences/user-preferences";
 
 export type LearnerProfile = Readonly<{
   userId: string;
   displayName: string;
+  personalization?: Personalization;
   preferences: UserPreferences;
   createdAt: Date;
   updatedAt: Date;
@@ -20,6 +22,7 @@ export function createLearnerProfile(
   input: Readonly<{
     userId: string;
     displayName?: string;
+    personalization?: Personalization;
     preferences?: UserPreferences;
     createdAt?: Date;
     updatedAt?: Date;
@@ -42,6 +45,7 @@ export function createLearnerProfile(
   return {
     userId,
     displayName,
+    ...(input.personalization && { personalization: input.personalization }),
     preferences: input.preferences ?? createDefaultUserPreferences(now),
     createdAt: now,
     updatedAt: input.updatedAt ?? now,

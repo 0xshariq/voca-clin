@@ -1,4 +1,9 @@
-import type { Db } from "mongodb";
+import type { ClientSession, Db } from "mongodb";
+import {
+  noticeSources,
+  pendingNotice,
+} from "@/server/infrastructure/persistence/mongodb/notice-delivery";
+import { createWorkItem } from "@/server/modules/platform-operations/domain/operations/operational-records";
 import type { AuthenticationProviderId } from "../../../domain/auth-identity/auth-identity";
 import { IdentityInvariantError } from "../../../domain/errors/identity-error";
 import {
@@ -45,7 +50,7 @@ export class IdentityMongoUnitOfWork implements IdentityUnitOfWork {
     subjectId: string,
     at: Date,
   ): Promise<void> {
-    await this.transact(async ({ identities, users, subjectStates }) => {
+    await this.transact(async ({ identities, subjectStates }, session) => {
       await subjectStates.markDeleted(provider, subjectId, at);
       const identity = await identities.findByProviderSubject(
         provider,
@@ -53,29 +58,70 @@ export class IdentityMongoUnitOfWork implements IdentityUnitOfWork {
       );
       if (!identity) return;
 
-      const user = await users.findById(identity.userId);
-      if (!user) {
-        throw new IdentityInvariantError(
-          "An authentication identity references a missing internal user.",
-        );
-      }
-      if (user.status === "deactivated") return;
-      if (!canTransitionUserStatus(user.status, "deactivated")) {
-        throw new IdentityInvariantError(
-          "The internal user cannot be deactivated from its current status.",
-        );
-      }
-      const statusUpdatedAt = getStatusUpdateTimestamp(
-        at,
-        user.createdAt,
-        user.updatedAt,
-      );
-      await users.updateStatus(user.id, "deactivated", statusUpdatedAt);
+      await this.closeAccount(identity.userId, at, session);
     });
   }
 
+  async closeAccount(userId: string, at: Date, session: ClientSession) {
+    const users = new UserMongoRepository(this.database, session);
+    const user = await users.findById(userId);
+    if (!user) {
+      throw new IdentityInvariantError(
+        "An authentication identity references a missing internal user.",
+      );
+    }
+    if (user.status === "deactivated") return;
+    if (!canTransitionUserStatus(user.status, "deactivated")) {
+      throw new IdentityInvariantError(
+        "The internal user cannot be deactivated from its current status.",
+      );
+    }
+    const statusUpdatedAt = getStatusUpdateTimestamp(
+      at,
+      user.createdAt,
+      user.updatedAt,
+    );
+    await users.updateStatus(user.id, "deactivated", statusUpdatedAt);
+    await this.database
+      .collection("entitlement_grants")
+      .updateMany(
+        { subjectUserId: user.id, revokedAt: null },
+        { $set: { revokedAt: statusUpdatedAt } },
+        { session },
+      );
+    await this.database.collection("examination_eligibility").updateMany(
+      { learner: user.id, revokedAt: null },
+      {
+        $set: {
+          revokedAt: statusUpdatedAt,
+          reason: "Identity deactivated.",
+        },
+      },
+      { session },
+    );
+    const item = createWorkItem({
+      id: `closure:${user.id}`,
+      title: "Reconcile closed account and retained records",
+      queue: "governance",
+      priority: "P1",
+      createdByUserId: "system:identity",
+      createdAt: statusUpdatedAt,
+      sourceEventKey: `closure:${user.id}`,
+    });
+    await this.database
+      .collection<{ _id: string }>(noticeSources.queue)
+      .updateOne(
+        { _id: item.id },
+        { $setOnInsert: { ...item, notice: pendingNotice(item.revision) } },
+        { session, upsert: true },
+      );
+  }
+
   async transact<T>(
-    work: (repositories: IdentityRepositories) => Promise<T>,
+    work: (
+      repositories: IdentityRepositories,
+      session: ClientSession,
+    ) => Promise<T>,
   ): Promise<T> {
     const session = this.database.client.startSession();
     let result!: T;
@@ -83,14 +129,20 @@ export class IdentityMongoUnitOfWork implements IdentityUnitOfWork {
     try {
       await session.withTransaction(
         async () => {
-          result = await work({
-            users: new UserMongoRepository(this.database, session),
-            identities: new AuthIdentityMongoRepository(this.database, session),
-            subjectStates: new IdentitySubjectStateMongoRepository(
-              this.database,
-              session,
-            ),
-          });
+          result = await work(
+            {
+              users: new UserMongoRepository(this.database, session),
+              identities: new AuthIdentityMongoRepository(
+                this.database,
+                session,
+              ),
+              subjectStates: new IdentitySubjectStateMongoRepository(
+                this.database,
+                session,
+              ),
+            },
+            session,
+          );
         },
         {
           readConcern: { level: "snapshot" },

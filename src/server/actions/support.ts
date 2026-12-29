@@ -2,6 +2,7 @@
 import { redirect } from "next/navigation";
 import { getPlatformOperationsRuntime } from "@/server/application/composition/platform-operations";
 import { supportContext } from "@/server/application/composition/support";
+import { limitRequest } from "@/server/application/request-limits";
 import {
   fileTrustSafetyAppeal,
   submitTrustSafetyReport,
@@ -24,6 +25,7 @@ export async function submitSupportAction(form: FormData) {
   if (actor.organizationId) query.set("organizationId", actor.organizationId);
   const runtime = await getPlatformOperationsRuntime();
   try {
+    if (!appeal) await limitRequest("report", actor.userId);
     await runtime.withAuditTransaction(async (session, audit) => {
       const deps = {
         ...runtime.trustSafetyDeps,

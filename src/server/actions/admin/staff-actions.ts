@@ -5,6 +5,7 @@ import { getIdentityAccessRuntime } from "@/server/application/composition/ident
 import { getPlatformOperationsRuntime } from "@/server/application/composition/platform-operations";
 import { ApplicationError } from "@/server/application/errors/application-error";
 import { applicationErrorCodes } from "@/server/application/errors/error-code";
+import { limitRequest } from "@/server/application/request-limits";
 import { resolveAuthenticatedActor } from "@/server/modules/identity-access";
 import {
   ApprovalMongoRepository,
@@ -65,6 +66,7 @@ export async function createStaffInvitationAction(
       return { status: "error", message: "Not authorized." };
     }
     const runtime = await getPlatformOperationsRuntime();
+    await limitRequest("staffInvite", context.actorUserId);
     const intendedUserId = await verifiedInvitationRecipient(
       readFormString(formData, "intendedEmail"),
     );

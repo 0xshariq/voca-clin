@@ -13,6 +13,18 @@ export async function updateLearnerProfileAction(
 ): Promise<never> {
   const input = profileUpdateSchema.safeParse({
     displayName: formData.get("displayName"),
+    personalization: Object.fromEntries(
+      [
+        "profession",
+        "specialty",
+        "destination",
+        "stage",
+        "startingLevel",
+        "timeZone",
+      ]
+        .filter((key) => formData.has(key))
+        .map((key) => [key, formData.get(key)]),
+    ),
   });
   if (!input.success) {
     redirect("/learn/settings?error=invalid");
@@ -27,7 +39,7 @@ export async function updateLearnerProfileAction(
 
   const runtime = await getLearnerProfileGoalsRuntime();
   await updateProfile(
-    { userId: actor.userId, displayName: input.data.displayName },
+    { userId: actor.userId, ...input.data },
     { profiles: runtime.profiles },
   );
   revalidatePath("/learn/settings");

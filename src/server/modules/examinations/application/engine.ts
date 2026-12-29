@@ -34,7 +34,14 @@ export interface Repository {
   attempt(user: string, exam: string, id: string): Promise<Attempt | null>;
   replay(user: string, exam: string, key: string): Promise<Attempt | null>;
   active(user: string, exam: string, context: string): Promise<Attempt | null>;
-  count(user: string, exam: string, context: string): Promise<number>;
+  count(
+    user: string,
+    exam: string,
+    context: string,
+    version?: string,
+    assignmentId?: string | null,
+  ): Promise<number>;
+  claimReplacement?(attempt: Attempt): Promise<string | null>;
   insert(a: Attempt): Promise<void>;
   replace(a: Attempt): Promise<void>;
 }
@@ -255,7 +262,13 @@ export function engine(
         personalAuthorized || caps !== null,
         "This assessment is unavailable.",
       );
-      const count = await repo.count(user, id, context);
+      const count = await repo.count(
+        user,
+        id,
+        context,
+        v.version,
+        caps?.assignmentId,
+      );
       const limit = v.definition.settings.attemptLimit;
       requireExam(limit === null || count < limit, "No attempts remain.");
       if (caps?.attemptLimit != null) {
@@ -265,7 +278,8 @@ export function engine(
         );
       }
       const a = start(v, user, context, request, at, caps ?? undefined);
-      await repo.insert(a);
+      const replacementFor = await repo.claimReplacement?.(a);
+      await repo.insert(replacementFor ? { ...a, replacementFor } : a);
       await repo.remember(user, id, request, a.id);
       return a.id;
     },

@@ -68,3 +68,11 @@ export type Question = z.infer<typeof question>;
 export type Reference = z.infer<typeof reference>;
 export type Material = z.infer<typeof material>;
 export type QuestionVersion = Reference & { bankId: string; content: Question };
+
+export function withinQuestionLimits(fields: Question["fields"]) {
+  if ("options" in fields) return fields.options.length <= 10;
+  if ("left" in fields) return fields.left.length <= 20;
+  if ("items" in fields) return fields.items.length <= 20;
+  if ("blanks" in fields) return fields.blanks.length <= 20;
+  return true;
+}

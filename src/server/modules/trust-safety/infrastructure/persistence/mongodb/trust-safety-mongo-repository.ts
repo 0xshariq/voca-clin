@@ -127,7 +127,7 @@ export class TrustSafetyMongoRepository implements TrustSafetyRepository {
   async insertDecision(decision: EnforcementDecision): Promise<void> {
     await this.collection<EnforcementDecision>(
       trustSafetyDecisionsCollection,
-    ).insertOne({ ...decision, _id: decision.id });
+    ).insertOne({ ...decision, _id: decision.id }, { session: this.session });
   }
 
   async findDecisionById(id: string): Promise<EnforcementDecision | null> {
@@ -170,7 +170,16 @@ export class TrustSafetyMongoRepository implements TrustSafetyRepository {
       trustSafetyDecisionsCollection,
     )
       .find({
-        subjectReference,
+        $or: [
+          {
+            subjectReference,
+            operation: { $ne: "examination_attempt_invalidation" },
+          },
+          {
+            affectedLearnerId: subjectReference,
+            operation: "examination_attempt_invalidation",
+          },
+        ],
         availableToAffectedPartyAt: { $lte: now },
         operation: {
           $in: institution
@@ -305,6 +314,7 @@ function toDecision(
     id: document._id,
     caseId: document.caseId,
     operation: document.operation,
+    affectedLearnerId: document.affectedLearnerId,
     subjectReference: document.subjectReference,
     rationale: document.rationale,
     remedy: document.remedy ?? null,

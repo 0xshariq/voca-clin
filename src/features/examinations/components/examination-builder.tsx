@@ -25,7 +25,7 @@ export const blankDraft: Draft = {
   framework: null,
   settings: {
     evaluationIntent: "self_practice",
-    durationMinutes: null,
+    durationMinutes: 30,
     attemptLimit: null,
     shuffleQuestions: false,
     shuffleOptions: false,
@@ -137,8 +137,8 @@ export function Builder({
           <Label className="grid gap-2">
             Title
             <Input
+              maxLength={160}
               value={d.title}
-              maxLength={240}
               onChange={(e) => set({ ...d, title: e.target.value })}
             />
           </Label>
@@ -228,6 +228,7 @@ export function Builder({
                 <Input
                   type="number"
                   min="1"
+                  max={k === "durationMinutes" ? 240 : 100}
                   placeholder={
                     k === "durationMinutes" ? "Untimed" : "Unlimited"
                   }
@@ -441,6 +442,7 @@ export function Builder({
               })}
               <Button
                 variant="outline"
+                disabled={section.groups.length >= 20}
                 onClick={() =>
                   change((x) =>
                     x.groups.push({
@@ -459,6 +461,7 @@ export function Builder({
       })}
       <Button
         variant="outline"
+        disabled={d.sections.length >= 20}
         onClick={() =>
           edit((x) =>
             x.sections.push({

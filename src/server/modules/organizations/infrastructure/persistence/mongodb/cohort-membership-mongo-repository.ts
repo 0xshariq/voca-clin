@@ -1,3 +1,4 @@
+import { requireCapacity } from "@/server/infrastructure/persistence/mongodb/resource-capacity";
 import "server-only";
 
 import { type ClientSession, type Db, ObjectId } from "mongodb";
@@ -76,6 +77,14 @@ export class CohortMembershipMongoRepository
             { session },
           );
         if (existing) return;
+        await requireCapacity(
+          this.database,
+          session,
+          { kind: "institution", id: input.organizationId },
+          "cohortLearners",
+          cohortMembershipsCollectionName,
+          { organizationId: input.organizationId, cohortId, removedAt: null },
+        );
         await this.database
           .collection(cohortMembershipsCollectionName)
           .updateOne(
