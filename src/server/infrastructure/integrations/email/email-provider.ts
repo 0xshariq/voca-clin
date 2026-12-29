@@ -1,10 +1,19 @@
 export type TransactionalEmail = Readonly<{
   recipient: string;
   deduplicationKey: string;
+  source?: {
+    kind:
+      | import("../../persistence/mongodb/notice-delivery").NoticeSource
+      | "assignment";
+    id: string;
+    revision: number;
+  };
   category:
     | "invitation"
     | "assignment-withdrawn"
     | "institution-decision"
+    | "privacy-update"
+    | "enquiry-follow-up"
     | "assignment-published"
     | "assignment-updated"
     | "assignment-due"

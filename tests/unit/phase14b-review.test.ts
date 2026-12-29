@@ -86,6 +86,7 @@ vi.mock("@/server/application/composition/organizations", () => ({
     assignments: {
       findByIdForTenant: async () => ({
         id: "assignment",
+        revision: 1,
         organizationId: "org",
         status: "published",
         cohortIds: [],

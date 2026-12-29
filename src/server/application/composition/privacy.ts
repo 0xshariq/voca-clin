@@ -31,6 +31,9 @@ export type PrivacyRequest = {
   response?: string;
   readyUntil?: Date;
   revision: number;
+  notice?: ReturnType<
+    typeof import("@/server/infrastructure/persistence/mongodb/notice-delivery").pendingNotice
+  >;
 };
 export async function privacyRequests() {
   return (await getDatabase()).collection<PrivacyRequest>(

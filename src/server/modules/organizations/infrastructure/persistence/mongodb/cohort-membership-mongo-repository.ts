@@ -1,6 +1,6 @@
 import "server-only";
 
-import { type Db, ObjectId } from "mongodb";
+import { type ClientSession, type Db, ObjectId } from "mongodb";
 import type { CohortMembership } from "../../../domain/cohort/cohort-membership";
 import type { CohortMembershipRepository } from "../../../ports/cohort-membership-repository";
 import { organizationCohortsCollectionName } from "./cohort-mongo-repository";
@@ -12,7 +12,19 @@ export { cohortMembershipsCollectionName } from "./collections";
 export class CohortMembershipMongoRepository
   implements CohortMembershipRepository
 {
-  constructor(private readonly database: Db) {}
+  constructor(
+    private readonly database: Db,
+    private readonly onChange?: (
+      session: ClientSession,
+      input: {
+        organizationId: string;
+        cohortId: string;
+        userId: string;
+        at: Date;
+        removed: boolean;
+      },
+    ) => Promise<void>,
+  ) {}
   async add(input: CohortMembership): Promise<void> {
     if (!ObjectId.isValid(input.cohortId))
       throw new Error("A valid cohort ID is required.");
@@ -52,6 +64,18 @@ export class CohortMembershipMongoRepository
           );
         if (!cohort || !membership)
           throw new Error("Cohort and active tenant membership are required.");
+        const existing = await this.database
+          .collection(cohortMembershipsCollectionName)
+          .findOne(
+            {
+              organizationId: input.organizationId,
+              cohortId,
+              userId: input.userId,
+              removedAt: null,
+            },
+            { session },
+          );
+        if (existing) return;
         await this.database
           .collection(cohortMembershipsCollectionName)
           .updateOne(
@@ -71,6 +95,13 @@ export class CohortMembershipMongoRepository
             },
             { upsert: true, session },
           );
+        await this.onChange?.(session, {
+          organizationId: input.organizationId,
+          cohortId,
+          userId: input.userId,
+          at: input.enrolledAt,
+          removed: false,
+        });
       });
     } finally {
       await session.endSession();
@@ -82,18 +113,26 @@ export class CohortMembershipMongoRepository
     userId: string;
     at: Date;
   }): Promise<boolean> {
-    const result = await this.database
-      .collection(cohortMembershipsCollectionName)
-      .updateOne(
-        {
-          organizationId: input.organizationId,
-          cohortId: new ObjectId(input.cohortId).toHexString(),
-          userId: input.userId,
-          removedAt: null,
-        },
-        { $set: { removedAt: input.at } },
-      );
-    return result.modifiedCount === 1;
+    return this.database.client.withSession((session) =>
+      session.withTransaction(async () => {
+        const cohortId = canonicalCohortId(input.cohortId);
+        const result = await this.database
+          .collection(cohortMembershipsCollectionName)
+          .updateOne(
+            {
+              organizationId: input.organizationId,
+              cohortId,
+              userId: input.userId,
+              removedAt: null,
+            },
+            { $set: { removedAt: input.at } },
+            { session },
+          );
+        if (result.modifiedCount)
+          await this.onChange?.(session, { ...input, cohortId, removed: true });
+        return result.modifiedCount === 1;
+      }),
+    );
   }
   async listUsers(input: {
     organizationId: string;

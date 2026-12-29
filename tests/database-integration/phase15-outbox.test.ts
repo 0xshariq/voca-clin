@@ -3,6 +3,7 @@ import { phase15Migrations } from "@/server/application/composition/phase-15-mig
 import { recordProtectedDenial } from "@/server/application/composition/protected-denial";
 import {
   enqueueAssignment,
+  enqueueCohortChange,
   processAssignmentJob,
 } from "@/server/application/notifications/assignment-outbox";
 import { runMigrations } from "@/server/infrastructure/persistence/mongodb";
@@ -178,6 +179,112 @@ it("counts repeated denials without hiding distinct resources, grant types or ac
     ).toBe(1);
   } finally {
     vi.useRealTimers();
+    await test.close();
+  }
+});
+
+it("supersedes old assignments and retains removed recipients across queued changes", async () => {
+  const test = await createMongoTestDatabase();
+  try {
+    const db = test.database;
+    const at = new Date();
+    const draft = createOrganizationAssignment({
+      id: "assignment",
+      organizationId: "org",
+      title: "Course",
+      createdByUserId: "staff",
+      learnerUserIds: ["first"],
+      resource: {
+        module: "curriculum",
+        owner: "platform",
+        ownerId: null,
+        resourceId: "course",
+        versionId: "one",
+      },
+      at,
+    });
+    const { assignment } = publishOrganizationAssignment(draft, at);
+    const next = {
+      ...assignment,
+      revision: assignment.revision + 1,
+      learnerUserIds: ["second"],
+    };
+    const latest = {
+      ...next,
+      revision: next.revision + 1,
+      learnerUserIds: ["third"],
+    };
+    await db.client.withSession((session) =>
+      session.withTransaction(async () => {
+        await enqueueAssignment(db, assignment, draft, session);
+        await enqueueAssignment(db, next, assignment, session);
+        await enqueueAssignment(db, latest, next, session);
+      }),
+    );
+    const deliver = vi.fn(async () => true);
+    await processAssignmentJob(db, "org", "assignment", deliver);
+    expect(deliver).toHaveBeenCalledOnce();
+    expect(deliver).toHaveBeenCalledWith(
+      expect.objectContaining({
+        revision: latest.revision,
+        previouslyTargeted: ["second", "first"],
+      }),
+    );
+    expect(
+      await db
+        .collection("assignment_outbox")
+        .countDocuments({ state: "cancelled" }),
+    ).toBe(2);
+  } finally {
+    await test.close();
+  }
+});
+
+it("queues only the changed cohort member and rolls back with the membership write", async () => {
+  const test = await createMongoTestDatabase();
+  try {
+    const db = test.database;
+    await db
+      .collection<{
+        _id: string;
+        organizationId: string;
+        cohortIds: string[];
+        status: string;
+        revision: number;
+      }>("organization_assignments")
+      .insertMany(
+        ["org", "other"].map((org) => ({
+          _id: org,
+          organizationId: org,
+          cohortIds: ["cohort"],
+          status: "published",
+          revision: 2,
+        })),
+      );
+    const input = {
+      organizationId: "org",
+      cohortId: "cohort",
+      userId: "learner",
+      at: new Date(),
+      removed: true,
+    };
+    const change = (abort: boolean) =>
+      db.client.withSession((session) =>
+        session.withTransaction(async () => {
+          await enqueueCohortChange(db, session, input);
+          if (abort) throw new Error("rollback");
+        }),
+      );
+    await expect(change(true)).rejects.toThrow("rollback");
+    expect(await db.collection("assignment_outbox").countDocuments()).toBe(0);
+    await change(false);
+    await change(false);
+    expect(await db.collection("assignment_outbox").countDocuments()).toBe(1);
+    expect(await db.collection("assignment_outbox").findOne({})).toMatchObject({
+      organizationId: "org",
+      previouslyTargeted: ["learner"],
+    });
+  } finally {
     await test.close();
   }
 });

@@ -43,6 +43,10 @@ const events = {
   "case-assigned": ["Case assigned", "/admin/trust-safety"],
   "emergency-access": ["Emergency access recorded", "/admin/approvals"],
   "queue-handoff": ["Task assigned", "/admin/settings"],
+  "privacy-update": [
+    "Personal data request updated",
+    "/learn/settings/privacy",
+  ],
   "institution-decision": ["Institution application updated", "/institution"],
   "appeal-outcome": ["Appeal decision recorded", "/learn/support/appeals"],
 } as const;
@@ -53,6 +57,8 @@ async function notify(
   sourceId: string,
   deadline: Date | null = null,
   destination = events[type][1] as string,
+  boundAddress?: string,
+  deliverySource?: import("@/server/infrastructure/integrations/email").TransactionalEmail["source"],
 ) {
   const [title] = events[type];
   const notice = {
@@ -64,9 +70,10 @@ async function notify(
     destination,
     body: "Open your workspace for details.",
     createdAt: new Date(),
+    deliverySource,
   };
   await new NotificationStore(await getDatabase()).insert(notice);
-  await deliverNoticeEmail(notice);
+  await deliverNoticeEmail(notice, boundAddress);
 }
 
 export async function notifyAssignment(
@@ -98,13 +105,40 @@ export async function notifyAssignment(
           current.status !== "cancelled"
         )
           return false;
+        if (current.revision !== job.revision) return false;
         const targets = await listTargetedLearnerUserIds(
           current,
           runtime.participation,
         );
-        for (const userId of targets) {
+        const targetSet = new Set(targets);
+        const removed = (job.previouslyTargeted ?? []).filter(
+          (userId) => !targetSet.has(userId),
+        );
+        const recipients = job.cohortChange
+          ? [job.cohortChange.userId]
+          : [...targets, ...removed];
+        for (const userId of recipients) {
+          const withdrawn =
+            job.type === "assignment-withdrawn" || !targetSet.has(userId);
           if (
-            job.type !== "assignment-withdrawn" &&
+            withdrawn &&
+            job.cohortChange &&
+            !job.previouslyTargeted?.includes(userId)
+          )
+            continue;
+          if (
+            job.cohortChange?.userId === userId &&
+            !withdrawn &&
+            job.previouslyTargeted?.includes(userId)
+          )
+            continue;
+          if (withdrawn) {
+            const member = await runtime.memberships.findActiveInOrganization({
+              organizationId: current.organizationId,
+              userId,
+            });
+            if (!member?.roles.includes("learner")) continue;
+          } else if (
             !(
               await runtime.resolveAssignmentAccess({
                 organizationId: current.organizationId,
@@ -116,13 +150,19 @@ export async function notifyAssignment(
             ).access.allowed
           )
             continue;
-          await notify(
-            job.type,
-            userId,
-            job.type === "assignment-published"
+          const sourceId = job.cohortChange
+            ? job._id
+            : job.type === "assignment-published"
               ? current.id
-              : `${current.id}:${job.revision}`,
-            job.type === "assignment-withdrawn" ? null : current.dueAt,
+              : `${current.id}:${job.revision}`;
+          await notify(
+            withdrawn ? "assignment-withdrawn" : job.type,
+            userId,
+            sourceId,
+            withdrawn ? null : current.dueAt,
+            undefined,
+            undefined,
+            { kind: "assignment", id: job._id, revision: job.revision },
           );
         }
         await evaluateAssignmentReminders(current.organizationId, current.id);
@@ -162,7 +202,15 @@ async function notifyQueue(
           permissions.capabilityCodes.includes("enquiries.handle")
         : permissions.capabilityCodes.includes("operations.read")
     )
-      await notify("queue-handoff", staff.userId, `${item.id}:${version}`);
+      await notify(
+        "queue-handoff",
+        staff.userId,
+        `${item.id}:${version}`,
+        null,
+        undefined,
+        undefined,
+        { kind: "queue", id: item.id, revision: version },
+      );
   }
 }
 
@@ -214,6 +262,9 @@ async function notifyApprovers(request: ApprovalRequest) {
         staff.userId,
         request.id,
         request.expiresAt,
+        undefined,
+        undefined,
+        { kind: "approval", id: request.id, revision: request.revision },
       );
     }
   }
@@ -228,18 +279,51 @@ export async function dispatchNotice(source: NoticeSource, id: string) {
         (await runtime.identity.unitOfWork.findUser(userId))?.status ===
         "active";
       switch (source) {
+        case "privacy": {
+          const item = await db
+            .collection<{ _id: string; userId: string; revision: number }>(
+              noticeSources.privacy,
+            )
+            .findOne({ _id: id, revision: version });
+          if (!item || !(await active(item.userId))) return false;
+          await notify(
+            "privacy-update",
+            item.userId,
+            `${id}:${version}`,
+            null,
+            undefined,
+            undefined,
+            { kind: source, id, revision: version },
+          );
+          return true;
+        }
         case "enquiry": {
           if (!emailEnabled()) return false;
           const item = await db
-            .collection<{ _id: string; enquiry?: { email: string } }>(
-              noticeSources.enquiry,
-            )
-            .findOne({ _id: id }, { projection: { "enquiry.email": 1 } });
+            .collection<{
+              _id: string;
+              enquiry?: { email: string };
+              notice?: { followUp?: boolean };
+              assignedUserId?: string;
+            }>(noticeSources.enquiry)
+            .findOne(
+              { _id: id, "notice.version": version },
+              {
+                projection: {
+                  "enquiry.email": 1,
+                  "notice.followUp": 1,
+                  assignedUserId: 1,
+                },
+              },
+            );
           if (!item?.enquiry?.email) return false;
           const status = await sendEmail({
             recipient: item.enquiry.email,
-            category: "enquiry-received",
-            deduplicationKey: `enquiry:${id}`,
+            category: item.notice?.followUp
+              ? "enquiry-follow-up"
+              : "enquiry-received",
+            source: { kind: "enquiry", id, revision: version },
+            deduplicationKey: `enquiry:${id}:${version}`,
           });
           if (status === "retry") throw new Error("Email rate limited.");
           return status === "accepted" || status === "delivered";
@@ -265,6 +349,10 @@ export async function dispatchNotice(source: NoticeSource, id: string) {
             "institution-decision",
             application.applicant,
             `${id}:${version}`,
+            null,
+            undefined,
+            application.values.email,
+            { kind: source, id, revision: version },
           );
           return true;
         }
@@ -297,6 +385,9 @@ export async function dispatchNotice(source: NoticeSource, id: string) {
             invitation.intendedUserId,
             id,
             invitation.expiresAt,
+            undefined,
+            email,
+            { kind: source, id, revision: version },
           );
           return true;
         }
@@ -321,7 +412,15 @@ export async function dispatchNotice(source: NoticeSource, id: string) {
                 resolved.staff?.status === "active" &&
                 resolved.capabilityCodes.includes("approvals.read")
               )
-                await notify("approval-decision", userId, id);
+                await notify(
+                  "approval-decision",
+                  userId,
+                  id,
+                  null,
+                  undefined,
+                  undefined,
+                  { kind: source, id, revision: version },
+                );
             }
           }
           return true;
@@ -362,7 +461,15 @@ export async function dispatchNotice(source: NoticeSource, id: string) {
             !capabilities.capabilityCodes.includes("trust_safety.investigate")
           )
             return false;
-          await notify("case-assigned", recipient, `${id}:${version}`);
+          await notify(
+            "case-assigned",
+            recipient,
+            `${id}:${version}`,
+            null,
+            undefined,
+            undefined,
+            { kind: source, id, revision: version },
+          );
           return true;
         }
         case "appeal": {
@@ -393,6 +500,8 @@ export async function dispatchNotice(source: NoticeSource, id: string) {
               id,
               null,
               `/institution/support/appeals?organizationId=${encodeURIComponent(appeal.filedByReference)}`,
+              undefined,
+              { kind: source, id, revision: version },
             );
             return true;
           }
@@ -405,7 +514,15 @@ export async function dispatchNotice(source: NoticeSource, id: string) {
             !(await active(recipient))
           )
             return false;
-          await notify("appeal-outcome", recipient, id);
+          await notify(
+            "appeal-outcome",
+            recipient,
+            id,
+            null,
+            undefined,
+            undefined,
+            { kind: source, id, revision: version },
+          );
           return true;
         }
       }

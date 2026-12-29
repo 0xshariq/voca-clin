@@ -50,6 +50,8 @@ it("deduplicates concurrent delivery, preserves unknown outcomes and enforces re
       ZOHO_CPAAS_BASE_URL: "https://cpaas.zoho.com",
       ZOHO_CPAAS_API_KEY: "synthetic",
       EMAIL_FROM_ADDRESS: "mail@example.org",
+      EMAIL_CONFIRMED_SENDER: "mail@example.org",
+      EMAIL_SENDING_DOMAIN: "example.org",
       EMAIL_FROM_NAME: "VocaClin",
       EMAIL_REPLY_TO_ADDRESS: "reply@example.org",
     }))

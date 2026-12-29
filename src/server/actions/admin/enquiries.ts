@@ -100,6 +100,7 @@ export async function updateEnquiry(form: FormData) {
           "Enquiry changed",
         );
       if (action === "assign") await dispatchNotice("queue", item.id);
+      else if (note) await dispatchNotice("enquiry", item.id);
       return "Enquiry updated.";
     },
   });

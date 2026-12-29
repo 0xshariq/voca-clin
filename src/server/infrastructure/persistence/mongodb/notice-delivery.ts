@@ -13,6 +13,7 @@ export const noticeSources = {
   emergency: "vc_emergency_access_grants",
   investigation: "vc_trust_safety_cases",
   appeal: "vc_trust_safety_appeals",
+  privacy: "vc_privacy_requests",
 } as const;
 export type NoticeSource = keyof typeof noticeSources;
 

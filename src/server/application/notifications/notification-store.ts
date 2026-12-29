@@ -8,6 +8,7 @@ export type Notice = Omit<Reminder, "type" | "deadline"> & {
     | "staff-invitation"
     | "institution-invitation"
     | "institution-decision"
+    | "privacy-update"
     | "assignment-withdrawn"
     | "assignment-published"
     | "assignment-updated"
@@ -18,6 +19,7 @@ export type Notice = Omit<Reminder, "type" | "deadline"> & {
     | "queue-handoff"
     | "appeal-outcome";
   deadline: Date | null;
+  deliverySource?: import("@/server/infrastructure/integrations/email").TransactionalEmail["source"];
 };
 type Notification = Notice & { readAt: Date | null; superseded: boolean };
 const retention = 90 * 86400000;
@@ -59,7 +61,14 @@ export class NotificationStore {
   }
 
   async insert(reminder: Notice) {
-    const { recipientUserId, type, sourceId, deadline } = reminder;
+    const {
+      recipientUserId,
+      type,
+      sourceId,
+      deadline,
+      deliverySource,
+      ...content
+    } = reminder;
     await this.records.updateOne(
       {
         recipientUserId,
@@ -68,7 +77,14 @@ export class NotificationStore {
         ...(type === "assignment-published" ? {} : { deadline }),
       },
       {
-        $setOnInsert: { ...reminder, readAt: null },
+        $setOnInsert: {
+          ...content,
+          recipientUserId,
+          type,
+          sourceId,
+          deadline,
+          readAt: null,
+        },
         $set: { superseded: false },
       },
       { upsert: true },
@@ -86,6 +102,7 @@ export class NotificationStore {
                 "staff-invitation",
                 "institution-invitation",
                 "institution-decision",
+                "privacy-update",
                 "assignment-withdrawn",
                 "assignment-published",
                 "assignment-updated",
@@ -101,6 +118,7 @@ export class NotificationStore {
             $nin: [
               "assignment-due",
               "access-expiring",
+              "approval-request",
               "staff-invitation",
               "institution-invitation",
             ] as Notice["type"][],

@@ -13,6 +13,7 @@ import {
   labelize,
   statusTone,
 } from "@/features/admin/components/admin-ui";
+import { recoverDelivery } from "@/server/actions/admin/delivery-recovery";
 import {
   addWorkItemNoteAction,
   applySettingChangeAction,
@@ -33,6 +34,7 @@ import {
 import { runReminderEvaluation } from "@/server/actions/admin/reminders";
 import { getPlatformOperationsRuntime } from "@/server/application/composition/platform-operations";
 import { evaluateCurrentStaffAccess } from "@/server/application/composition/staff-access";
+import type { Delivery } from "@/server/infrastructure/integrations/email/send-email";
 import {
   platformSettingDescriptions,
   platformSettingKeys,
@@ -89,6 +91,30 @@ export default async function AdminSettingsPage(
     ]);
   const effective = resolveEffectiveSettings(settingsEntries);
   const returnTo = "/admin/settings";
+  const deliveries = has("delivery.inspect")
+    ? await runtime.database
+        .collection<Delivery>("vc_transactional_email")
+        .find(
+          {
+            status: {
+              $in: ["pending", "uncertain", "failed", "retry", "accepted"],
+            },
+          },
+          {
+            projection: {
+              _id: 1,
+              category: 1,
+              status: 1,
+              attempts: 1,
+              createdAt: 1,
+              updatedAt: 1,
+            },
+          },
+        )
+        .sort({ updatedAt: -1 })
+        .limit(50)
+        .toArray()
+    : [];
 
   return (
     <AdminShell
@@ -106,6 +132,66 @@ export default async function AdminSettingsPage(
       <AdminFeedback searchParams={searchParams} />
 
       <div className="grid gap-6">
+        {has("delivery.inspect") && (
+          <AdminSection title="Transactional email review">
+            {!deliveries.length && (
+              <AdminEmpty>No deliveries awaiting review.</AdminEmpty>
+            )}
+            {deliveries.map((item) => (
+              <article key={item._id} className="grid gap-2 rounded border p-4">
+                <p>
+                  {item.category} · {item.status} · {item.attempts} attempts ·{" "}
+                  {formatDateTime(item.updatedAt ?? item.createdAt)}
+                </p>
+                <p className="break-all text-xs">{item._id}</p>
+                {has("delivery.recover") && (
+                  <form action={recoverDelivery} className="grid gap-2">
+                    <input name="id" type="hidden" value={item._id} />
+                    <label htmlFor={item._id}>
+                      Provider evidence reference
+                      <input
+                        id={item._id}
+                        name="evidence"
+                        required
+                        maxLength={300}
+                        className="block w-full rounded border bg-background p-2"
+                      />
+                    </label>
+                    <div className="flex flex-wrap gap-3">
+                      {["pending", "uncertain"].includes(item.status) && (
+                        <button type="submit" name="decision" value="accepted">
+                          Confirm acceptance
+                        </button>
+                      )}
+                      {["pending", "uncertain", "accepted"].includes(
+                        item.status,
+                      ) && (
+                        <>
+                          <button
+                            type="submit"
+                            name="decision"
+                            value="delivered"
+                          >
+                            Confirm delivery
+                          </button>
+                          <button type="submit" name="decision" value="failed">
+                            Confirm failure
+                          </button>
+                        </>
+                      )}
+                      {["failed", "retry"].includes(item.status) &&
+                        item.attempts < 5 && (
+                          <button type="submit" name="decision" value="retry">
+                            Retry after revalidation
+                          </button>
+                        )}
+                    </div>
+                  </form>
+                )}
+              </article>
+            ))}
+          </AdminSection>
+        )}
         <AdminSection
           description="Approved editable operational settings only. MFA requirements, session limits, permission definitions, legal policies, approval requirements, secrets, entitlements and retention policies are never editable here."
           title="Operational configuration"

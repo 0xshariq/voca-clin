@@ -2255,6 +2255,8 @@ Do not create notification database collections until notification history/prefe
 - `tests/e2e/search/published-content-search.spec.ts`
 - `tests/e2e/notifications/invitation-and-assignment-notifications.spec.ts`
 
+The 2026-12-29 amendment adds the configurable five-mailbox routing, bound-address checks, cohort and assignment recovery and staff delivery review in src/server/application/notifications, src/server/infrastructure/integrations/email, src/server/actions/admin/delivery-recovery.ts and /admin/settings. See the Phase 14B decision record. Verification pending.
+
 ## 21.8 Exit criteria
 
 - R1 contributor submission handling exists only if intake mechanism/eligibility are approved; otherwise the open decision remains clearly gated.

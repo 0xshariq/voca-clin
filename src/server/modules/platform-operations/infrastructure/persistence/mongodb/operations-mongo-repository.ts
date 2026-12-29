@@ -163,6 +163,15 @@ export class OperationsMongoRepository implements OperationsRepository {
             status: item.status,
             assignedUserId: item.assignedUserId,
             ...handoff(item),
+            ...(note
+              ? {
+                  notice: {
+                    ...pendingNotice(item.revision),
+                    kind: "enquiry",
+                    followUp: true,
+                  },
+                }
+              : {}),
             assignedRole: item.assignedRole,
             history: item.history,
             revision: item.revision,

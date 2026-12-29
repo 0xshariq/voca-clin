@@ -2,15 +2,18 @@ import "server-only";
 import { createHash } from "node:crypto";
 import { getDatabase } from "@/server/infrastructure/persistence/mongodb";
 import type { EmailOutcome, TransactionalEmail } from "./email-provider";
-import { zohoProvider } from "./zoho";
+import { emailEnabled, zohoProvider } from "./zoho";
 
-type Delivery = {
+export type Delivery = {
   _id: string;
   recipientHash: string;
   createdAt: Date;
   attempts: number;
   status: EmailOutcome | "pending";
   nextAttempt?: Date;
+  category?: TransactionalEmail["category"];
+  updatedAt?: Date;
+  source?: TransactionalEmail["source"];
 };
 const hash = (value: string) =>
   createHash("sha256").update(value).digest("hex");
@@ -18,11 +21,7 @@ const hash = (value: string) =>
 export async function sendEmail(
   message: TransactionalEmail,
 ): Promise<EmailOutcome> {
-  if (
-    process.env.EMAIL_PROVIDER !== "zoho-cpaas" ||
-    process.env.EMAIL_DELIVERY_ENABLED !== "true"
-  )
-    return "disabled";
+  if (!emailEnabled(process.env)) return "disabled";
   const db = await getDatabase();
   const records = db.collection<Delivery>("vc_transactional_email");
   const attemptsLog = db.collection<{ recipientHash: string; createdAt: Date }>(
@@ -69,7 +68,15 @@ export async function sendEmail(
       );
       await records.replaceOne(
         { _id: id },
-        { recipientHash, createdAt: now, attempts, status: "pending" },
+        {
+          recipientHash,
+          createdAt: existing?.createdAt ?? now,
+          updatedAt: now,
+          category: message.category,
+          source: message.source,
+          attempts,
+          status: "pending",
+        },
         { session, upsert: true },
       );
       return attempts;
@@ -83,6 +90,7 @@ export async function sendEmail(
     {
       $set: {
         status,
+        updatedAt: new Date(),
         ...(status === "retry"
           ? {
               nextAttempt: new Date(

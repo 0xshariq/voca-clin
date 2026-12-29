@@ -56,3 +56,5 @@ During implementation, enforce these rules with dependency review and tests/lint
 Governance owns reviewer qualifications, exact-version external evidence and historical verification snapshots. Platform Operations owns the designation grant, staff identity and independent approval. The application composition resolves active permissions inside the governance transaction. Academic and rights decisions require an independent matching qualification. A decision may retain a valid historical snapshot after the qualification expires.
 
 Institution application and pilot workflows coordinate identity, existing approvals and organization registration in a single audit transaction. The support service resolves role and tenant before calling Trust & Safety. Privacy requests use a separate protected queue. Only the requesting learner can consume a profile download.
+
+Notification delivery uses the owning assignment or cohort transaction for durable intent. The provider adapter owns delivery reservations and outcome state. Staff recovery reads only approved metadata and resolves the original source through its normal authorization checks.

@@ -8,6 +8,8 @@ import {
   privacyKinds,
   privacyRequests,
 } from "@/server/application/composition/privacy";
+import { dispatchNotice } from "@/server/application/notifications/events";
+import { pendingNotice } from "@/server/infrastructure/persistence/mongodb/notice-delivery";
 import {
   resolveStaffCapabilities,
   StaffMongoRepository,
@@ -38,6 +40,7 @@ export async function requestPrivacyAction(form: FormData) {
         createdAt: new Date(),
         status: "submitted",
         revision: 1,
+        notice: pendingNotice(1),
       },
       { session },
     );
@@ -51,6 +54,7 @@ export async function requestPrivacyAction(form: FormData) {
       reason: "Authenticated personal data request.",
     });
   });
+  await dispatchNotice("privacy", id);
   redirect(path + "?saved=1");
 }
 
@@ -117,6 +121,8 @@ export async function processPrivacyAction(form: FormData) {
           change.status = operation === "decline" ? "declined" : "reviewed";
           change.response = reason;
         }
+        if (operation !== "assign" && operation !== "triage")
+          change.notice = pendingNotice(item.revision + 1);
         const saved = await requests.updateOne(
           { _id: id, revision: item.revision },
           { $set: change, $inc: { revision: 1 } },
@@ -133,6 +139,7 @@ export async function processPrivacyAction(form: FormData) {
           reason,
         });
       });
+      await dispatchNotice("privacy", id);
       return "Privacy request updated.";
     },
   });

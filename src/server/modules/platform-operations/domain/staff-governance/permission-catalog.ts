@@ -327,6 +327,20 @@ export const staffPermissionDefinitions = [
     true,
   ),
   definition(
+    "delivery.inspect",
+    "read",
+    "operations",
+    "Inspect redacted delivery failure metadata.",
+    true,
+  ),
+  definition(
+    "delivery.recover",
+    "write",
+    "operations",
+    "Reconcile and retry eligible transactional delivery failures.",
+    true,
+  ),
+  definition(
     "operations.read",
     "read",
     "operations",
@@ -403,6 +417,8 @@ export const staffRolePermissions: Readonly<
     "search.staff",
   ],
   platform_administrator: [
+    "delivery.inspect",
+    "delivery.recover",
     "pilot.request",
     "privacy.process",
     "reminders.assignment",
@@ -491,6 +507,7 @@ export const staffRolePermissions: Readonly<
     "search.staff",
   ],
   operations_analyst: [
+    "delivery.inspect",
     "reminders.assignment",
     "analytics.read",
     "operations.read",

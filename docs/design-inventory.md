@@ -154,3 +154,5 @@ The content workspace links to /admin/content/competencies. It uses the existing
 The platform examination authoring routes reuse the question-bank editor and examination builder in the staff shell. The existing learner and institution editor references supplement the design system. The examination detail links to the separate exact-version governance page. Authenticated browser verification remains manual.
 
 The institution application, settings, support and appeal screens use the existing workspace components. The restricted account appeal page omits the workspace shell. Privacy and pilot access use the learner shell. Staff review uses the existing administration and approval screens.
+
+The existing staff settings page includes a transactional delivery review panel. The panel projects only category, status, attempt count, date and hashed reference. Recovery controls require the designated capability.

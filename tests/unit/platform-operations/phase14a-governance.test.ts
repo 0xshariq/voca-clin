@@ -91,12 +91,26 @@ describe("Phase 14A permission matrix", () => {
   it("denies Operations Analyst security administration and raw learner data", () => {
     const oa = getRolePermissionCodes("operations_analyst");
     expect(oa).toEqual([
+      "delivery.inspect",
       "reminders.assignment",
       "analytics.read",
       "operations.read",
       "operations.manage",
       "search.staff",
     ]);
+  });
+
+  it("limits recovery to platform administrators and permits redacted inspection for operations analysts", () => {
+    expect(getRolePermissionCodes("platform_administrator")).toContain(
+      "delivery.recover",
+    );
+    expect(getRolePermissionCodes("operations_analyst")).not.toContain(
+      "delivery.recover",
+    );
+    expect(getRolePermissionCodes("support_specialist")).not.toContain(
+      "delivery.inspect",
+    );
+    expect(isGrantablePermission("delivery.inspect")).toBe(false);
   });
 
   it("does not give Support Specialists analytics or security administration", () => {

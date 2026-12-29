@@ -651,3 +651,39 @@ pnpm test:e2e --workers=2 --timeout=90000 --max-failures=3 stopped with 18 passe
 Institution application outcomes now carry a revision-bound delivery intent. The worker verifies the representative's current email binding. Institutional appeals retain the representative ID and check active owner or admin membership before sending a notice. Assignment notifications and reminders recheck assignment access. The enquiry acknowledgement and queue handoff use separate claim predicates on the owning work item. The email adapter is disabled unless both provider and delivery switches are enabled. Current Clerk primary email verification is required for account notifications. Enquiry acknowledgement is limited to the submitted address and contains no enquiry details. A failed provider call cannot undo the original operation. No live delivery or production scheduling was performed. Verification pending.
 
 The 2026-12-29 Phase 15 verification includes the Phase 14B review, reminder, authorization, notification and enquiry suites. The full tests passed 392 unit/module, eight API and 102 database cases. The isolated browser run passed 40 public and signed-out checks across desktop and mobile Chromium. The Phase 15 record lists exact commands and remaining checks. The provider was exercised with mocked responses only. Authenticated switching, real recipient delivery and failure reconciliation remain unverified.
+
+## Final owner amendment, 2026-12-29
+
+The corrected Section 4 supersedes the earlier proposed sender. The five existing company mailboxes are the only allocation. Zoho CPaaS uses the verified regional endpoint and server-only credentials. Live delivery requires separate authorization, a confirmed sender and a monitored reply mailbox. The technology lead coordinates verification and controlled live testing. Operations monitors the support mailbox. Clerk retains authentication email delivery.
+
+| Configuration | Approved value |
+| --- | --- |
+| Sending domain | vocaclin.cv |
+| Transactional sender and reply address | care@vocaclin.cv |
+| Display name | VocaClin |
+| Internal technology and security alerts | it@vocaclin.cv |
+| Product feedback | feedback@vocaclin.cv |
+| Marketing | marketing@vocaclin.cv |
+| Human resources | hr@vocaclin.cv |
+
+The transactional route covers welcome, institution invitations, assignment updates and reminders, credentials, institution decisions, security notices, support, enquiries, privacy and closure. Promotional and HR messages remain separate. No additional mailbox, subscription, live send or scheduled execution is authorized.
+
+### Implementation
+
+The server checks EMAIL_PROVIDER, EMAIL_DELIVERY_ENABLED and EMAIL_CONFIRMED_SENDER against the configured address and EMAIL_SENDING_DOMAIN. Bound invitations and institution decisions use the verified address on the original record. Other account notices require a currently verified primary address. The sender, reply address, name, domain and endpoint are configurable. In-app notices precede provider delivery. Critical delivery failures create a deduplicated support task.
+
+The assignment outbox records prior targets, cancels older pending revisions and rechecks current targeting. Cohort membership changes enqueue targeted jobs in the same transaction. The settings page exposes redacted delivery metadata to authorized Platform Admins and Operations Analysts. Only a Platform Admin with fresh authorization can record provider evidence and retry a confirmed failure. Uncertain outcomes require reconciliation first. The original source revision and retry limit remain binding. Verification pending.
+
+### Phase 14B engineering verification, 2026-12-29
+
+The corrected configuration uses the existing five mailboxes and leaves EMAIL_CONFIRMED_SENDER empty by default. Provider tests use synthetic addresses and a mocked transport. The worker now also handles privacy updates and enquiry follow-up acknowledgements without including private text. Staff can inspect delivery status and record reconciliation evidence. There is no production configuration or mailbox creation.
+
+The targeted unit run covered sender confirmation, invitation binding, reminders, discovery and authorization. The outbox suite covered cohort rollback, tenant scope and superseded assignments. The first full unit run exposed the earlier Operations Analyst permissions expectation. The Q69 amendment permits redacted inspection. Updated the test and added checks against unauthorized retries.
+
+- pnpm test passed 395 tests in 93 files.
+- pnpm test:api passed eight tests in three files.
+- pnpm test:database --testTimeout=90000 passed 104 tests in 28 files against disposable loopback MongoDB 8.0.12.
+- pnpm typecheck, pnpm lint --reporter=summary, pnpm build and git diff --check passed. The build generated 97 pages. Biome reported informational template-literal suggestions.
+- Browser verification continues with the isolated dependency directory. The signed-in journeys require isolated Clerk identities. Live email, company verification, scheduler activation and persistent migrations remain separately controlled.
+
+The Phase 14B record covers the approved community exclusion, AI foundation, discovery, navigation, public enquiry, English localization, polling and notification paths. Phase 15 owns the release-wide browser matrix and owner acceptance. Engineering closure remains subject to the remaining verification and failure recovery checks.

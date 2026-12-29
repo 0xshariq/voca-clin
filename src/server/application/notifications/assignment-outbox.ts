@@ -1,6 +1,8 @@
 import "server-only";
 import { randomUUID } from "node:crypto";
 import type { ClientSession, Db, Filter } from "mongodb";
+import { organizationAssignmentsCollectionName } from "@/server/modules/organizations/infrastructure/persistence/mongodb/assignment-mongo-repository";
+import { cohortMembershipsCollectionName } from "@/server/modules/organizations/infrastructure/persistence/mongodb/collections";
 import type { OrganizationAssignment } from "../../modules/organizations";
 
 export type AssignmentJob = {
@@ -8,6 +10,8 @@ export type AssignmentJob = {
   organizationId: string;
   assignmentId: string;
   revision: number;
+  previouslyTargeted?: string[];
+  cohortChange?: { userId: string; cohortId: string };
   type: "assignment-published" | "assignment-updated" | "assignment-withdrawn";
   state:
     | "pending"
@@ -56,6 +60,47 @@ export async function enqueueAssignment(
         : "assignment-updated";
   const { organizationId, id: assignmentId, revision } = assignment;
   const _id = JSON.stringify([organizationId, assignmentId, revision]);
+  const jobs = db.collection<AssignmentJob>("assignment_outbox");
+  const previousJobs = await jobs
+    .find(
+      {
+        organizationId,
+        assignmentId,
+        state: { $in: ["pending", "retry", "processing"] },
+      },
+      { session, projection: { previouslyTargeted: 1 } },
+    )
+    .toArray();
+  const members = previous.cohortIds.length
+    ? await db
+        .collection(cohortMembershipsCollectionName)
+        .find(
+          {
+            organizationId,
+            cohortId: { $in: previous.cohortIds },
+            removedAt: null,
+          },
+          { session, projection: { userId: 1 } },
+        )
+        .toArray()
+    : [];
+  const previouslyTargeted = [
+    ...new Set([
+      ...previous.learnerUserIds,
+      ...members.map((member) => String(member.userId)),
+      ...previousJobs.flatMap((job) => job.previouslyTargeted ?? []),
+    ]),
+  ];
+  await jobs.updateMany(
+    {
+      organizationId,
+      assignmentId,
+      revision: { $lt: revision },
+      state: { $in: ["pending", "retry", "processing"] },
+    },
+    { $set: { state: "cancelled" }, $unset: { lease: "", leaseUntil: "" } },
+    { session },
+  );
   await db.collection<AssignmentJob>("assignment_outbox").updateOne(
     { _id },
     {
@@ -63,6 +108,7 @@ export async function enqueueAssignment(
         organizationId,
         assignmentId,
         revision,
+        previouslyTargeted,
         type,
         state: "pending",
         attempts: 0,
@@ -71,6 +117,60 @@ export async function enqueueAssignment(
     },
     { upsert: true, session },
   );
+}
+
+export async function enqueueCohortChange(
+  db: Db,
+  session: ClientSession,
+  input: {
+    organizationId: string;
+    cohortId: string;
+    userId: string;
+    at: Date;
+    removed: boolean;
+  },
+) {
+  const { organizationId, cohortId, userId, at, removed } = input;
+  const assignments = await db
+    .collection(organizationAssignmentsCollectionName)
+    .find(
+      {
+        organizationId,
+        cohortIds: cohortId,
+        status: { $in: ["published", "active"] },
+      },
+      { session, projection: { _id: 1, revision: 1 } },
+    )
+    .toArray();
+  for (const assignment of assignments) {
+    const assignmentId = String(assignment._id);
+    const _id = JSON.stringify([
+      organizationId,
+      assignmentId,
+      assignment.revision,
+      cohortId,
+      userId,
+      at.getTime(),
+      removed,
+    ]);
+    await db.collection<AssignmentJob>("assignment_outbox").updateOne(
+      { _id },
+      {
+        $setOnInsert: {
+          organizationId,
+          assignmentId,
+          revision: assignment.revision,
+          cohortChange: { cohortId, userId },
+          previouslyTargeted: removed ? [userId] : [],
+          type: "assignment-updated",
+          state: "pending",
+          attempts: 0,
+          dueAt: at,
+        },
+      },
+      { upsert: true, session },
+    );
+  }
 }
 
 export function dueAssignmentJobs(at: Date): Filter<AssignmentJob> {
