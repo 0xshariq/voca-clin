@@ -37,6 +37,10 @@ const proposal = z.discriminatedUnion("kind", [
     name: text,
     outcome: text,
     skill: z.enum(languageSkills),
+    parent: z
+      .string()
+      .regex(/^[a-f0-9-]{36}:\d+$/)
+      .optional(),
   }),
   z.object({
     ...shared,
@@ -47,6 +51,7 @@ const proposal = z.discriminatedUnion("kind", [
     competencyVersion: z.number().int().positive(),
     activityId: text,
     versionId: text,
+    historical: z.boolean().optional(),
   }),
 ]);
 function target(payload: z.infer<typeof proposal>) {
@@ -93,6 +98,7 @@ export async function proposeCompetency(form: FormData) {
               name: form.get("name"),
               outcome: form.get("outcome"),
               skill: form.get("skill"),
+              parent: readFormString(form, "parent") || undefined,
             }
           : {
               ...sharedInput,
@@ -102,6 +108,7 @@ export async function proposeCompetency(form: FormData) {
               competencyVersion: Number(competencyVersion),
               activityId,
               versionId,
+              historical: form.get("historical") === "true",
             },
       );
       const id = await runtime.withAuditTransaction(async (session, audit) => {
@@ -177,6 +184,17 @@ export async function executeCompetency(form: FormData) {
         ).verify(reviewer.id, payload.domain, new Date(), payload.reviewerId);
         const competencies = new CompetencyMongoRepository(db, session);
         if (payload.kind === "competency") {
+          const [parentId, parentVersion] = payload.parent?.split(":") ?? [];
+          if (parentId) {
+            const parent = await competencies.findCurrent(parentId);
+            if (
+              !parent ||
+              parent.lifecycle !== "active" ||
+              parent.category !== payload.domain ||
+              parent.version !== Number(parentVersion)
+            )
+              throw new Error("Parent unavailable");
+          }
           await createCompetency(
             {
               id: payload.id,
@@ -184,8 +202,8 @@ export async function executeCompetency(form: FormData) {
               name: payload.name,
               description: payload.outcome,
               learningOutcomes: [payload.outcome],
-              parentCompetencyId: null,
-              parentCompetencyVersion: null,
+              parentCompetencyId: parentId ?? null,
+              parentCompetencyVersion: parentId ? Number(parentVersion) : null,
               skills: [payload.skill],
               category: payload.domain,
               domain: "language_communication",
@@ -230,6 +248,26 @@ export async function executeCompetency(form: FormData) {
             !activity.activity.content.skills.includes(skill)
           )
             throw new Error("Incompatible activity.");
+          if (payload.historical && previous)
+            throw new Error("Historical scope requires a new mapping");
+          if (payload.historical)
+            await db
+              .collection<{ _id: string } & Record<string, unknown>>(
+                "vc_evidence_backfills",
+              )
+              .insertOne(
+                {
+                  _id: approved.id,
+                  mappingId: payload.id,
+                  revision: payload.revision,
+                  activityId: payload.activityId,
+                  versionId: payload.versionId,
+                  approvedAt: new Date(),
+                  state: "pending",
+                  reason: approved.reason,
+                },
+                { session },
+              );
           await createEvidenceMapping(
             {
               id: payload.id,

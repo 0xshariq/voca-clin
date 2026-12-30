@@ -1869,7 +1869,7 @@ Do not automate regulatory submissions without human authorization.
 | Alternate domain entry        | `www.vocaclin.cv`, redirect to canonical domain where configured |
 | Technology contact            | `it@vocaclin.cv`, subject to verified operational use            |
 | Intended support contact      | `care@vocaclin.cv`, subject to mailbox verification              |
-| Intended transactional sender | `notifications@vocaclin.cv`, subject to sender configuration     |
+| Intended transactional sender | `notifications@vocaclin.cv` (superseded by the approved care mailbox), subject to sender configuration     |
 | Trademark clearance           | Required from company/legal authority                            |
 | Privacy notice                | Required before real-user pilot                                  |
 | Terms of use                  | Required before real-user pilot                                  |
@@ -2115,7 +2115,7 @@ Recommended application environment variables:
 | `EMAIL_REPLY_TO_ADDRESS` | Verified monitored support address |
 | `EMAIL_DELIVERY_ENABLED` | Explicit live-delivery switch      |
 
-Recommended sender: `notifications@vocaclin.cv`.
+Recommended sender: `notifications@vocaclin.cv` (superseded by the approved care mailbox).
 
 Recommended monitored reply address: `care@vocaclin.cv`.
 
@@ -3683,3 +3683,18 @@ Q58–59 use the existing privacy request and Approval Center for profile retent
 Q14–16 add a bounded local maintenance command using existing handlers. The worker records lease ownership, progress and backoff in vc_local_jobs. It handles deadline recovery, completion checks, credentials, reminders, transactional notices, review tasks and isolated notification cleanup. Access and approval expiry remain enforced when used. See src/worker/README.md. Production scheduling, live delivery and destructive retention automation require separate authorization. Verification pending.
 
 The [verification report](../phase-15-acceptance.md) supersedes the earlier engineering gap summary for these foundations. The owner’s revised scope leaves the final release acceptance and production gates open.
+
+### 30 December 2026 · Final implementation audit
+
+The owner restored the full approved Release 1 engineering scope after the earlier foundation milestone. The [implementation and acceptance record](../phase-15-acceptance.md) supersedes earlier status summaries. The India pilot, current roles, independent approvals, exact versions, company verification and operational gates continue to apply. See the final acceptance record for results.
+
+- Staff entry uses the admin sign-in route and a fallback to the staff home. The proxy preserves the destination, including invitation tokens. Initial owner creation uses a unique claim, an active identity check and a single transaction for staff and audit. Ordinary invitations exclude protected roles. Role changes use the Approval Center. The company must separately authorize an eligible independent owner before protected changes requiring two owners.
+- Learner administration adds internal ID search, status, scoped grants, pilot and exceptional eligibility operations, activity history and links to privacy and Trust & Safety. Suspension and restoration bind the identity revision. The actor cannot target their own account or staff through this path.
+- Q14–19 and Q69–71 use bounded, leased MongoDB operations and a disabled-by-default authenticated dispatcher. The operational workspace displays failed sources and independent verification receipts. Reconciliation reloads the current record. Email ambiguity requires provider review. Monitoring consumes protected samples and generates actionable operational work.
+- Q58–59 and Q86 extend the reviewed personal data download, correction, consent withdrawal and grievance handling. Retention decisions bind the category, legal reference and revision. Closure removes active membership, grants, eligibility and pending downloads, restricts active enrolments and creates provider reconciliation work. Destructive processing requires formal approval.
+- Q28–29 use immutable curriculum revisions, node hierarchy, ordering, prerequisites and a separately approved exact-source historical backfill. Parent competency versions and matching reviewer qualifications are checked before execution. Historical participation remains factual.
+- Reviewer renewal and expansion create linked pending records. Activation checks the predecessor revision and retires the old authority atomically. Revocation creates work for historical reassessment. The reviewing CAA records a separate decision with a current qualification snapshot. External evidence requires company verification, an exact version and an independent qualified validator. It creates no reviewer account.
+- Overturned suspensions require an independent restoration approval. A replacement attempt uses the examination remedy path. Execution and the appeal outcome share a transaction. Assignment reconciliation requires an active organization, an active learner membership and matching current sponsorship. Organization-only revocation preserves independent personal grants.
+- The approved draft package remains subject to academic and rights review. The PR checks are prepared for company-controlled CI. No production scheduler, service, credential, migration, reviewer designation, deployment or live message was activated.
+
+The [final audit and verification](../phase-15-acceptance.md) records the 12 review areas, local verification, signed-in acceptance and external gates. The product owner will conduct manual role testing. The approved engineering pass is ready for code review.

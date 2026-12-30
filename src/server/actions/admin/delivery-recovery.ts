@@ -147,3 +147,76 @@ export async function recoverDelivery(form: FormData) {
     },
   });
 }
+
+export async function confirmFallback(form: FormData) {
+  await runAdminAction({
+    returnTo: "/admin/settings",
+    run: async () => {
+      const verify = form.get("operation") === "verify";
+      const actor = await requireStaffCapability(
+        verify ? "audit.corrective.verify" : "delivery.recover",
+        { sensitive: true },
+      );
+      if (!verify && !actor.staff?.roles.includes("platform_administrator"))
+        throw new Error("Forbidden");
+      const id = z
+        .string()
+        .regex(/^[a-f0-9]{64}$/)
+        .parse(form.get("id"));
+      const evidence = z
+        .string()
+        .trim()
+        .min(1)
+        .max(300)
+        .parse(form.get("evidence"));
+      const runtime = await getPlatformOperationsRuntime();
+      await runtime.withAuditTransaction(async (session, audit) => {
+        const records = runtime.database.collection<{ _id: string }>(
+          "vc_operational_work_items",
+        );
+        const at = new Date();
+        const result = await records.updateOne(
+          {
+            _id: id,
+            "mandatoryDelivery.state": verify ? "recorded" : "pending",
+            "mandatoryDelivery.recipientUserId": { $ne: actor.actorUserId },
+            ...(verify
+              ? { "mandatoryDelivery.recordedBy": { $ne: actor.actorUserId } }
+              : {}),
+          },
+          {
+            $set: verify
+              ? {
+                  "mandatoryDelivery.state": "verified",
+                  "mandatoryDelivery.verifiedBy": actor.actorUserId,
+                  "mandatoryDelivery.verifiedAt": at,
+                }
+              : {
+                  "mandatoryDelivery.state": "recorded",
+                  "mandatoryDelivery.recordedBy": actor.actorUserId,
+                  "mandatoryDelivery.recordedAt": at,
+                  "mandatoryDelivery.evidence": evidence,
+                },
+          },
+          { session },
+        );
+        if (!result.matchedCount)
+          throw new Error("Unavailable or conflicting delivery review");
+        await audit({
+          actorId: actor.actorUserId,
+          actorKind: "user",
+          action: verify
+            ? "email.fallback.verified"
+            : "email.fallback.recorded",
+          resourceType: "work_item",
+          resourceId: id,
+          reason: evidence,
+          outcome: "success",
+        });
+      });
+      return verify
+        ? "Fallback independently verified."
+        : "Manual communication recorded for independent review.";
+    },
+  });
+}

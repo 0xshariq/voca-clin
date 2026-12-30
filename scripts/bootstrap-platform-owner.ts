@@ -1,31 +1,13 @@
 import { existsSync } from "node:fs";
 import { clerkClient } from "@clerk/nextjs/server";
 import type { Db } from "mongodb";
+import { bootstrapOwner } from "@/server/application/composition/bootstrap-owner";
 import { getDatabase } from "@/server/infrastructure/persistence/mongodb";
-import { appendAuditRecord } from "@/server/modules/audit-oversight/application/recording/append-audit-record";
-import { Sha256AuditIntegrityVerifier } from "@/server/modules/audit-oversight/infrastructure/integrity/audit-integrity-verifier";
-import { AuditRecordMongoRepository } from "@/server/modules/audit-oversight/infrastructure/persistence/mongodb/audit-record-mongo-repository";
 import { ensureInternalUser } from "@/server/modules/identity-access/application/identity/ensure-internal-user";
 import { IdentityMongoUnitOfWork } from "@/server/modules/identity-access/infrastructure/persistence/mongodb/identity-mongo-unit-of-work";
-import { createStaffMember } from "@/server/modules/platform-operations/domain/staff-governance/staff-member";
-import {
-  StaffMongoRepository,
-  staffMembersCollection,
-} from "@/server/modules/platform-operations/infrastructure/persistence/mongodb/staff-mongo-repository";
 
-/**
- * Guarded, idempotent first Platform Owner bootstrap (Phase 14A A2b).
- *
- * Execution against a persistent or production environment is NOT approved by
- * the Phase 14A implementation approval. The script:
- *   - refuses to run without an explicit environment allow-list entry,
- *   - requires a single allowlisted email matching a verified Clerk identity,
- *   - is idempotent for the same identity but refuses to elevate anyone else,
- *   - only creates the initial Platform Owner when no active owner exists,
- *   - records an audit event and undoes the staff insert if auditing fails.
- */
 const bootstrapEnvironment = process.env.PHASE14A_BOOTSTRAP_ENVIRONMENT;
-const allowedEnvironments = ["development", "test"] as const;
+const allowedEnvironments = ["development", "test", "production"] as const;
 type BootstrapEnvironment = (typeof allowedEnvironments)[number];
 
 const allowlistedEmail = (process.env.PLATFORM_OWNER_BOOTSTRAP_EMAIL ?? "")
@@ -36,9 +18,11 @@ async function findVerifiedClerkSubject(email: string): Promise<string | null> {
   try {
     const client = await clerkClient();
     const result = await client.users.getUserList({ emailAddress: [email] });
+    if (result.totalCount !== 1) return null;
     for (const user of result.data) {
       const verified = user.emailAddresses.some(
         (address) =>
+          address.id === user.primaryEmailAddressId &&
           address.emailAddress.toLowerCase() === email &&
           address.verification?.status === "verified",
       );
@@ -51,9 +35,23 @@ async function findVerifiedClerkSubject(email: string): Promise<string | null> {
 }
 
 async function main(environment: BootstrapEnvironment) {
-  for (const envFile of [`.env.${environment}.local`, ".env.local", ".env"]) {
-    if (existsSync(envFile)) process.loadEnvFile(envFile);
-  }
+  const evidence = process.env.PLATFORM_OWNER_BOOTSTRAP_AUTHORIZATION?.trim();
+  if (
+    environment === "production" &&
+    (!evidence ||
+      process.env.PLATFORM_OWNER_BOOTSTRAP_ENABLED !== "true" ||
+      process.env.NODE_ENV !== "production" ||
+      !process.env.CLERK_SECRET_KEY?.startsWith("sk_live_") ||
+      !process.env.MONGODB_URI ||
+      !process.env.MONGODB_DATABASE)
+  )
+    throw new Error(
+      "Explicit company approval and production configuration required.",
+    );
+  if (environment !== "production")
+    for (const envFile of [`.env.${environment}.local`, ".env.local", ".env"]) {
+      if (existsSync(envFile)) process.loadEnvFile(envFile);
+    }
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(allowlistedEmail)) {
     throw new Error(
       "Set PLATFORM_OWNER_BOOTSTRAP_EMAIL to the single allowlisted owner email.",
@@ -73,62 +71,16 @@ async function main(environment: BootstrapEnvironment) {
       { provider: "clerk", subjectId },
       { unitOfWork },
     );
-    const staff = new StaffMongoRepository(database);
-    const existing = await staff.findByUserId(actor.userId);
-    if (
-      existing?.roles.includes("platform_owner") &&
-      existing.status === "active"
-    ) {
-      console.info(
-        "The allowlisted identity is already the active Platform Owner; nothing to do.",
-      );
-      return;
-    }
-    const activeOwners = await staff.countActiveStaffWithRole("platform_owner");
-    if (activeOwners > 0 || existing) {
-      throw new Error(
-        "An active Platform Owner or existing staff record exists. Bootstrap refuses repeated execution.",
-      );
-    }
-    const now = new Date();
-    const member = createStaffMember({
-      id: `staff-${actor.userId}`,
-      userId: actor.userId,
-      status: "active",
-      roles: ["platform_owner"],
-      createdAt: now,
-      updatedAt: now,
-    });
-    await staff.insertStaffMember(member);
-    try {
-      await appendAuditRecord(
-        {
-          actorId: actor.userId,
-          actorKind: "system",
-          action: "staff.owner.bootstrapped",
-          resourceType: "staff_member",
-          resourceId: member.id,
-          outcome: "success",
-          reason:
-            "Initial Platform Owner created through the guarded bootstrap command.",
-        },
-        {
-          repository: new AuditRecordMongoRepository(
-            database,
-            new Sha256AuditIntegrityVerifier(),
-          ),
-          now: () => now,
-        },
-      );
-    } catch (error) {
-      // Auditing is mandatory: an unaudited bootstrap is rolled back.
-      await database
-        .collection<{ _id: string }>(staffMembersCollection)
-        .deleteOne({ _id: member.id })
-        .catch(() => undefined);
-      throw error;
-    }
-    console.info("Initial Platform Owner bootstrap completed and audited.");
+    const created = await bootstrapOwner(
+      database,
+      actor.userId,
+      evidence || environment,
+    );
+    console.info(
+      created
+        ? "Initial Platform Owner bootstrap completed and audited."
+        : "Owner already initialized.",
+    );
   } finally {
     await database?.client.close().catch(() => undefined);
   }
@@ -139,14 +91,14 @@ if (
   !allowedEnvironments.includes(bootstrapEnvironment as BootstrapEnvironment)
 ) {
   console.error(
-    "Set PHASE14A_BOOTSTRAP_ENVIRONMENT to development or test before running the owner bootstrap.",
+    "Set PHASE14A_BOOTSTRAP_ENVIRONMENT to development, test or explicitly approved production before running the owner bootstrap.",
   );
   process.exitCode = 1;
 } else {
-  void main(bootstrapEnvironment as BootstrapEnvironment).catch((error) => {
+  void main(bootstrapEnvironment as BootstrapEnvironment).catch(() => {
     console.error(
       "Platform Owner bootstrap refused:",
-      error instanceof Error ? error.message : "unknown error",
+      "Check authorization, identity and database prerequisites.",
     );
     process.exitCode = 1;
   });

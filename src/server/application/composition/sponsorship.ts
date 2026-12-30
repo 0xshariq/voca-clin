@@ -19,10 +19,24 @@ export async function hasSponsoredAccess(
       { projection: { pilot: 1, sponsorship: 1 } },
     );
   if (!org) return false;
-  if (!org.pilot && !org.sponsorship) return true;
+  if (!org.sponsorship?.approvalId || org.sponsorship.endsAt <= at)
+    return false;
+  if (
+    !(await db
+      .collection("organization_memberships")
+      .findOne(
+        { organizationId, userId, status: "active", roles: "learner" },
+        { projection: { _id: 1 } },
+      ))
+  )
+    return false;
   const grants = await new EntitlementGrantMongoRepository(
     db,
-  ).findCurrentForUser({ userId, at });
+  ).findCurrentForUser({
+    userId,
+    at,
+    approvalRequestId: org.sponsorship.approvalId,
+  });
   return resolveEntitlement({ grants, capability, userId, at }).grants.some(
     (grant) =>
       grant.source.kind === "organization" &&

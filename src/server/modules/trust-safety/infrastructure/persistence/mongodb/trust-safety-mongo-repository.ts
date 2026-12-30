@@ -267,6 +267,7 @@ export class TrustSafetyMongoRepository implements TrustSafetyRepository {
           revision: appeal.revision,
         },
       },
+      { session: this.session },
     );
     return result.matchedCount === 1;
   }

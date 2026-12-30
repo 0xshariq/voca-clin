@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { PageHeading } from "@/components/vocaclin/page-heading";
 import { AdminAccessState } from "@/features/admin/components/admin-access-state";
 import { AdminFeedback } from "@/features/admin/components/admin-feedback";
@@ -14,7 +16,11 @@ import {
   statusTone,
 } from "@/features/admin/components/admin-ui";
 import { RecoveryForm } from "@/features/admin/components/recovery-form";
-import { recoverDelivery } from "@/server/actions/admin/delivery-recovery";
+import {
+  confirmFallback,
+  recoverDelivery,
+} from "@/server/actions/admin/delivery-recovery";
+import { reviewJob } from "@/server/actions/admin/job-recovery";
 import {
   addWorkItemNoteAction,
   applySettingChangeAction,
@@ -33,6 +39,10 @@ import {
   submitProcedureAction,
 } from "@/server/actions/admin/operations-actions";
 import { runReminderEvaluation } from "@/server/actions/admin/reminders";
+import {
+  failedJobs,
+  pendingChecks,
+} from "@/server/application/composition/job-recovery";
 import { getPlatformOperationsRuntime } from "@/server/application/composition/platform-operations";
 import { evaluateCurrentStaffAccess } from "@/server/application/composition/staff-access";
 import type { Delivery } from "@/server/infrastructure/integrations/email/send-email";
@@ -92,6 +102,41 @@ export default async function AdminSettingsPage(
     ]);
   const effective = resolveEffectiveSettings(settingsEntries);
   const returnTo = "/admin/settings";
+  const operatorId = context.outcome.actor.userId;
+  const failures = has("delivery.inspect")
+    ? await failedJobs(runtime.database)
+    : [];
+  const checks = has("audit.corrective.verify")
+    ? await pendingChecks(runtime.database)
+    : [];
+  const fallbacks =
+    has("delivery.recover") || has("audit.corrective.verify")
+      ? await runtime.database
+          .collection<{
+            _id: string;
+            mandatoryDelivery: {
+              type: string;
+              state: string;
+              recordedBy?: string;
+            };
+          }>("vc_operational_work_items")
+          .find(
+            {
+              "mandatoryDelivery.state": has("delivery.recover")
+                ? "pending"
+                : "recorded",
+            },
+            {
+              projection: {
+                "mandatoryDelivery.type": 1,
+                "mandatoryDelivery.state": 1,
+                "mandatoryDelivery.recordedBy": 1,
+              },
+            },
+          )
+          .limit(50)
+          .toArray()
+      : [];
   const deliveries = has("delivery.inspect")
     ? await runtime.database
         .collection<Delivery>("vc_transactional_email")
@@ -133,6 +178,78 @@ export default async function AdminSettingsPage(
       <AdminFeedback searchParams={searchParams} />
 
       <div className="grid gap-6">
+        {fallbacks.length > 0 && (
+          <AdminSection title="Mandatory notification follow-up">
+            {fallbacks.map(({ _id, mandatoryDelivery: delivery }) => (
+              <form key={_id} action={confirmFallback} className="grid gap-2">
+                <p>
+                  {delivery.type} · {_id}
+                </p>
+                <input type="hidden" name="id" value={_id} />
+                <Input
+                  name="evidence"
+                  aria-label="Manual communication evidence"
+                  maxLength={300}
+                  required
+                />
+                <Button
+                  name="operation"
+                  value={delivery.state === "pending" ? "record" : "verify"}
+                >
+                  {delivery.state === "pending"
+                    ? "Record manual contact"
+                    : "Verify contact independently"}
+                </Button>
+              </form>
+            ))}
+          </AdminSection>
+        )}
+        {(has("delivery.inspect") || has("audit.corrective.verify")) && (
+          <AdminSection title="Recovery and independent verification">
+            {!failures.length && !checks.length && (
+              <AdminEmpty>No failed work or pending checks.</AdminEmpty>
+            )}
+            {[...failures, ...checks].map((item) => {
+              const verify = "actor" in item;
+              return (
+                <div
+                  key={item.source + item.id + item.failure}
+                  className="grid gap-2"
+                >
+                  <p>
+                    {item.source} · {item.id} ·{" "}
+                    {verify ? "Awaiting independent verification" : "Exhausted"}
+                  </p>
+                  {(verify
+                    ? item.actor !== operatorId
+                    : has("delivery.recover")) && (
+                    <form action={reviewJob} className="flex flex-wrap gap-2">
+                      <input type="hidden" name="source" value={item.source} />
+                      <input type="hidden" name="id" value={item.id} />
+                      <input
+                        type="hidden"
+                        name="failure"
+                        value={item.failure}
+                      />
+                      <Input
+                        aria-label="Recovery evidence"
+                        name="reason"
+                        required
+                        maxLength={500}
+                      />
+                      <Button
+                        name="decision"
+                        value={verify ? "verify" : "retry"}
+                      >
+                        {verify ? "Verify recovery" : "Requeue work"}
+                      </Button>
+                    </form>
+                  )}
+                </div>
+              );
+            })}
+          </AdminSection>
+        )}
         {has("delivery.inspect") && (
           <AdminSection title="Transactional email review">
             {!deliveries.length && (

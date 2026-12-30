@@ -136,7 +136,7 @@ test("private routes redirect members and keep staff pages closed", async ({
   page,
 }) => {
   await page.goto("/admin");
-  await expect(page).toHaveURL(/\/sign-in\?redirect_url=/);
+  await expect(page).toHaveURL(/\/admin\/sign-in\?redirect_url=/);
 
   await page.goto("/learn");
   await expect(page).toHaveURL(/\/sign-in\?redirect_url=/);

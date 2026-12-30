@@ -13,6 +13,7 @@ import {
   labelize,
   statusTone,
 } from "@/features/admin/components/admin-ui";
+import { requestRestoration } from "@/server/actions/admin/appeal-restoration";
 import { replaceAttempt } from "@/server/actions/admin/attempt-replacement";
 import { changeCapacity } from "@/server/actions/admin/capacity";
 import { executeCompetency } from "@/server/actions/admin/competencies";
@@ -25,6 +26,7 @@ import {
   executePrivilegedAccessGrantAction,
 } from "@/server/actions/admin/governance-actions";
 import { reviewInstitution } from "@/server/actions/admin/institution-applications";
+import { changeLearnerStatus } from "@/server/actions/admin/learner-account";
 import {
   activateProcedureAction,
   applySettingChangeAction,
@@ -282,6 +284,34 @@ export default async function ApprovalRequestPage(
                 className="rounded-lg bg-brand-teal px-4 py-2 text-white"
               >
                 Authorize replacement attempt
+              </button>
+            </form>
+          )}
+        {state === "approved" &&
+          request.actionType === "appeal_restoration" &&
+          actorUserId === request.requesterUserId &&
+          has("trust_safety.investigate") && (
+            <form action={requestRestoration}>
+              <input name="requestId" type="hidden" value={request.id} />
+              <button
+                className="rounded bg-brand-teal px-4 py-2 text-white"
+                type="submit"
+              >
+                Apply approved restoration
+              </button>
+            </form>
+          )}
+        {state === "approved" &&
+          request.actionType === "account_status" &&
+          actorUserId === request.requesterUserId &&
+          has("users.manage") && (
+            <form action={changeLearnerStatus}>
+              <input name="requestId" type="hidden" value={request.id} />
+              <button
+                className="rounded bg-brand-teal px-4 py-2 text-white"
+                type="submit"
+              >
+                Apply approved account status
               </button>
             </form>
           )}

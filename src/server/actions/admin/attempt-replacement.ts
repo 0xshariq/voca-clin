@@ -168,6 +168,23 @@ export async function replaceAttempt(form: FormData) {
             },
             { session },
           );
+          if (decision && appeal) {
+            const applied = await db
+              .collection("vc_trust_safety_appeals")
+              .updateOne(
+                {
+                  id: appeal.id,
+                  revision: appeal.revision,
+                  remediationStatus: "pending",
+                },
+                {
+                  $set: { remediationStatus: "applied", remedyApprovalId: id },
+                  $inc: { revision: 1 },
+                },
+                { session },
+              );
+            if (!applied.modifiedCount) throw new Error("Appeal changed.");
+          }
           await markApprovalExecutedRecord(
             approved,
             { executedByUserId: actor.actorUserId },

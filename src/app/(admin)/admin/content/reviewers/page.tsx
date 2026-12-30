@@ -10,7 +10,11 @@ import {
   AdminNotice,
   AdminSection,
 } from "@/features/admin/components/admin-ui";
-import { manageReviewer } from "@/server/actions/admin/reviewer-qualifications";
+import {
+  manageReviewer,
+  recordExternalReview,
+  recordReassessment,
+} from "@/server/actions/admin/reviewer-qualifications";
 import { getPlatformOperationsRuntime } from "@/server/application/composition/platform-operations";
 import { evaluateCurrentStaffAccess } from "@/server/application/composition/staff-access";
 import {
@@ -55,6 +59,66 @@ export default async function ReviewerPage(
           s.id !== context.staff?.id,
       )
     : [];
+  const academic = context.staff?.roles.includes(
+    "content_academic_administrator",
+  );
+  const reassessments = academic
+    ? await runtime.database
+        .collection("governance_reviewer_qualifications")
+        .find(
+          { reassessmentRequired: true },
+          { projection: { _id: 1, staffId: 1 } },
+        )
+        .limit(50)
+        .toArray()
+    : [];
+  const history = [];
+  for (const source of [
+    "governance_content_reviews",
+    "governance_content_permissions",
+    "governance_review_snapshots",
+    "governance_approval_review_snapshots",
+    "governance_external_review_evidence",
+  ]) {
+    if (!reassessments.length) break;
+    const rows = await runtime.database
+      .collection(source)
+      .find(
+        {
+          "qualification.qualificationId": {
+            $in: reassessments.map((r) => r._id),
+          },
+        },
+        {
+          projection: {
+            _id: 1,
+            "qualification.qualificationId": 1,
+            version: 1,
+          },
+        },
+      )
+      .limit(100)
+      .toArray();
+    for (const row of rows)
+      history.push({
+        source,
+        reference: String(row._id),
+        id: row.qualification.qualificationId,
+        version: row.version,
+      });
+  }
+  const completed = history.length
+    ? await runtime.database
+        .collection<{ _id: string; outcome: string }>(
+          "governance_reassessments",
+        )
+        .find({
+          _id: {
+            $in: history.map((h) => JSON.stringify([h.source, h.reference])),
+          },
+        })
+        .toArray()
+    : [];
   return (
     <AdminShell
       activeLabel="Content"
@@ -78,7 +142,27 @@ export default async function ReviewerPage(
       {canManage && (
         <AdminSection title="New pending qualification">
           <form action={manageReviewer} className="grid gap-3">
-            <input type="hidden" name="operation" value="create" />
+            <label>
+              Operation
+              <select className="block rounded border p-2" name="operation">
+                <option value="create">New qualification</option>
+                <option value="renew">Renew expired scope</option>
+                <option value="expand">Expand expertise</option>
+              </select>
+            </label>
+            <label>
+              Predecessor for renewal or expansion
+              <select className="block rounded border p-2" name="predecessor">
+                <option value="">No predecessor</option>
+                {rows
+                  .filter((r) => !r.supersededBy && r.verifiedAt)
+                  .map((r) => (
+                    <option key={r.id} value={r.id}>
+                      {r.staffId} · {r.domains.join(", ")} · {r.id}
+                    </option>
+                  ))}
+              </select>
+            </label>
             <Label htmlFor="staffId">Reviewer</Label>
             <select
               id="staffId"
@@ -129,6 +213,93 @@ export default async function ReviewerPage(
           </form>
         </AdminSection>
       )}
+      {context.staff?.roles.includes("content_academic_administrator") && (
+        <AdminSection title="External review evidence">
+          <form action={recordExternalReview} className="grid gap-3">
+            {[
+              "contentId",
+              "versionId",
+              "identity",
+              "verification",
+              "evidence",
+              "reason",
+            ].map((key, i) => (
+              <label key={key} htmlFor={"external-" + key}>
+                {
+                  [
+                    "Content ID",
+                    "Exact version",
+                    "External identity reference",
+                    "Company verification reference",
+                    "Review evidence reference",
+                    "Reason",
+                  ][i]
+                }
+                <Input
+                  id={"external-" + key}
+                  name={key}
+                  required
+                  maxLength={1000}
+                />
+              </label>
+            ))}
+            <label>
+              Expertise
+              <select name="expertise" className="block rounded border p-2">
+                {reviewerDomains.map((d) => (
+                  <option key={d}>{d}</option>
+                ))}
+              </select>
+            </label>
+            <Button>Record external evidence</Button>
+          </form>
+        </AdminSection>
+      )}
+      {history.length > 0 && (
+        <AdminSection title="Historical decisions requiring reassessment">
+          {history.map((h) => {
+            const key = JSON.stringify([h.source, h.reference]);
+            const result = completed.find((c) => c._id === key);
+            return (
+              <article key={key} className="space-y-2">
+                <p>
+                  {h.source} · {h.reference} ·{" "}
+                  {typeof h.version === "string"
+                    ? h.version
+                    : h.version?.versionId}
+                </p>
+                {result ? (
+                  <p>{result.outcome}</p>
+                ) : (
+                  <form action={recordReassessment} className="grid gap-2">
+                    <input type="hidden" name="id" value={h.id} />
+                    <input type="hidden" name="source" value={h.source} />
+                    <input type="hidden" name="reference" value={h.reference} />
+                    <Input
+                      name="reason"
+                      aria-label="Independent reassessment evidence"
+                      required
+                      maxLength={1000}
+                    />
+                    <div className="flex flex-wrap gap-2">
+                      <Button name="outcome" value="confirmed">
+                        Confirm decision
+                      </Button>
+                      <Button
+                        name="outcome"
+                        value="escalated"
+                        variant="outline"
+                      >
+                        Request corrective action
+                      </Button>
+                    </div>
+                  </form>
+                )}
+              </article>
+            );
+          })}
+        </AdminSection>
+      )}
       {visible && (
         <AdminSection title="Qualification history">
           {rows.length === 0 ? (
@@ -143,6 +314,14 @@ export default async function ReviewerPage(
                     className="grid gap-2 rounded-lg border p-4 text-sm break-words"
                   >
                     <h3 className="font-semibold">
+                      {row.predecessor && (
+                        <span>
+                          {row.predecessor.operation} of {row.predecessor.id} ·{" "}
+                        </span>
+                      )}
+                      {row.supersededBy && (
+                        <span>Replaced by {row.supersededBy} · </span>
+                      )}
                       {row.domains.join(", ")} · {status}
                     </h3>
                     <p>

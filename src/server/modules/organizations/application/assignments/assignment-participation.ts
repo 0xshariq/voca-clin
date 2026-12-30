@@ -246,8 +246,9 @@ export async function reconcileLearnerParticipation(
     userId: input.learnerUserId,
   });
   for (const assignment of assignments) {
-    if (assignment.status !== "published") continue;
+    if (assignment.status === "draft") continue;
     const targeted =
+      assignment.status === "published" &&
       !!membership &&
       membership.roles.includes("learner") &&
       assignmentTargetsLearner(

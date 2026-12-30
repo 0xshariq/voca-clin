@@ -44,7 +44,7 @@ export async function listLearningEvidenceSources(
   });
 }
 
-async function projectEvidenceSource(
+export async function projectEvidenceSource(
   attempt: ActivityAttempt,
   activities: LearningActivityRepository,
 ) {

@@ -9,6 +9,7 @@ export type TransactionalEmail = Readonly<{
     revision: number;
   };
   category:
+    | "emergency-access"
     | "invitation"
     | "assignment-withdrawn"
     | "institution-decision"

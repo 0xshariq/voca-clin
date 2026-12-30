@@ -145,19 +145,15 @@ export async function createStaffInvitationForTarget(
   }>,
   dependencies: StaffGovernanceDependencies,
 ) {
-  const actorCapabilities = await authorizeStaffOperation(
+  await authorizeStaffOperation(
     { actorUserId: input.actorUserId, requiredCapability: "staff.manage" },
     dependencies,
   );
   const roles = validateRoles(input.roles);
-  if (
-    hasPrivilegedStaffRole(roles) &&
-    !actorCapabilities.includes("staff.owner_manage")
-  ) {
+  if (hasPrivilegedStaffRole(roles))
     forbidden(
-      "Only a Platform Owner may invite Platform Owner or Platform Admin authority.",
+      "Invite an ordinary role first. Protected roles require independent approval.",
     );
-  }
   const now = nowOf(dependencies);
   const token = createStaffInvitationToken();
   let invitation: StaffInvitation;
@@ -261,6 +257,10 @@ export async function acceptStaffInvitationByToken(
     conflict(`The staff invitation cannot be accepted: ${acceptance.reason}.`);
   }
   const roles = validateRoles(invitation.roles);
+  if (hasPrivilegedStaffRole(roles))
+    forbidden(
+      "Protected roles require independent approval through staff role assignment.",
+    );
   const existing = await dependencies.repository.findByUserId(input.userId);
   if (existing && existing.status !== "pending") {
     conflict(

@@ -105,6 +105,17 @@ export default async function CompetencyPage(
         <AdminSection title="Propose a competency">
           <form action={proposeCompetency} className="grid gap-3">
             <input type="hidden" name="kind" value="competency" />
+            <label>
+              Parent competency
+              <select className="block rounded border p-2" name="parent">
+                <option value="">Top level</option>
+                {active.map((c) => (
+                  <option key={c.id} value={c.id + ":" + c.version}>
+                    {c.name} · v{c.version}
+                  </option>
+                ))}
+              </select>
+            </label>
             <Label htmlFor="code">Stable code</Label>
             <Input id="code" name="code" required maxLength={100} />
             <Label htmlFor="name">Name</Label>
@@ -146,6 +157,11 @@ export default async function CompetencyPage(
           ) : (
             <form action={proposeCompetency} className="grid gap-3">
               <input type="hidden" name="kind" value="mapping" />
+              <label>
+                <input type="checkbox" name="historical" value="true" /> Request
+                historical participation backfill for this exact activity
+                version
+              </label>
               <Label htmlFor="activity">Published activity</Label>
               <select
                 className="rounded-lg border p-2"

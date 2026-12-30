@@ -12,6 +12,7 @@ import {
   formatDateTime,
   statusTone,
 } from "@/features/admin/components/admin-ui";
+import { LearnerAccount } from "@/features/admin/components/learner-accounts";
 import {
   assignStaffRolesAction,
   grantIndividualCapabilityAction,
@@ -38,11 +39,13 @@ export const instant = false;
 export default async function StaffAccessDetailPage(
   props: PageProps<"/admin/users/[userId]">,
 ) {
-  const [{ userId }, searchParams, context] = await Promise.all([
+  let [{ userId }, searchParams, context] = await Promise.all([
     props.params,
     props.searchParams,
     evaluateCurrentStaffAccess("staff.read"),
   ]);
+  if (context.outcome.status !== "authorized")
+    context = await evaluateCurrentStaffAccess("users.read");
   if (context.outcome.status !== "authorized") {
     return (
       <AdminAccessState
@@ -72,7 +75,14 @@ export default async function StaffAccessDetailPage(
       {children}
     </AdminShell>
   );
-  if (!staff) {
+  if (!staff && has("users.read"))
+    return shell(
+      <>
+        <AdminFeedback searchParams={searchParams} />
+        <LearnerAccount userId={userId} capabilities={capabilities} />
+      </>,
+    );
+  if (!staff || !has("staff.read")) {
     return shell(
       <PageHeading
         description="No staff record exists for this internal user. Pending invitations create staff records only after verified activation."
@@ -295,6 +305,16 @@ export default async function StaffAccessDetailPage(
                     />
                   </label>
                 </div>
+                {has("staff.owner_manage") && (
+                  <button
+                    type="submit"
+                    name="requestRoleApproval"
+                    value="yes"
+                    className="rounded border p-2"
+                  >
+                    Request protected role approval
+                  </button>
+                )}
                 <button
                   className="min-h-9 w-fit rounded-lg bg-brand-teal px-3 text-sm font-semibold text-white"
                   type="submit"

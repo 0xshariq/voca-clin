@@ -382,38 +382,41 @@ export async function decideTrustSafetyAppealAction(formData: FormData) {
           "Choose an approved appeal outcome.",
         );
       }
-      const remediationStatus = readFormString(formData, "remediationStatus");
-      if (
-        !["pending", "applied", "not-applicable"].includes(remediationStatus)
-      ) {
-        throw new ApplicationError(
-          applicationErrorCodes.validation,
-          "Choose the remediation status.",
-        );
-      }
+      const remediationStatus =
+        outcome === "upheld" ? "not-applicable" : "pending";
       const runtime = await getPlatformOperationsRuntime();
-      const appeal = await decideTrustSafetyAppealById(
-        {
-          appealId: readFormString(formData, "appealId"),
-          reviewerUserId: context.actorUserId,
-          outcome: outcome as "upheld" | "modified" | "overturned",
-          explanation: readFormString(formData, "explanation"),
-          remediationStatus: remediationStatus as
-            | "pending"
-            | "applied"
-            | "not-applicable",
+      const appeal = await runtime.withPrivilegedTransaction(
+        async (privileged, audit, session) => {
+          const appeal = await decideTrustSafetyAppealById(
+            {
+              appealId: readFormString(formData, "appealId"),
+              reviewerUserId: context.actorUserId,
+              outcome: outcome as "upheld" | "modified" | "overturned",
+              explanation: readFormString(formData, "explanation"),
+              remediationStatus,
+            },
+            {
+              ...runtime.trustSafetyDeps,
+              staff: privileged.staff,
+              approvals: privileged.approvals,
+              repository: new TrustSafetyMongoRepository(
+                runtime.database,
+                session,
+              ),
+            },
+          );
+          await audit({
+            actorId: context.actorUserId,
+            actorKind: "user",
+            action: "trust_safety.appeal.decided",
+            resourceType: "trust_safety_appeal",
+            resourceId: appeal.id,
+            outcome: "success",
+            reason: `Appeal decided: ${outcome}.`,
+          });
+          return appeal;
         },
-        runtime.trustSafetyDeps,
       );
-      await runtime.recordAudit({
-        actorId: context.actorUserId,
-        actorKind: "user",
-        action: "trust_safety.appeal.decided",
-        resourceType: "trust_safety_appeal",
-        resourceId: appeal.id,
-        outcome: "success",
-        reason: `Appeal decided: ${outcome}.`,
-      });
       if (
         appeal.filedByKind === "learner" &&
         appeal.authenticatedAppellantId &&

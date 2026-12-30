@@ -141,78 +141,234 @@ export default async function CurriculumPage(
                     </Link>
                   )}
                   {editable && (
-                    <details>
-                      <summary className="cursor-pointer text-sm font-medium text-brand-teal">
-                        Edit draft
-                      </summary>
-                      <form action={editCurriculum} className="mt-3 grid gap-3">
-                        <input
-                          type="hidden"
-                          name="reviewDomain"
-                          value={record?.reviewDomain}
-                        />
-                        <input type="hidden" name="id" value={item.id} />
-                        <input
-                          type="hidden"
-                          name="version"
-                          value={item.version}
-                        />
-                        <Label htmlFor={`${key}-name`}>Name</Label>
-                        <Input
-                          id={`${key}-name`}
-                          name="name"
-                          required
-                          defaultValue={item.name}
-                          maxLength={200}
-                        />
-                        {choices.length > 0 ? (
-                          <>
-                            <Label htmlFor={`${key}-activity`}>
-                              Add activity
-                            </Label>
+                    <>
+                      <details>
+                        <summary className="cursor-pointer text-sm font-medium text-brand-teal">
+                          Edit draft
+                        </summary>
+                        <form
+                          action={editCurriculum}
+                          className="mt-3 grid gap-3"
+                        >
+                          <input
+                            type="hidden"
+                            name="reviewDomain"
+                            value={record?.reviewDomain}
+                          />
+                          <input type="hidden" name="id" value={item.id} />
+                          <input
+                            type="hidden"
+                            name="version"
+                            value={item.version}
+                          />
+                          <Label htmlFor={`${key}-name`}>Name</Label>
+                          <Input
+                            id={`${key}-name`}
+                            name="name"
+                            required
+                            defaultValue={item.name}
+                            maxLength={200}
+                          />
+                          {choices.length > 0 ? (
+                            <>
+                              <Label htmlFor={`${key}-activity`}>
+                                Add activity
+                              </Label>
+                              <select
+                                id={`${key}-activity`}
+                                name="activity"
+                                className="h-10 rounded-lg border border-input bg-background px-3"
+                              >
+                                <option value="">
+                                  Keep current activity or create a group
+                                </option>
+                                {choices.map((a) => (
+                                  <option
+                                    key={a.id}
+                                    value={`${a.id}:${a.version}`}
+                                  >
+                                    {a.title} · v{a.version}
+                                  </option>
+                                ))}
+                              </select>
+                            </>
+                          ) : null}
+                          <Label htmlFor={`${key}-label`}>
+                            New section or group name
+                          </Label>
+                          <Input
+                            id={`${key}-label`}
+                            name="label"
+                            maxLength={200}
+                          />
+                          <label>
+                            Parent section
                             <select
-                              id={`${key}-activity`}
-                              name="activity"
-                              className="h-10 rounded-lg border border-input bg-background px-3"
+                              name="parent"
+                              className="block rounded border p-2"
                             >
-                              <option value="">Keep existing structure</option>
-                              {choices.map((a) => (
-                                <option
-                                  key={a.id}
-                                  value={`${a.id}:${a.version}`}
-                                >
-                                  {a.title} · v{a.version}
+                              <option value="">Top level</option>
+                              {item.nodes.map((n) => (
+                                <option key={n.id} value={n.id}>
+                                  {n.label}
                                 </option>
                               ))}
                             </select>
-                            <Label htmlFor={`${key}-label`}>
-                              New section name
-                            </Label>
-                            <Input
-                              id={`${key}-label`}
-                              name="label"
-                              maxLength={200}
-                            />
-                          </>
-                        ) : (
-                          <p className="text-sm">
-                            Publish a learning activity before adding a section.
-                          </p>
-                        )}
-                        <Label htmlFor={`${key}-reason`}>
-                          Reason for change
-                        </Label>
-                        <Input
-                          id={`${key}-reason`}
-                          name="reason"
-                          required
-                          maxLength={1000}
-                        />
-                        <Button className="justify-self-start">
-                          Save new version
-                        </Button>
-                      </form>
-                    </details>
+                          </label>
+                          <fieldset>
+                            <legend>Prerequisites for new section</legend>
+                            {item.nodes.map((n) => (
+                              <label className="block" key={n.id}>
+                                <input
+                                  type="checkbox"
+                                  name="prerequisite"
+                                  value={n.id}
+                                />{" "}
+                                {n.label}
+                              </label>
+                            ))}
+                          </fieldset>
+                          <Label htmlFor={`${key}-reason`}>
+                            Reason for change
+                          </Label>
+                          <Input
+                            id={`${key}-reason`}
+                            name="reason"
+                            required
+                            maxLength={1000}
+                          />
+                          <Button className="justify-self-start">
+                            Save new version
+                          </Button>
+                        </form>
+                      </details>
+                      {editable &&
+                        item.nodes.map((node, index) => (
+                          <details key={node.id} className="mt-2">
+                            <summary className="cursor-pointer">
+                              Edit {node.label}
+                            </summary>
+                            <form
+                              action={editCurriculum}
+                              className="grid gap-3"
+                            >
+                              <input type="hidden" name="id" value={item.id} />
+                              <input
+                                type="hidden"
+                                name="name"
+                                value={item.name}
+                              />
+                              <input
+                                type="hidden"
+                                name="reviewDomain"
+                                value={record?.reviewDomain}
+                              />
+                              <input
+                                type="hidden"
+                                name="version"
+                                value={item.version}
+                              />
+                              <input
+                                type="hidden"
+                                name="nodeId"
+                                value={node.id}
+                              />
+                              <label htmlFor={node.id + "-label"}>
+                                Section name
+                                <Input
+                                  id={node.id + "-label"}
+                                  name="label"
+                                  required
+                                  maxLength={200}
+                                  defaultValue={node.label}
+                                />
+                              </label>
+                              <label htmlFor={node.id + "-position"}>
+                                Position
+                                <Input
+                                  id={node.id + "-position"}
+                                  name="position"
+                                  type="number"
+                                  min={1}
+                                  max={item.nodes.length}
+                                  defaultValue={index + 1}
+                                />
+                              </label>
+                              <label>
+                                Parent
+                                <select
+                                  name="parent"
+                                  className="block rounded border p-2"
+                                  defaultValue={node.parentId ?? ""}
+                                >
+                                  <option value="">Top level</option>
+                                  {item.nodes
+                                    .filter((n) => n.id !== node.id)
+                                    .map((n) => (
+                                      <option key={n.id} value={n.id}>
+                                        {n.label}
+                                      </option>
+                                    ))}
+                                </select>
+                              </label>
+                              <fieldset>
+                                <legend>Prerequisites</legend>
+                                {item.nodes
+                                  .filter((n) => n.id !== node.id)
+                                  .map((n) => (
+                                    <label className="block" key={n.id}>
+                                      <input
+                                        type="checkbox"
+                                        name="prerequisite"
+                                        value={n.id}
+                                        defaultChecked={node.prerequisiteNodeIds.includes(
+                                          n.id,
+                                        )}
+                                      />{" "}
+                                      {n.label}
+                                    </label>
+                                  ))}
+                              </fieldset>
+                              <label>
+                                Replace activity
+                                <select
+                                  name="activity"
+                                  className="block rounded border p-2"
+                                >
+                                  <option value="">Keep current content</option>
+                                  {choices.map((a) => (
+                                    <option
+                                      key={a.id}
+                                      value={a.id + ":" + a.version}
+                                    >
+                                      {a.title} · v{a.version}
+                                    </option>
+                                  ))}
+                                </select>
+                              </label>
+                              <label htmlFor={node.id + "-reason"}>
+                                Reason
+                                <Input
+                                  id={node.id + "-reason"}
+                                  name="reason"
+                                  required
+                                  maxLength={1000}
+                                />
+                              </label>
+                              <div className="flex flex-wrap gap-2">
+                                <Button>Save new version</Button>
+                                <Button
+                                  name="operation"
+                                  value="remove"
+                                  variant="outline"
+                                >
+                                  Remove section
+                                </Button>
+                              </div>
+                            </form>
+                          </details>
+                        ))}
+                    </>
                   )}
                 </li>
               );

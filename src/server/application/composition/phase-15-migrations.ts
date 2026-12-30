@@ -6,6 +6,56 @@ import { phase14bMigrations } from "./phase-14b-migrations";
 export const phase15Migrations: MongoMigration[] = [
   ...phase14bMigrations,
   {
+    version: "2026-12-30-recovery-001",
+    description:
+      "Recovery inspection, approved evidence backfills and operational signals",
+    async up(db) {
+      await db
+        .collection("vc_closure_reconciliation")
+        .createIndex({ state: 1, createdAt: 1 });
+      await db
+        .collection("vc_recovery_receipts")
+        .createIndex({ verifiedBy: 1, at: 1 });
+      await db
+        .collection("vc_evidence_backfills")
+        .createIndex({ state: 1, approvedAt: 1 });
+      await db.collection("activity_attempts").createIndex({
+        activityId: 1,
+        publishedVersionId: 1,
+        status: 1,
+        _id: 1,
+      });
+      await db
+        .collection("vc_service_samples")
+        .createIndex({ at: 1 }, { expireAfterSeconds: 86400 });
+      await db
+        .collection("vc_profile_holds")
+        .createIndex({ userId: 1, category: 1 });
+      await db
+        .collection("vc_retention_events")
+        .createIndex({ userId: 1, category: 1, at: 1 });
+      for (const name of [
+        "governance_content_reviews",
+        "governance_content_permissions",
+        "governance_review_snapshots",
+        "governance_approval_review_snapshots",
+        "governance_external_review_evidence",
+      ])
+        await db
+          .collection(name)
+          .createIndex({ "qualification.qualificationId": 1 });
+    },
+  },
+  {
+    version: "2026-12-30-participation-001",
+    description: "Institution reconciliation leases",
+    async up(db) {
+      await db
+        .collection("vc_participation_jobs")
+        .createIndex({ state: 1, dueAt: 1, leaseUntil: 1 });
+    },
+  },
+  {
     version: "2026-12-30-retention-001",
     description: "Bounded profile hold reviews and local worker recovery",
     async up(db) {

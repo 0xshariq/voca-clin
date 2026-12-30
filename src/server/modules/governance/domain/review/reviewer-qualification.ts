@@ -23,6 +23,13 @@ const details = z
   .object({
     id: field,
     staffId: field,
+    predecessor: z
+      .object({
+        id: field,
+        revision: z.number().int().positive(),
+        operation: z.enum(["renew", "expand"]),
+      })
+      .optional(),
     category: z.enum(["academic", "content-rights"]),
     domains: z.array(z.enum(reviewerDomains)).min(1).max(5),
     expertise: field,
@@ -35,6 +42,7 @@ const details = z
   .strict();
 export type ReviewerQualification = Readonly<
   z.infer<typeof details> & {
+    supersededBy?: string;
     status: QualificationStatus;
     verifiedBy: string | null;
     approvedBy: string | null;
@@ -56,6 +64,7 @@ export function createReviewerQualification(
 ): ReviewerQualification {
   const data = details.parse(input);
   if (
+    new Set(data.domains).size !== data.domains.length ||
     data.domains.some(
       (domain) =>
         (domain === "content-rights") !== (data.category === "content-rights"),
@@ -129,11 +138,13 @@ export function qualificationStatus(
   record: ReviewerQualification,
   at: Date,
 ): QualificationStatus {
-  return record.expiresAt &&
-    at >= record.expiresAt &&
-    ["pending", "verified", "suspended"].includes(record.status)
+  return record.supersededBy
     ? "expired"
-    : record.status;
+    : record.expiresAt &&
+        at >= record.expiresAt &&
+        ["pending", "verified", "suspended"].includes(record.status)
+      ? "expired"
+      : record.status;
 }
 
 export type QualificationSnapshot = Readonly<{
@@ -186,4 +197,35 @@ export type ExternalReviewEvidence = Readonly<{
   evidenceReference: string;
   validatedByUserId: string;
   validatedAt: Date;
+  qualification?: QualificationSnapshot;
 }>;
+
+export function validateSuccessor(
+  previous: ReviewerQualification,
+  next: ReviewerQualification,
+  at: Date,
+) {
+  const link = next.predecessor;
+  if (
+    !link ||
+    link.id !== previous.id ||
+    link.revision !== previous.revision ||
+    previous.supersededBy ||
+    previous.staffId !== next.staffId ||
+    previous.category !== next.category ||
+    !previous.domains.every((d) => next.domains.includes(d))
+  )
+    throw new Error("Invalid qualification predecessor");
+  if (link.operation === "renew") {
+    if (
+      qualificationStatus(previous, at) !== "expired" ||
+      !previous.verifiedAt ||
+      previous.domains.length !== next.domains.length
+    )
+      throw new Error("Renewal requires an expired verified scope");
+  } else if (
+    qualificationStatus(previous, at) !== "verified" ||
+    next.domains.length <= previous.domains.length
+  )
+    throw new Error("Expansion requires additional expertise");
+}

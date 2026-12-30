@@ -74,6 +74,7 @@ export class ReviewerQualificationMongoRepository {
         ...(qualificationId ? { _id: qualificationId } : {}),
         domains: domain,
         status: "verified",
+        supersededBy: { $exists: false },
         $or: [{ expiresAt: null }, { expiresAt: { $gt: at } }],
       },
       { $set: { lastDecisionAt: at } },
@@ -81,6 +82,21 @@ export class ReviewerQualificationMongoRepository {
     );
     if (!record) throw new Error("No current qualification for this review.");
     return verifiedSnapshot(record, staffId, domain, at);
+  }
+  async supersede(
+    previous: ReviewerQualification,
+    next: ReviewerQualification,
+  ) {
+    const result = await this.records.updateOne(
+      {
+        _id: previous.id,
+        revision: previous.revision,
+        supersededBy: { $exists: false },
+      },
+      { $set: { supersededBy: next.id }, $inc: { revision: 1 } },
+      { session: this.session },
+    );
+    if (!result.matchedCount) throw new Error("Predecessor changed");
   }
   async recordExternalEvidence(evidence: ExternalReviewEvidence) {
     await this.db

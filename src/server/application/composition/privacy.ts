@@ -27,6 +27,11 @@ export type PrivacyRequest = {
     | "ready"
     | "delivered"
     | "declined";
+  consentGrantId?: string;
+  erasureCategory?: import("./profile-retention").RetentionCategory;
+  erasedBy?: string;
+  verifiedAt?: Date;
+  verifiedBy?: string;
   assignedTo?: string;
   approvalId?: string | null;
   response?: string;

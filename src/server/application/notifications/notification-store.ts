@@ -22,7 +22,8 @@ export type Notice = Omit<Reminder, "type" | "deadline"> & {
   deliverySource?: import("@/server/infrastructure/integrations/email").TransactionalEmail["source"];
 };
 type Notification = Notice & { readAt: Date | null; superseded: boolean };
-const retention = 90 * 86400000;
+
+import { retentionPolicy } from "../composition/retention-policy";
 
 export class NotificationStore {
   constructor(private readonly database: Db) {}
@@ -126,7 +127,12 @@ export class NotificationStore {
         },
         { deadline: { $gt: at } },
       ],
-      createdAt: { $gt: new Date(at.getTime() - retention), $lte: at },
+      createdAt: {
+        $gt: new Date(
+          at.getTime() - retentionPolicy().notifications * 86400000,
+        ),
+        $lte: at,
+      },
     };
   }
 

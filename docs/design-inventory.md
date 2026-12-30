@@ -162,3 +162,5 @@ Phase 15 extends the existing profile form with optional personalization and the
 The existing /admin/content/new and /admin/content/[versionId] screens now use the same admin form layout for structured activities and protected evaluation previews.
 
 The existing examination and privacy screens now include practice draft controls and profile retention actions. Both use the existing staff shell, form controls and section layout.
+
+The final Phase 15 pass extends existing staff user, reviewer, curriculum, competency, privacy, case and settings screens. It uses the staff shell, existing form components, native grouped choices and responsive layouts. Learner privacy uses the existing settings shell. Check keyboard navigation, focus, screen-reader labels and narrow layouts during signed-in acceptance.

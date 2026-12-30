@@ -13,6 +13,7 @@ import {
   labelize,
   statusTone,
 } from "@/features/admin/components/admin-ui";
+import { requestRestoration } from "@/server/actions/admin/appeal-restoration";
 import {
   addTrustSafetyEvidenceAction,
   assignTrustSafetyCaseAction,
@@ -439,6 +440,30 @@ export default async function TrustSafetyCasePage(
                     Filed {formatDateTime(appeal.filedAt)} · window ended{" "}
                     {formatDateTime(appeal.windowExpiresAt)}
                   </p>
+                  {appeal.remediationStatus === "pending" &&
+                    appeal.outcome === "overturned" &&
+                    caseDecisions.some(
+                      (d) =>
+                        d.id === appeal.decisionId &&
+                        [
+                          "account_suspension",
+                          "organization_suspension",
+                        ].includes(d.operation),
+                    ) &&
+                    canInvestigate && (
+                      <form action={requestRestoration} className="grid gap-2">
+                        <input
+                          type="hidden"
+                          name="appealId"
+                          value={appeal.id}
+                        />
+                        <input type="hidden" name="returnTo" value={returnTo} />
+                        <button className="rounded border p-2" type="submit">
+                          Request restoration for a suspended account or
+                          institution
+                        </button>
+                      </form>
+                    )}
                   {appeal.status === "submitted" && canDecide ? (
                     <form
                       action={decideTrustSafetyAppealAction}
@@ -455,15 +480,6 @@ export default async function TrustSafetyCasePage(
                           <option value="upheld">Upheld</option>
                           <option value="modified">Modified</option>
                           <option value="overturned">Overturned</option>
-                        </select>
-                        <select
-                          aria-label="Remediation status"
-                          className="h-9 rounded-lg border border-input bg-background px-3 text-sm"
-                          name="remediationStatus"
-                        >
-                          <option value="pending">Remediation pending</option>
-                          <option value="applied">Remediation applied</option>
-                          <option value="not-applicable">Not applicable</option>
                         </select>
                       </div>
                       <textarea

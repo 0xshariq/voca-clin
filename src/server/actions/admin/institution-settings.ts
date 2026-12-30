@@ -4,6 +4,7 @@ import { z } from "zod";
 import { getPlatformOperationsRuntime } from "@/server/application/composition/platform-operations";
 import { organizationMembershipsCollectionName } from "@/server/modules/organizations/infrastructure/persistence/mongodb/membership-mongo-repository";
 import { organizationsCollectionName } from "@/server/modules/organizations/infrastructure/persistence/mongodb/organization-mongo-repository";
+import { queueInstitution } from "@/server/modules/organizations/infrastructure/persistence/mongodb/participation-recovery";
 import {
   readFormString,
   requireStaffCapability,
@@ -70,6 +71,34 @@ export async function reviewInstitutionSettings(form: FormData) {
           if (!requester) throw new Error("Authority changed");
           if (operation === "closure") {
             changes.status = "closed";
+            await queueInstitution(
+              runtime.database,
+              session,
+              id,
+              actor.actorUserId,
+              updatedAt,
+            );
+            await runtime.database.collection("entitlement_grants").updateMany(
+              {
+                "source.kind": "organization",
+                "source.organizationId": id,
+                revokedAt: null,
+              },
+              { $set: { revokedAt: updatedAt } },
+              { session },
+            );
+            await runtime.database
+              .collection("examination_eligibility")
+              .updateMany(
+                { organizationId: id, revokedAt: null },
+                {
+                  $set: { revokedAt: updatedAt, reason: "Institution closed." },
+                },
+                { session },
+              );
+            await runtime.database
+              .collection("organization_cohort_memberships")
+              .deleteMany({ organizationId: id }, { session });
             await memberships.updateMany(
               { organizationId: id, status: "active" },
               { $set: { status: "removed", removedAt: updatedAt, updatedAt } },

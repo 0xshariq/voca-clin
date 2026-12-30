@@ -13,6 +13,7 @@ import type { OrganizationRole } from "../../../domain/membership/organization-r
 import { organizationInvitationsCollectionName } from "./invitation-mongo-repository";
 import { organizationMembershipsCollectionName } from "./membership-mongo-repository";
 import { organizationsCollectionName } from "./organization-mongo-repository";
+import { enqueueParticipation } from "./participation-recovery";
 
 type StoredInvitation = {
   _id: ObjectId;
@@ -187,6 +188,7 @@ export class InvitationAcceptanceMongoRepository {
             approvalId: organization.sponsorship.approvalId,
             endsAt: organization.sponsorship.endsAt,
             at: writeAt,
+            issuanceId: existingMembership ? String(invitation._id) : undefined,
           });
         }
         const update = await invitations.updateOne(
@@ -209,6 +211,14 @@ export class InvitationAcceptanceMongoRepository {
           { session },
         );
         if (update.modifiedCount !== 1) throw new InvitationValidityError();
+        await enqueueParticipation(this.database, session, {
+          organizationId: membership.organizationId,
+          userId: membership.userId,
+          actorId: input.userId,
+          at: writeAt,
+          action: "organization.invitation.accepted",
+          resourceId: String(invitation._id),
+        });
         if (existingMembership?.status === "removed") {
           await memberships.updateOne(
             {

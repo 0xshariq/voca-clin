@@ -20,6 +20,14 @@ it("reserves a unique learner once across institutions and preserves renewal pro
       .insertMany(
         [first, second].map((_id) => ({ _id, status: "active", pilot: true })),
       );
+    await db.collection("organization_memberships").insertMany(
+      [first, second].map((org) => ({
+        organizationId: org.toHexString(),
+        userId: "learner",
+        roles: ["learner"],
+        status: "active",
+      })),
+    );
     const issue = (organizationId: string, approvalId: string) =>
       db.client.withSession((session) =>
         session.withTransaction(async () => {
@@ -38,6 +46,25 @@ it("reserves a unique learner once across institutions and preserves renewal pro
     ]);
     await issue(first.toHexString(), "one");
     await issue(first.toHexString(), "renewal");
+    expect(
+      await hasSponsoredAccess(db, first.toHexString(), "learner", "learn", at),
+    ).toBe(false);
+    for (const [org, approvalId] of [
+      [first, "renewal"],
+      [second, "two"],
+    ] as const) {
+      await db.collection("organizations").updateOne(
+        { _id: org },
+        {
+          $set: {
+            sponsorship: {
+              approvalId,
+              endsAt: new Date(+at + pilotDuration),
+            },
+          },
+        },
+      );
+    }
     expect(await db.collection("entitlement_grants").countDocuments()).toBe(3);
     expect(
       (await db.collection("vc_pilot_limits").findOne({}))?.participants,

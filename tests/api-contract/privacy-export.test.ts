@@ -22,7 +22,12 @@ vi.mock(
 );
 vi.mock("@/server/application/composition/platform-operations", () => ({
   getPlatformOperationsRuntime: async () => ({
-    database: { collection: () => ({ findOne: mocks.read }) },
+    database: {
+      collection: () => ({
+        findOne: mocks.read,
+        find: () => ({ limit: () => ({ toArray: async () => [] }) }),
+      }),
+    },
     withAuditTransaction: (
       fn: (session: object, audit: typeof mocks.audit) => unknown,
     ) => fn({}, mocks.audit),
@@ -55,12 +60,18 @@ it("binds the download to a current account, single-use request and permitted fi
   mocks.read.mockResolvedValue({ displayName: "Learner" });
   const result = await POST(request());
   expect(result.status).toBe(200);
+  expect(await result.json()).toMatchObject({
+    profile: { displayName: "Learner" },
+    goals: [],
+    examinations: [],
+    consent: [],
+  });
   expect(result.headers.get("cache-control")).toBe("private, no-store");
   expect(mocks.claim).toHaveBeenCalledWith(
     {
       _id: id,
       userId: "learner",
-      kind: "Export",
+      kind: { $in: ["Export", "Access"] },
       status: "ready",
       readyUntil: { $gt: expect.any(Date) },
     },

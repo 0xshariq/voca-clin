@@ -18,7 +18,7 @@ export async function deliverNoticeEmail(
   notice: Notice,
   boundAddress?: string,
 ) {
-  if (!emailEnabled() || notice.type === "emergency-access") return;
+  if (!emailEnabled()) return;
   if (notice.deadline && notice.deadline <= new Date()) return;
   const invitation =
     notice.type === "institution-invitation" ||
@@ -61,6 +61,7 @@ export async function deliverNoticeEmail(
   if (
     ["failed", "uncertain", "suppressed"].includes(result) &&
     [
+      "emergency-access",
       "access-expiring",
       "case-assigned",
       "approval-decision",
@@ -68,7 +69,7 @@ export async function deliverNoticeEmail(
       "appeal-outcome",
     ].includes(notice.type)
   ) {
-    const { createWorkItem, OperationsMongoRepository } = await import(
+    const { createWorkItem } = await import(
       "@/server/modules/platform-operations"
     );
     const { createHash } = await import("node:crypto");
@@ -92,17 +93,38 @@ export async function deliverNoticeEmail(
       createdAt: new Date(),
       sourceEventKey: "delivery:" + id,
     });
-    try {
-      await new OperationsMongoRepository(db).insertWorkItem(work);
-    } catch (error) {
-      if (
-        !(await db
-          .collection("vc_operational_work_items")
-          .findOne({ _id: id } as import("mongodb").Document, {
-            projection: { _id: 1 },
-          }))
-      )
-        throw error;
-    }
+    const { getPlatformOperationsRuntime } = await import(
+      "../composition/platform-operations"
+    );
+    const runtime = await getPlatformOperationsRuntime();
+    await runtime.withAuditTransaction(async (session, audit) => {
+      const saved = await db
+        .collection<{ _id: string }>("vc_operational_work_items")
+        .updateOne(
+          { _id: id },
+          {
+            $setOnInsert: {
+              ...work,
+              mandatoryDelivery: {
+                type: notice.type,
+                sourceId: notice.sourceId,
+                recipientUserId: notice.recipientUserId,
+                state: "pending",
+              },
+            },
+          },
+          { session, upsert: true },
+        );
+      if (saved.upsertedCount)
+        await audit({
+          actorId: "system:delivery",
+          actorKind: "system",
+          action: "email.fallback.created",
+          resourceType: "work_item",
+          resourceId: id,
+          outcome: "success",
+          reason: "Mandatory delivery needs manual review.",
+        });
+    });
   }
 }

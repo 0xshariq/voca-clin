@@ -1,3 +1,4 @@
+import { personalData } from "@/server/application/composition/personal-data";
 import { getPlatformOperationsRuntime } from "@/server/application/composition/platform-operations";
 import {
   freshPrivacyActor,
@@ -35,12 +36,15 @@ export async function POST(request: Request) {
       {
         _id: id,
         userId: actor.userId,
-        kind: "Export",
+        kind: { $in: ["Export", "Access"] },
         status: "ready",
         readyUntil: { $gt: new Date() },
       },
       {
-        $set: { status: "delivered", response: "Profile download issued." },
+        $set: {
+          status: "delivered",
+          response: "Personal data download issued.",
+        },
         $inc: { revision: 1 },
       },
       { session },
@@ -74,15 +78,20 @@ export async function POST(request: Request) {
       resourceType: "privacy_request",
       resourceId: id,
       outcome: "success",
-      reason: "Single-use personal profile download.",
+      reason: "Single-use personal data download.",
     });
-    return { accountCreatedAt: user.createdAt, profile: data };
+    return {
+      accountCreatedAt: user.createdAt,
+      profile: data,
+      ...(await personalData(runtime.database, session, actor.userId)),
+    };
   });
   if (!profile) return denied();
   return Response.json(profile, {
     headers: {
       ...headers,
-      "Content-Disposition": 'attachment; filename="vocaclin-profile.json"',
+      "Content-Disposition":
+        'attachment; filename="vocaclin-personal-data.json"',
     },
   });
 }

@@ -235,7 +235,15 @@ async function notifyEmergency(
         permissions.capabilityCodes.includes("emergency_access.invoke")) ||
       permissions.capabilityCodes.includes("emergency_access.review")
     ) {
-      await notify("emergency-access", staff.userId, grant.id, grant.expiresAt);
+      await notify(
+        "emergency-access",
+        staff.userId,
+        grant.id,
+        grant.expiresAt,
+        undefined,
+        undefined,
+        { kind: "emergency", id: grant.id, revision: 1 },
+      );
     }
   }
 }

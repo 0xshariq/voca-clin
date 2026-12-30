@@ -1,3 +1,4 @@
+import { queueInstitution } from "@/server/modules/organizations/infrastructure/persistence/mongodb/participation-recovery";
 import "server-only";
 import { type ClientSession, type Db, ObjectId } from "mongodb";
 import {
@@ -32,13 +33,14 @@ export async function applyEnforcement(
       );
     case "organization_suspension":
     case "organization_restoration":
-      return applyOrganizationSuspension(
+      await applyOrganizationSuspension(
         db,
         session,
         id,
         operation === "organization_suspension",
         at,
       );
+      return queueInstitution(db, session, id, actor, at);
     case "examination_attempt_invalidation": {
       const affectedLearnerId = await invalidateAttempt(
         db,

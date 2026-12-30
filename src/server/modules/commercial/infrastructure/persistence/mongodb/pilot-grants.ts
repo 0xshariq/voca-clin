@@ -50,6 +50,7 @@ export async function provisionSponsorship(
     userId: string;
     organizationId: string;
     approvalId: string;
+    issuanceId?: string;
     at: Date;
     endsAt: Date;
   },
@@ -69,7 +70,7 @@ export async function provisionSponsorship(
     policy: string;
     approvalRequestId: string;
   }>(entitlementGrantsCollectionName);
-  const id = approvalId + ":" + userId;
+  const id = input.issuanceId ?? approvalId + ":" + userId;
   await grants.updateOne(
     { _id: id },
     {

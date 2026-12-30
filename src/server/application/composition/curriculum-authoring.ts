@@ -54,7 +54,16 @@ export async function saveCurriculumDraft(input: {
   reason: string;
   id?: string;
   expectedVersion?: number;
-  node?: { label: string; activityId: string; versionId: string };
+  node?: {
+    label: string;
+    activityId?: string;
+    versionId?: string;
+    id?: string;
+    parentId?: string | null;
+    prerequisiteNodeIds?: string[];
+    position?: number;
+    remove?: boolean;
+  };
 }) {
   const runtime = await getCurriculumRuntime();
   const dependencies = {
@@ -112,28 +121,49 @@ export async function saveCurriculumDraft(input: {
         current.version !== input.expectedVersion
       )
         throw new Error("Draft changed");
-      const nodes = [...current.nodes];
-      if (input.node)
-        nodes.push(
-          createCurriculumNode({
-            id: new ObjectId().toHexString(),
-            label: input.node.label,
-            sortOrder: nodes.length,
-            content: [
-              {
-                module: "learning",
-                contentId: input.node.activityId,
-                versionId: input.node.versionId,
-              },
-            ],
-          }),
-        );
+      const nodes = [...current.nodes].sort(
+        (a, b) => a.sortOrder - b.sortOrder,
+      );
+      const edit = input.node;
+      if (edit) {
+        const index = nodes.findIndex((node) => node.id === edit.id);
+        if (edit.id && index < 0) throw new Error("Section unavailable");
+        const previous = index >= 0 ? nodes.splice(index, 1)[0] : undefined;
+        if (edit.remove && !previous) throw new Error("Section required");
+        if (!edit.remove) {
+          const position = edit.position ?? (previous ? index : nodes.length);
+          if (position < 0 || position > nodes.length)
+            throw new Error("Invalid position");
+          const content =
+            edit.activityId && edit.versionId
+              ? [
+                  {
+                    module: "learning",
+                    contentId: edit.activityId,
+                    versionId: edit.versionId,
+                  },
+                ]
+              : (previous?.content ?? []);
+          nodes.splice(
+            position,
+            0,
+            createCurriculumNode({
+              id: previous?.id ?? new ObjectId().toHexString(),
+              label: edit.label,
+              parentId: edit.parentId ?? null,
+              prerequisiteNodeIds: edit.prerequisiteNodeIds,
+              sortOrder: position,
+              content,
+            }),
+          );
+        }
+      }
       draft = await updateCurriculumStructure(
         {
           id: input.id,
           expectedVersion: current.version,
           name: input.name,
-          nodes,
+          nodes: nodes.map((node, sortOrder) => ({ ...node, sortOrder })),
           reason: input.reason,
         },
         deps,

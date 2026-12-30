@@ -8,6 +8,7 @@ import {
 } from "@/server/modules/commercial/infrastructure/persistence/mongodb/pilot-grants";
 import { organizationMembershipsCollectionName } from "@/server/modules/organizations/infrastructure/persistence/mongodb/membership-mongo-repository";
 import { organizationsCollectionName } from "@/server/modules/organizations/infrastructure/persistence/mongodb/organization-mongo-repository";
+import { queueInstitution } from "@/server/modules/organizations/infrastructure/persistence/mongodb/participation-recovery";
 import {
   ApprovalMongoRepository,
   markApprovalExecutedRecord,
@@ -125,6 +126,13 @@ export async function manageSponsorship(form: FormData) {
               $unset: { sponsorshipRequest: "" },
             },
             { session },
+          );
+          await queueInstitution(
+            runtime.database,
+            session,
+            organizationId,
+            actor.actorUserId,
+            at,
           );
           await markApprovalExecutedRecord(
             approved,

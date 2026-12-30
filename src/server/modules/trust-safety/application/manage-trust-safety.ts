@@ -509,7 +509,8 @@ export async function decideTrustSafetyAppealById(
       explanation: input.explanation,
       originalDecisionOwnerUserId: decision.decidedByUserId,
       conflictedUserIds: conflicted,
-      remediationStatus: input.remediationStatus,
+      remediationStatus:
+        input.outcome === "upheld" ? "not-applicable" : "pending",
     });
   } catch (error) {
     mapDomainError(error);

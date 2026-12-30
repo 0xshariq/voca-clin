@@ -9,6 +9,7 @@ export const entitlementGrantsCollectionName = "entitlement_grants";
 type EntitlementGrantDocument = Document & {
   _id: ObjectId | string;
   subjectUserId: string;
+  approvalRequestId?: string;
   source: GrantSource;
   capabilities: string[];
   startsAt: Date;
@@ -38,11 +39,14 @@ export class EntitlementGrantMongoRepository {
   }
 
   async findCurrentForUser(
-    input: Readonly<{ userId: string; at: Date }>,
+    input: Readonly<{ userId: string; at: Date; approvalRequestId?: string }>,
   ): Promise<readonly EntitlementGrant[]> {
     const documents = await this.collection
       .find({
         subjectUserId: input.userId,
+        ...(input.approvalRequestId
+          ? { approvalRequestId: input.approvalRequestId }
+          : {}),
         startsAt: { $lte: input.at },
         revokedAt: null,
         $or: [{ endsAt: null }, { endsAt: { $gt: input.at } }],

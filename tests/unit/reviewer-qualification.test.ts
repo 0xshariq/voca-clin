@@ -113,3 +113,59 @@ it("requires an explicit expiring grant and an eligible role", () => {
     expect(evaluate(expiresAt)).toHaveLength(0);
   }
 });
+
+it("requires an exact verified predecessor for expansion and an expired one for renewal", async () => {
+  const { validateSuccessor } = await import(
+    "@/server/modules/governance/domain/review/reviewer-qualification"
+  );
+  const previous = changeQualification(pending, decision);
+  const expanded = createReviewerQualification(
+    {
+      ...pendingInput(),
+      id: "q2",
+      domains: ["general-english", "healthcare-english"],
+      predecessor: {
+        id: previous.id,
+        revision: previous.revision,
+        operation: "expand",
+      },
+    },
+    "manager",
+    at,
+  );
+  expect(() => validateSuccessor(previous, expanded, at)).not.toThrow();
+  expect(() =>
+    validateSuccessor({ ...previous, revision: 3 }, expanded, at),
+  ).toThrow();
+  expect(() => validateSuccessor(previous, expanded, expiresAt)).toThrow();
+  const renewed = createReviewerQualification(
+    {
+      ...pendingInput(),
+      id: "q3",
+      expiresAt: null,
+      predecessor: {
+        id: previous.id,
+        revision: previous.revision,
+        operation: "renew",
+      },
+    },
+    "manager",
+    expiresAt,
+  );
+  expect(() => validateSuccessor(previous, renewed, expiresAt)).not.toThrow();
+  expect(() =>
+    validateSuccessor({ ...previous, supersededBy: "q4" }, renewed, expiresAt),
+  ).toThrow();
+  function pendingInput() {
+    return {
+      staffId: pending.staffId,
+      category: pending.category,
+      domains: pending.domains,
+      expertise: pending.expertise,
+      qualifications: pending.qualifications,
+      evidence: pending.evidence,
+      notes: pending.notes,
+      expiresAt: pending.expiresAt,
+    };
+  }
+});

@@ -6,7 +6,10 @@ import { getPlatformOperationsRuntime } from "@/server/application/composition/p
 import { ApplicationError } from "@/server/application/errors/application-error";
 import { applicationErrorCodes } from "@/server/application/errors/error-code";
 import { limitRequest } from "@/server/application/request-limits";
-import { resolveAuthenticatedActor } from "@/server/modules/identity-access";
+import {
+  hasFreshSensitiveReauthentication,
+  resolveAuthenticatedActor,
+} from "@/server/modules/identity-access";
 import {
   ApprovalMongoRepository,
   acceptStaffInvitationByToken,
@@ -42,6 +45,21 @@ import {
   safeAdminReturnPath,
 } from "./action-helpers";
 
+type Runtime = Awaited<ReturnType<typeof getPlatformOperationsRuntime>>;
+async function auditedStaff<T>(
+  runtime: Runtime,
+  run: (
+    deps: Runtime["staffDeps"],
+    audit: (entry: Parameters<Runtime["recordAudit"]>[0]) => Promise<unknown>,
+  ) => Promise<T>,
+) {
+  return runtime.withAuditTransaction(async (session, audit) => {
+    const repository = new StaffMongoRepository(runtime.database, session);
+    const approvals = new ApprovalMongoRepository(runtime.database, session);
+    return run({ ...runtime.staffDeps, repository, approvals }, audit);
+  });
+}
+
 export type InvitationActionState = Readonly<{
   status: "idle" | "created" | "error";
   message?: string;
@@ -75,25 +93,31 @@ export async function createStaffInvitationAction(
         status: "error",
         message: "A verified recipient account is required.",
       };
-    const { invitation, token } = await createStaffInvitationForTarget(
-      {
-        intendedUserId,
-        intendedEmail: readFormString(formData, "intendedEmail"),
-        roles: readFormList(formData, "roles") as StaffRole[],
-        reason: readFormString(formData, "reason"),
-        actorUserId: context.actorUserId,
+    const { invitation, token } = await auditedStaff(
+      runtime,
+      async (deps, audit) => {
+        const { invitation, token } = await createStaffInvitationForTarget(
+          {
+            intendedUserId,
+            intendedEmail: readFormString(formData, "intendedEmail"),
+            roles: readFormList(formData, "roles") as StaffRole[],
+            reason: readFormString(formData, "reason"),
+            actorUserId: context.actorUserId,
+          },
+          deps,
+        );
+        await audit({
+          actorId: context.actorUserId,
+          actorKind: "user",
+          action: "staff.invitation.created",
+          resourceType: "staff_invitation",
+          resourceId: invitation.id,
+          outcome: "success",
+          reason: `Pending staff invitation created for ${invitation.roles.join(", ")}.`,
+        });
+        return { invitation, token };
       },
-      runtime.staffDeps,
     );
-    await runtime.recordAudit({
-      actorId: context.actorUserId,
-      actorKind: "user",
-      action: "staff.invitation.created",
-      resourceType: "staff_invitation",
-      resourceId: invitation.id,
-      outcome: "success",
-      reason: `Pending staff invitation created for ${invitation.roles.join(", ")}.`,
-    });
     await dispatchNotice("staffInvitation", invitation.id);
     return {
       status: "created",
@@ -114,22 +138,25 @@ export async function revokeStaffInvitationAction(formData: FormData) {
         sensitive: true,
       });
       const runtime = await getPlatformOperationsRuntime();
-      const invitation = await revokeStaffInvitationById(
-        {
-          invitationId: readFormString(formData, "invitationId"),
-          reason: readFormString(formData, "reason"),
-          actorUserId: context.actorUserId,
-        },
-        runtime.staffDeps,
-      );
-      await runtime.recordAudit({
-        actorId: context.actorUserId,
-        actorKind: "user",
-        action: "staff.invitation.revoked",
-        resourceType: "staff_invitation",
-        resourceId: invitation.id,
-        outcome: "success",
-        reason: `Staff invitation revoked: ${invitation.revokedReason}`,
+      await auditedStaff(runtime, async (deps, audit) => {
+        const invitation = await revokeStaffInvitationById(
+          {
+            invitationId: readFormString(formData, "invitationId"),
+            reason: readFormString(formData, "reason"),
+            actorUserId: context.actorUserId,
+          },
+          deps,
+        );
+        await audit({
+          actorId: context.actorUserId,
+          actorKind: "user",
+          action: "staff.invitation.revoked",
+          resourceType: "staff_invitation",
+          resourceId: invitation.id,
+          outcome: "success",
+          reason: `Staff invitation revoked: ${invitation.revokedReason}`,
+        });
+        return invitation;
       });
       return "The staff invitation was revoked.";
     },
@@ -159,6 +186,43 @@ export async function assignStaffRolesAction(formData: FormData) {
         };
         const staffId = readFormString(formData, "staffId");
         const roles = readFormList(formData, "roles") as StaffRole[];
+        if (formData.get("requestRoleApproval") === "yes") {
+          const member = await staff.findStaffById(staffId);
+          if (!member || member.userId === actorUserId)
+            throw new Error("Unavailable");
+          const reason = readFormString(formData, "reason");
+          const approval = await requestApproval(
+            {
+              actionType: "staff_owner_admin_change",
+              targetType: "staff_member",
+              targetId: member.id,
+              targetVersion: null,
+              scope: "staff-roles",
+              payload: {
+                staffId: member.id,
+                staffUserId: member.userId,
+                previousRoles: [...member.roles].sort(),
+                nextRoles: [...roles].sort(),
+                reason,
+              },
+              summary: "Protected staff role change",
+              reason,
+              requesterUserId: actorUserId,
+              subjectUserIds: [member.userId],
+            },
+            { ...staffDeps, staff },
+          );
+          await audit({
+            actorId: actorUserId,
+            actorKind: "user",
+            action: "staff.role.requested",
+            resourceType: "approval_request",
+            resourceId: approval.id,
+            outcome: "success",
+            reason,
+          });
+          return;
+        }
         const updated = await assignStaffRoles(
           {
             staffId,
@@ -187,7 +251,9 @@ export async function assignStaffRolesAction(formData: FormData) {
           reason: `Staff roles set to ${updated.roles.join(", ") || "none"}.`,
         });
       });
-      return "Staff roles were updated.";
+      return formData.get("requestRoleApproval") === "yes"
+        ? "Independent approval requested."
+        : "Staff roles were updated.";
     },
   });
 }
@@ -208,27 +274,30 @@ export async function setStaffStatusAction(formData: FormData) {
           "The requested staff status is not approved.",
         );
       }
-      const updated = await setStaffMemberStatus(
-        {
-          staffId: readFormString(formData, "staffId"),
-          status,
-          reason: readFormString(formData, "reason"),
-          actorUserId,
-          approvalRequestId: readFormOptionalString(
-            formData,
-            "approvalRequestId",
-          ),
-        },
-        runtime.staffDeps,
-      );
-      await runtime.recordAudit({
-        actorId: actorUserId,
-        actorKind: "user",
-        action: "staff.status.changed",
-        resourceType: "staff_member",
-        resourceId: updated.id,
-        outcome: "success",
-        reason: `Staff status changed to ${updated.status}.`,
+      const updated = await auditedStaff(runtime, async (deps, audit) => {
+        const updated = await setStaffMemberStatus(
+          {
+            staffId: readFormString(formData, "staffId"),
+            status,
+            reason: readFormString(formData, "reason"),
+            actorUserId,
+            approvalRequestId: readFormOptionalString(
+              formData,
+              "approvalRequestId",
+            ),
+          },
+          deps,
+        );
+        await audit({
+          actorId: actorUserId,
+          actorKind: "user",
+          action: "staff.status.changed",
+          resourceType: "staff_member",
+          resourceId: updated.id,
+          outcome: "success",
+          reason: `Staff status changed to ${updated.status}.`,
+        });
+        return updated;
       });
       return `Staff status set to ${updated.status}.`;
     },
@@ -244,26 +313,29 @@ export async function offboardStaffMemberAction(formData: FormData) {
       });
       const actorUserId = context.actorUserId;
       const runtime = await getPlatformOperationsRuntime();
-      const result = await offboardStaffMember(
-        {
-          staffId: readFormString(formData, "staffId"),
-          reason: readFormString(formData, "reason"),
-          actorUserId,
-          approvalRequestId: readFormOptionalString(
-            formData,
-            "approvalRequestId",
-          ),
-        },
-        runtime.staffDeps,
-      );
-      await runtime.recordAudit({
-        actorId: actorUserId,
-        actorKind: "user",
-        action: "staff.offboarded",
-        resourceType: "staff_member",
-        resourceId: result.staffMember.id,
-        outcome: "success",
-        reason: `Staff offboarded; ${result.revokedGrants.length} grant(s) terminated; session revocation: ${result.sessionRevocation}.`,
+      const result = await auditedStaff(runtime, async (deps, audit) => {
+        const result = await offboardStaffMember(
+          {
+            staffId: readFormString(formData, "staffId"),
+            reason: readFormString(formData, "reason"),
+            actorUserId,
+            approvalRequestId: readFormOptionalString(
+              formData,
+              "approvalRequestId",
+            ),
+          },
+          deps,
+        );
+        await audit({
+          actorId: actorUserId,
+          actorKind: "user",
+          action: "staff.offboarded",
+          resourceType: "staff_member",
+          resourceId: result.staffMember.id,
+          outcome: "success",
+          reason: `Staff offboarded; ${result.revokedGrants.length} grant(s) terminated; session revocation: ${result.sessionRevocation}.`,
+        });
+        return result;
       });
       return `Staff member offboarded. Session revocation: ${result.sessionRevocation}.`;
     },
@@ -399,22 +471,25 @@ export async function revokeGrantAction(formData: FormData) {
       });
       const actorUserId = context.actorUserId;
       const runtime = await getPlatformOperationsRuntime();
-      const grant = await revokeGrantById(
-        {
-          grantId: readFormString(formData, "grantId"),
-          reason: readFormString(formData, "reason"),
-          actorUserId,
-        },
-        runtime.staffDeps,
-      );
-      await runtime.recordAudit({
-        actorId: actorUserId,
-        actorKind: "user",
-        action: "staff.grant.revoked",
-        resourceType: "staff_grant",
-        resourceId: grant.id,
-        outcome: "success",
-        reason: "Individual grant revoked.",
+      await auditedStaff(runtime, async (deps, audit) => {
+        const grant = await revokeGrantById(
+          {
+            grantId: readFormString(formData, "grantId"),
+            reason: readFormString(formData, "reason"),
+            actorUserId,
+          },
+          deps,
+        );
+        await audit({
+          actorId: actorUserId,
+          actorKind: "user",
+          action: "staff.grant.revoked",
+          resourceType: "staff_grant",
+          resourceId: grant.id,
+          outcome: "success",
+          reason: "Individual grant revoked.",
+        });
+        return grant;
       });
       return "The individual grant was revoked.";
     },
@@ -430,25 +505,28 @@ export async function restrictIndividualCapabilityAction(formData: FormData) {
       });
       const actorUserId = context.actorUserId;
       const runtime = await getPlatformOperationsRuntime();
-      const restriction = await restrictIndividualCapability(
-        {
-          targetUserId: readFormString(formData, "targetUserId"),
-          code: readFormString(formData, "code"),
-          scope: readFormString(formData, "scope") || "platform",
-          reason: readFormString(formData, "reason"),
-          expiresAt: readFormDate(formData, "expiresAt"),
-          actorUserId,
-        },
-        runtime.staffDeps,
-      );
-      await runtime.recordAudit({
-        actorId: actorUserId,
-        actorKind: "user",
-        action: "staff.restriction.added",
-        resourceType: "staff_restriction",
-        resourceId: restriction.id,
-        outcome: "success",
-        reason: `Individual restriction recorded for ${restriction.code}.`,
+      await auditedStaff(runtime, async (deps, audit) => {
+        const restriction = await restrictIndividualCapability(
+          {
+            targetUserId: readFormString(formData, "targetUserId"),
+            code: readFormString(formData, "code"),
+            scope: readFormString(formData, "scope") || "platform",
+            reason: readFormString(formData, "reason"),
+            expiresAt: readFormDate(formData, "expiresAt"),
+            actorUserId,
+          },
+          deps,
+        );
+        await audit({
+          actorId: actorUserId,
+          actorKind: "user",
+          action: "staff.restriction.added",
+          resourceType: "staff_restriction",
+          resourceId: restriction.id,
+          outcome: "success",
+          reason: `Individual restriction recorded for ${restriction.code}.`,
+        });
+        return restriction;
       });
       return "The individual restriction was recorded and applies immediately.";
     },
@@ -465,21 +543,24 @@ export async function liftRestrictionAction(formData: FormData) {
       const actorUserId = context.actorUserId;
       await requireOperationalAudit();
       const runtime = await getPlatformOperationsRuntime();
-      const restriction = await liftRestrictionById(
-        {
-          restrictionId: readFormString(formData, "restrictionId"),
-          actorUserId,
-        },
-        runtime.staffDeps,
-      );
-      await runtime.recordAudit({
-        actorId: actorUserId,
-        actorKind: "user",
-        action: "staff.restriction.lifted",
-        resourceType: "staff_restriction",
-        resourceId: restriction.id,
-        outcome: "success",
-        reason: "Individual restriction lifted.",
+      await auditedStaff(runtime, async (deps, audit) => {
+        const restriction = await liftRestrictionById(
+          {
+            restrictionId: readFormString(formData, "restrictionId"),
+            actorUserId,
+          },
+          deps,
+        );
+        await audit({
+          actorId: actorUserId,
+          actorKind: "user",
+          action: "staff.restriction.lifted",
+          resourceType: "staff_restriction",
+          resourceId: restriction.id,
+          outcome: "success",
+          reason: "Individual restriction lifted.",
+        });
+        return restriction;
       });
       return "The individual restriction was lifted.";
     },
@@ -502,24 +583,27 @@ export async function openAccessReviewAction(formData: FormData) {
         );
       }
       const runtime = await getPlatformOperationsRuntime();
-      const review = await openStaffAccessReview(
-        {
-          title: readFormString(formData, "title"),
-          periodQuarter: quarter as "Q1" | "Q2" | "Q3" | "Q4",
-          periodYear: year,
-          dueAt: readFormDate(formData, "dueAt"),
-          actorUserId,
-        },
-        runtime.staffDeps,
-      );
-      await runtime.recordAudit({
-        actorId: actorUserId,
-        actorKind: "user",
-        action: "access_review.opened",
-        resourceType: "staff_access_review",
-        resourceId: review.id,
-        outcome: "success",
-        reason: `Staff access review opened for ${review.periodQuarter} ${review.periodYear}.`,
+      await auditedStaff(runtime, async (deps, audit) => {
+        const review = await openStaffAccessReview(
+          {
+            title: readFormString(formData, "title"),
+            periodQuarter: quarter as "Q1" | "Q2" | "Q3" | "Q4",
+            periodYear: year,
+            dueAt: readFormDate(formData, "dueAt"),
+            actorUserId,
+          },
+          deps,
+        );
+        await audit({
+          actorId: actorUserId,
+          actorKind: "user",
+          action: "access_review.opened",
+          resourceType: "staff_access_review",
+          resourceId: review.id,
+          outcome: "success",
+          reason: `Staff access review opened for ${review.periodQuarter} ${review.periodYear}.`,
+        });
+        return review;
       });
       return "The staff access review was opened.";
     },
@@ -533,22 +617,25 @@ export async function recordAccessReviewFindingsAction(formData: FormData) {
       const context = await requireStaffCapability("access_review.manage");
       const actorUserId = context.actorUserId;
       const runtime = await getPlatformOperationsRuntime();
-      const review = await recordStaffAccessReviewFindings(
-        {
-          reviewId: readFormString(formData, "reviewId"),
-          findings: readFormString(formData, "findings"),
-          actorUserId,
-        },
-        runtime.staffDeps,
-      );
-      await runtime.recordAudit({
-        actorId: actorUserId,
-        actorKind: "user",
-        action: "access_review.findings.recorded",
-        resourceType: "staff_access_review",
-        resourceId: review.id,
-        outcome: "success",
-        reason: "Access review findings recorded.",
+      await auditedStaff(runtime, async (deps, audit) => {
+        const review = await recordStaffAccessReviewFindings(
+          {
+            reviewId: readFormString(formData, "reviewId"),
+            findings: readFormString(formData, "findings"),
+            actorUserId,
+          },
+          deps,
+        );
+        await audit({
+          actorId: actorUserId,
+          actorKind: "user",
+          action: "access_review.findings.recorded",
+          resourceType: "staff_access_review",
+          resourceId: review.id,
+          outcome: "success",
+          reason: "Access review findings recorded.",
+        });
+        return review;
       });
       return "Access review findings were recorded.";
     },
@@ -564,22 +651,25 @@ export async function addAccessReviewCorrectiveActionAction(
       const context = await requireStaffCapability("access_review.manage");
       const actorUserId = context.actorUserId;
       const runtime = await getPlatformOperationsRuntime();
-      const review = await addStaffAccessReviewCorrectiveAction(
-        {
-          reviewId: readFormString(formData, "reviewId"),
-          description: readFormString(formData, "description"),
-          actorUserId,
-        },
-        runtime.staffDeps,
-      );
-      await runtime.recordAudit({
-        actorId: actorUserId,
-        actorKind: "user",
-        action: "access_review.corrective-action.recorded",
-        resourceType: "staff_access_review",
-        resourceId: review.id,
-        outcome: "success",
-        reason: "Access review corrective action recorded.",
+      await auditedStaff(runtime, async (deps, audit) => {
+        const review = await addStaffAccessReviewCorrectiveAction(
+          {
+            reviewId: readFormString(formData, "reviewId"),
+            description: readFormString(formData, "description"),
+            actorUserId,
+          },
+          deps,
+        );
+        await audit({
+          actorId: actorUserId,
+          actorKind: "user",
+          action: "access_review.corrective-action.recorded",
+          resourceType: "staff_access_review",
+          resourceId: review.id,
+          outcome: "success",
+          reason: "Access review corrective action recorded.",
+        });
+        return review;
       });
       return "The corrective action was recorded.";
     },
@@ -593,21 +683,24 @@ export async function completeAccessReviewAction(formData: FormData) {
       const context = await requireStaffCapability("access_review.manage");
       const actorUserId = context.actorUserId;
       const runtime = await getPlatformOperationsRuntime();
-      const review = await completeStaffAccessReviewById(
-        {
-          reviewId: readFormString(formData, "reviewId"),
-          actorUserId,
-        },
-        runtime.staffDeps,
-      );
-      await runtime.recordAudit({
-        actorId: actorUserId,
-        actorKind: "user",
-        action: "access_review.completed",
-        resourceType: "staff_access_review",
-        resourceId: review.id,
-        outcome: "success",
-        reason: "Access review completed.",
+      await auditedStaff(runtime, async (deps, audit) => {
+        const review = await completeStaffAccessReviewById(
+          {
+            reviewId: readFormString(formData, "reviewId"),
+            actorUserId,
+          },
+          deps,
+        );
+        await audit({
+          actorId: actorUserId,
+          actorKind: "user",
+          action: "access_review.completed",
+          resourceType: "staff_access_review",
+          resourceId: review.id,
+          outcome: "success",
+          reason: "Access review completed.",
+        });
+        return review;
       });
       return "The access review was completed.";
     },
@@ -628,6 +721,8 @@ export async function acceptStaffInvitationAction(formData: FormData) {
           "Sign in with the intended staff identity to accept the invitation.",
         );
       }
+      if (!hasFreshSensitiveReauthentication(actor))
+        throw new Error("Fresh approved MFA required.");
       const user = await currentUser();
       const verifiedEmail =
         user?.emailAddresses.find(
@@ -636,23 +731,26 @@ export async function acceptStaffInvitationAction(formData: FormData) {
             address.verification?.status === "verified",
         )?.emailAddress ?? null;
       const runtime = await getPlatformOperationsRuntime();
-      const result = await acceptStaffInvitationByToken(
-        {
-          token: readFormString(formData, "token"),
-          verifiedEmail,
-          userId: actor.userId,
-        },
-        runtime.staffDeps,
-      );
-      await runtime.recordAudit({
-        actorId: actor.userId,
-        actorKind: "user",
-        action: "staff.invitation.accepted",
-        resourceType: "staff_member",
-        resourceId: result.staffMember.id,
-        outcome: "success",
-        reason:
-          "Pending staff invitation activated for the verified recipient.",
+      await auditedStaff(runtime, async (deps, audit) => {
+        const result = await acceptStaffInvitationByToken(
+          {
+            token: readFormString(formData, "token"),
+            verifiedEmail,
+            userId: actor.userId,
+          },
+          deps,
+        );
+        await audit({
+          actorId: actor.userId,
+          actorKind: "user",
+          action: "staff.invitation.accepted",
+          resourceType: "staff_member",
+          resourceId: result.staffMember.id,
+          outcome: "success",
+          reason:
+            "Pending staff invitation activated for the verified recipient.",
+        });
+        return result;
       });
       return "Your staff access has been activated. Open Platform Operations to continue.";
     },

@@ -7,11 +7,6 @@ import {
 } from "@/server/actions/admin/staff-actions";
 
 const roleOptions = [
-  [
-    "platform_owner",
-    "Platform Owner (requires Platform Owner authority and independent approval for protected changes)",
-  ],
-  ["platform_administrator", "Platform Admin"],
   ["trust_safety_officer", "Trust & Safety Officer"],
   ["content_academic_administrator", "Content & Academic Admin"],
   ["support_specialist", "Support Specialist"],

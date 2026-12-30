@@ -8,7 +8,12 @@ import {
   privacyKinds,
   privacyRequests,
 } from "@/server/application/composition/privacy";
-import { changeProfileRetention } from "@/server/application/composition/profile-retention";
+import { fulfilPrivacy } from "@/server/application/composition/privacy-fulfilment";
+import {
+  changeProfileRetention,
+  retentionCategories,
+  retentionTarget,
+} from "@/server/application/composition/profile-retention";
 import { dispatchNotice } from "@/server/application/notifications/events";
 import { limitRequest } from "@/server/application/request-limits";
 import { pendingNotice } from "@/server/infrastructure/persistence/mongodb/notice-delivery";
@@ -45,6 +50,14 @@ export async function requestPrivacyAction(form: FormData) {
         userId: actor.userId,
         kind: kind.data,
         details: details.data,
+        ...(kind.data === "Consent withdrawal"
+          ? {
+              consentGrantId: z
+                .string()
+                .regex(/^[a-f0-9]{24}$/)
+                .parse(form.get("consentGrantId")),
+            }
+          : {}),
         createdAt: new Date(),
         status: "submitted",
         revision: 1,
@@ -77,11 +90,15 @@ export async function processPrivacyAction(form: FormData) {
           "review",
           "decline",
           "prepare",
+          "correct",
+          "resolve",
+          "withdraw",
           "requestClosure",
           "requestHold",
           "requestRelease",
           "requestErasure",
           "applyRetention",
+          "verifyErasure",
           "close",
         ])
         .parse(form.get("operation"));
@@ -111,11 +128,42 @@ export async function processPrivacyAction(form: FormData) {
           !current.capabilityCodes.includes(permission) ||
           !item ||
           item.userId === actor.actorUserId ||
-          ["declined", "delivered"].includes(item.status)
+          (["declined", "delivered"].includes(item.status) &&
+            operation !== "verifyErasure" &&
+            !(
+              operation === "prepare" &&
+              item.status === "delivered" &&
+              ["Access", "Export"].includes(item.kind)
+            ))
         )
           throw new Error("Unavailable");
-        const change: Record<string, unknown> = {};
         if (
+          item.status === "delivered" &&
+          operation !== "prepare" &&
+          operation !== "verifyErasure"
+        )
+          throw new Error("Request complete");
+        const change: Record<string, unknown> = {};
+        if (operation === "verifyErasure") {
+          if (
+            item.kind !== "Erasure" ||
+            item.status !== "delivered" ||
+            !item.erasureCategory ||
+            item.verifiedAt ||
+            item.erasedBy === actor.actorUserId
+          )
+            throw new Error("Independent verification required");
+          const [name, filter] = retentionTarget(
+            item.userId,
+            item.erasureCategory,
+          );
+          if (
+            await runtime.database.collection(name).findOne(filter, { session })
+          )
+            throw new Error("Residual records found");
+          change.verifiedAt = new Date();
+          change.verifiedBy = actor.actorUserId;
+        } else if (
           [
             "requestHold",
             "requestRelease",
@@ -153,13 +201,24 @@ export async function processPrivacyAction(form: FormData) {
             .parse(
               executing ? stored?.payload.evidence : form.get("legalReference"),
             );
+          const category = z
+            .enum(retentionCategories)
+            .parse(
+              (executing ? stored?.payload.category : form.get("category")) ??
+                "profile",
+            );
           const target = {
             actionType: "privacy_fulfilment" as const,
             targetType: "privacy_request",
             targetId: id,
             targetVersion: String(item.revision + (executing ? 0 : 1)),
-            scope: "learner_profile",
-            payload: { userId: item.userId, operation: decision, evidence },
+            scope: category === "profile" ? "learner_profile" : category,
+            payload: {
+              userId: item.userId,
+              operation: decision,
+              evidence,
+              category,
+            },
           };
           if (!executing) {
             if (
@@ -196,6 +255,7 @@ export async function processPrivacyAction(form: FormData) {
               reason: stored.reason,
               evidence,
               operation: decision,
+              category,
               at: new Date(),
             });
             await markApprovalExecutedRecord(
@@ -206,11 +266,15 @@ export async function processPrivacyAction(form: FormData) {
             change.approvalId = null;
             change.response =
               decision === "hold"
-                ? "Your profile is subject to a retention exception."
+                ? "The selected records are subject to a retention exception."
                 : decision === "release"
-                  ? "The profile retention exception has ended."
-                  : "Your learner profile and preferences have been erased.";
-            if (decision === "erase") change.status = "delivered";
+                  ? "The selected retention exception has ended."
+                  : "The approved records have been erased.";
+            if (decision === "erase") {
+              change.status = "delivered";
+              change.erasureCategory = category;
+              change.erasedBy = actor.actorUserId;
+            }
           }
         } else if (operation === "requestClosure" || operation === "close") {
           if (item.kind !== "Account closure" || item.status !== "reviewed")
@@ -292,12 +356,32 @@ export async function processPrivacyAction(form: FormData) {
           )
             throw new Error("Unavailable");
           change.status = "triaged";
+        } else if (["correct", "resolve", "withdraw"].includes(operation)) {
+          const result = await fulfilPrivacy(
+            runtime.database,
+            session,
+            item,
+            operation,
+            form,
+          );
+          change.status = "delivered";
+          change.response = operation === "resolve" ? reason : result;
         } else if (operation === "prepare") {
-          if (item.kind !== "Export") throw new Error("Unavailable");
+          if (
+            !["Access", "Export"].includes(item.kind) ||
+            !(
+              item.status === "reviewed" ||
+              item.status === "delivered" ||
+              (item.status === "ready" &&
+                item.readyUntil &&
+                item.readyUntil <= new Date())
+            )
+          )
+            throw new Error("Unavailable");
           change.status = "ready";
           change.readyUntil = new Date(Date.now() + 86400000);
           change.response =
-            "Your profile export is ready for a single download.";
+            "Your personal data export is ready for a single download.";
         } else {
           change.status = operation === "decline" ? "declined" : "reviewed";
           change.response = reason;

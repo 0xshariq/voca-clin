@@ -88,3 +88,80 @@ Use the environment variable names in [.env.example](../.env.example). Keep test
 - Browser testing used a temporary Playwright configuration with next start and a 20-second assertion timeout. The desktop and mobile Chromium projects passed all 40 public and signed-out checks. Firefox and WebKit used isolated desktop libraries and software rendering. The temporary WebKit launcher preserved the library path. Host dependency preflight was disabled for the isolated runtime.
 - pnpm test:e2e --config=/tmp/vc-browser-only/built.config.ts --project=chromium --project=mobile-chromium --workers=2 --timeout=90000 passed 40 cases. The same command with --project=firefox --project=webkit --project=mobile-webkit passed 60 cases. Both runs completed with zero failures or skips.
 - Branch phase-15-implementation. The 30 December foundation milestone is complete. The next step is owner testing with signed-in roles. The launch and production gates remain open.
+
+## Final Release 1 implementation pass · 30 December 2026
+
+Branch phase-15-implementation. This pass supersedes the foundation-only boundary above. Local checks are recorded below.
+
+| Area | Connected implementation and checks |
+| --- | --- |
+| Staff | src/proxy.ts, clerk-access-page.tsx, admin/invitations/accept, bootstrap-platform-owner.ts, bootstrap-owner.ts and staff-actions.ts. Check admin redirects, invitation binding, MFA, duplicate bootstrap, audit rollback, last-owner protection and independent protected changes. |
+| Learner accounts | admin/users, learner-accounts.tsx, learner-account.ts and the Approval Center. Check search, unauthorized staff targets, stale approval, personal grants, pilot and exceptional eligibility, privacy and cases. |
+| Worker and recovery | api/internal/maintenance, api/health, worker/handlers, job-recovery.ts, job-recovery admin action and admin/settings. Test disabled and invalid credentials, bounded work, lease recovery, exhaustion, concurrent retries, independent verification, provider ambiguity and service samples. |
+| Privacy | learn/settings/privacy, admin/privacy, api/privacy/export, personal-data.ts, privacy-fulfilment.ts, profile-retention.ts and identity-mongo-unit-of-work.ts. Check requester binding, 24-hour expiry, single use, reissue, private-field exclusion, corrective responses, active consent, category holds, closure and replay. |
+| Academic | admin/content/curricula, competencies and reviewers, curriculum-authoring.ts, competencies.ts, reviewer-qualifications.ts and evidence-backfill.ts. Check stale edits, parent and prerequisite cycles, immutable versions, approved backfill, qualification expiry, succession, reassessment and exact external evidence. |
+| Enforcement and institution | trust-safety, appeal-restoration.ts, attempt-replacement.ts, sponsorship.ts, participation-recovery.ts and membership repositories. Check pending remedies, rejected approvals, scope isolation, failed recovery, role changes, sponsorship expiry, institution suspension, closure and preserved personal activity. |
+| Infrastructure | phase-15-migrations.ts, .env.example, release-checks.yml and check-boundaries.mjs. Apply migrations to a disposable replica set. Check release configuration and rollback evidence before any deployment. |
+
+### Initial staff and independent approval sequence
+
+1. Confirm the company authorization, the single allowlisted verified primary Clerk email, the target database and the appropriate environment. In production require the explicit bootstrap flag and authorization reference. Use the one-time owner command only after approval and remove the activation settings afterward.
+2. Sign in through /admin/sign-in with the approved MFA method. Confirm the audit entry and that a different identity cannot repeat the initialization.
+3. Invite ordinary approved roles using verified bound recipients. Verify activation, access restrictions and segregation of the auditor. A second eligible Platform Owner, where required, must come through separately authorized company governance. Keep protected requests pending until an independent approver is available.
+4. Check the exact previous and requested roles, subject and reason in the Approval Center. Use distinct eligible identities for request and decision. Recheck the current staff state on execution. Record designation and company evidence separately before reviewer activation.
+
+### Manual acceptance and external gates
+
+Use the role checklist above with separate synthetic identities, an isolated replica set, approved test MFA and mocked delivery. Check multi-tab revision collisions, expired sessions, unauthorized direct requests, role changes during approval, cross-tenant isolation, retry after interrupted writes, recovery after expiry, withheld material and keyboard and mobile layouts. Verify accessible error and empty states. Record the actual build, role, expected result, observed result and redacted evidence for ACC-001–029.
+
+| Owner | Required evidence before launch |
+| --- | --- |
+| Company and product owner | Signed-in acceptance, pilot admission, formal staff and approver designation, protected release sign-off and approved operating procedures. |
+| Academic and rights authorities | Actual expertise and identity evidence, reviewed content, verified rights, independent publication and separate discovery permission. |
+| Legal and privacy | Age assurance, notices, data rights, retention periods, applicable exceptions, destruction authorization and recovery obligations. |
+| Technology and operations | Approved infrastructure, protected branch settings, isolated migration rehearsal, actual restore, load and security evidence, audit anchors, scheduling, verified Zoho sender and monitored mailbox, controlled delivery and deployment authorization. |
+
+The initial bootstrap regression exposed a missing audit-chain fixture. The test now applies the audit migration before either concurrent initialization or a deliberately rejected audit write. This preserves the production requirement for an initialized audit chain.
+
+The final follow-up adds a separate manual contact and verification record for mandatory delivery, independent erasure checks, scoped hold history, token invalidation that preserves unique indexes and a restored-ledger consistency check. The operator must supply the latest authorized ledger and reconcile differences before resuming access. Recovery uses the approved backoff intervals and a two-minute worker lease. The new health route waits for a request before checking database readiness. Cache Components uses the default Node runtime.
+
+### Repository audit and verification · 30 December 2026
+
+The audit compared scope §27 and the 29 acceptance IDs with the Phase 14A and 14B records, the Phase 15 decisions and the latest owner amendments. The table below maps the final review findings to the implementation. The earlier records describe historical milestones. The Git change set is the source file inventory for this pass.
+
+| Review | Implementation evidence | Verification boundary |
+| --- | --- | --- |
+| R1-01 | Staff routing, invitation handoff, bootstrap claim and audit transaction, protected role changes | Initial owner concurrency and rollback, staff redirects and protected routes. Company-authorized onboarding and signed-in MFA remain manual. |
+| R1-02 | Learner search, minimum identity projection, account status requests, history, case links, pilot and eligibility | Existing pilot, entitlement and role tests. Exercise the complete account detail workflow with authorized and denied identities. |
+| R1-03 | Protected dispatcher, named jobs, leased execution, audit and retention gates | Worker authorization, expiry, recovery, migration replay and monitoring. External scheduling and its credentials remain gated. |
+| R1-04 | Requester-scoped personal data, single-use downloads, reissue, correction, consent and grievance processing | Privacy API and projected data isolation. Verify approved requests and denial paths with signed-in identities. |
+| R1-05 | Closure, membership and grant restrictions, provider reconciliation, category holds, erasure and verification | Closure and hold tests. A full backup restore needs comparison with the external post-backup ledger. |
+| R1-06 | Versioned curriculum editing and prerequisites, competency parent links and approved historical evidence processing | Domain and repository checks. Confirm the full edit, approval, publication and learner path in a signed-in session. |
+| R1-07 | Predecessor links, qualification validity, external evidence recording, reassessment and corrective tasks | Qualification and separation-of-duties tests. Real company evidence and independent reviewer assignments are required. |
+| R1-08 | Pending appeal outcomes, approved restoration and replacement attempts | Governance tests check that a submitted applied status cannot declare a completed remedy. Confirm the owning-module effect and audit together. |
+| R1-09 | Matching sponsorship and active membership, transactional reconciliation, scoped revocation and retry | Concurrent invitation, role, membership, renewal and recovery tests. Verify personal access after institutional restrictions. |
+| R1-10 | Failure inspection, leased recovery, escalation and independent verification | Stale retry and independent verification tests. Inspect operational queues with each authorized role. |
+| R1-11 | Critical notification follow-up, provider reconciliation and the approved five-mailbox configuration | Mocked provider and outbox checks. Live delivery requires verified sender, approved account endpoint and monitored reply mailbox. |
+| R1-12 | Health checks, authenticated service samples, threshold evaluation and PR verification configuration | Local build, threshold and architecture checks. Hosted CI, infrastructure, security scans and operational telemetry require authorized external configuration. |
+
+The approval register and manual checklist above govern release acceptance. No production bootstrap, persistent migration, reviewer designation, live delivery, scheduler, destructive production cleanup or deployment was executed. The original catalogue remains draft material. No performance or launch claim is inferred from public browser tests.
+
+### Local verification
+
+- pnpm install --offline --frozen-lockfile restored the pinned dependency set after a package-manager reinstallation attempted to update development dependencies. The original lockfile is unchanged.
+- pnpm lint --reporter=summary passed with 95 informational style suggestions. pnpm typecheck, node scripts/check-boundaries.mjs and git diff --check passed.
+- pnpm test passed 403 cases in 95 files. pnpm test:api passed 9 cases in four files.
+- pnpm test:database --maxWorkers=2 --testTimeout=90000 passed 117 cases in 31 files on an isolated MongoDB 8.0.12 loopback replica set. The first full run exposed two incomplete fixtures. The invitation test now initializes the audit chain. The sponsorship test verifies denial without explicit sponsorship, then uses current membership and the approved sponsorship reference. The four targeted suites passed 15 cases before the full rerun.
+- pnpm db:migrate:phase15 ran twice in the disposable test environment. The migration ledger contained 39 distinct versions and one audit head.
+- pnpm build passed and generated 99 pages. The initial build rejected explicit runtime exports under Cache Components. The two handlers use the default runtime and the health check waits for the incoming request. Type checking, lint and API checks were repeated.
+
+The report export browser regression uses a signed-out WebKit session initialized through the public sign-in screen. A fresh mobile WebKit context repeatedly returned Clerk's dev-browser-missing response before reaching the application redirect. The independent direct HTTP check still verifies that an anonymous report request returns no institutional data. The browser assertion still requires the protected route to redirect to sign-in with the return destination.
+
+The five-project browser matrix covered 100 public and signed-out cases. The initial pnpm test:e2e --config=/tmp/vc-browser-only/built.config.ts --workers=2 --timeout=90000 passed 83 cases. All 15 Firefox navigation failures occurred before launch because GTK 3 was unavailable. The remaining two failures were development handshake loops in desktop and mobile WebKit. Temporary verified Ubuntu libraries, browser wrappers and a built-app server provided the test environment. The browser host preflight was disabled after checking the executable dependencies. The local config used 20-second assertions and the same application tests.
+
+- The Firefox rerun with --config=/tmp/vc-browser-only/firefox.config.ts --project=firefox ran all 20 cases against the same server. All passed.
+- The isolated desktop WebKit rerun with --config=/tmp/vc-browser-only/retry.config.ts --workers=1 --project=webkit -g "private assessment and authoring routes require authentication" passed.
+- Two isolated attempts reproduced the mobile WebKit loop. The signed-out sign-in initialization probe passed. The final report case in tests/e2e/institution/course-assignment-and-progress.spec.ts passed with --workers=1 --project=mobile-webkit --project=webkit -g "institution report export attempts require authentication" and with --project=chromium --project=firefox --project=mobile-chromium and the same filter. The independent HTTP denial test remains in tests/e2e/institution/cohort-report.spec.ts.
+- All 100 cases passed across the original and targeted runs, with no skips. The browser matrix is public and signed-out coverage. Signed-in owner acceptance, formal approvals and operational launch evidence remain open.
+
+The 12 review areas have implementation changes in this branch. The application enforces the configured notification window, token invalidation, category-specific holds and approved erasure. The wider retention schedule is configurable. Policies requiring legal judgment or an external ledger require authorized review. The restored-ledger checker is a callable consistency check. A full operational restoration, destructive policy run and controlled delivery require the separate authority above.

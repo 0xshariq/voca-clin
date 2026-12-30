@@ -10,6 +10,7 @@ import {
   privacyKinds,
   privacyRequests,
 } from "@/server/application/composition/privacy";
+import { getDatabase } from "@/server/infrastructure/persistence/mongodb";
 import { resolveAuthenticatedActor } from "@/server/modules/identity-access";
 
 async function PrivacyPage({
@@ -24,6 +25,21 @@ async function PrivacyPage({
     .find({ userId: actor.userId })
     .sort({ createdAt: -1 })
     .toArray();
+  const consents = await (await getDatabase())
+    .collection("learner_consent_records")
+    .aggregate([
+      { $match: { userId: actor.userId } },
+      { $sort: { sequence: -1 } },
+      {
+        $group: {
+          _id: { purpose: "$purposeId", category: "$dataCategoryId" },
+          grant: { $first: "$_id" },
+          decision: { $first: "$decision" },
+        },
+      },
+      { $match: { decision: "granted" } },
+    ])
+    .toArray();
   return (
     <LearnerLearningShell activePath="/learn/settings">
       <main className="site-container max-w-2xl space-y-6 py-10">
@@ -35,7 +51,7 @@ async function PrivacyPage({
         </Link>
         <p>
           Sign in again within five minutes of sending a request or downloading
-          a profile export. Account closure and erasure require review.
+          a personal data export. Account closure and erasure require review.
         </p>
         {params.error && (
           <p role="alert">
@@ -57,6 +73,22 @@ async function PrivacyPage({
               ))}
             </select>
           </label>
+          {consents.length > 0 && (
+            <label>
+              Consent to withdraw
+              <select
+                name="consentGrantId"
+                className="block rounded border p-2"
+              >
+                <option value="">Select a current consent</option>
+                {consents.map((c) => (
+                  <option key={String(c.grant)} value={String(c.grant)}>
+                    {c._id.purpose} · {c._id.category}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
           <label htmlFor="details">
             Details
             <Textarea id="details" name="details" required maxLength={2000} />
@@ -79,7 +111,8 @@ async function PrivacyPage({
                 <form action="/api/privacy/export" method="post">
                   <input type="hidden" name="id" value={item._id} />
                   <Button>
-                    Download profile before {item.readyUntil.toUTCString()}
+                    Download personal data before{" "}
+                    {item.readyUntil.toUTCString()}
                   </Button>
                 </form>
               ) : (

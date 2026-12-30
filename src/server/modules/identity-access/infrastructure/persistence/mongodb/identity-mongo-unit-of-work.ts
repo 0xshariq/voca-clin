@@ -1,8 +1,10 @@
-import type { ClientSession, Db } from "mongodb";
+import { type ClientSession, type Db, ObjectId } from "mongodb";
 import {
   noticeSources,
   pendingNotice,
 } from "@/server/infrastructure/persistence/mongodb/notice-delivery";
+import { cohortMembershipsCollectionName } from "@/server/modules/organizations/infrastructure/persistence/mongodb/collections";
+import { queueParticipation } from "@/server/modules/organizations/infrastructure/persistence/mongodb/participation-recovery";
 import { createWorkItem } from "@/server/modules/platform-operations/domain/operations/operational-records";
 import type { AuthenticationProviderId } from "../../../domain/auth-identity/auth-identity";
 import { IdentityInvariantError } from "../../../domain/errors/identity-error";
@@ -99,6 +101,72 @@ export class IdentityMongoUnitOfWork implements IdentityUnitOfWork {
       },
       { session },
     );
+    const memberships = this.database.collection("organization_memberships");
+    const active = await memberships
+      .find(
+        { userId, status: "active" },
+        { session, projection: { organizationId: 1 } },
+      )
+      .toArray();
+    for (const row of active) {
+      await this.database
+        .collection("organizations")
+        .updateOne(
+          { _id: new ObjectId(row.organizationId) },
+          { $inc: { membershipRevision: 1 } },
+          { session },
+        );
+      await queueParticipation(this.database, session, {
+        organizationId: row.organizationId,
+        userId,
+        actorId: "system:identity",
+        at: statusUpdatedAt,
+      });
+    }
+    await memberships.updateMany(
+      { userId, status: "active" },
+      {
+        $set: {
+          status: "removed",
+          updatedAt: statusUpdatedAt,
+          removedAt: statusUpdatedAt,
+        },
+      },
+      { session },
+    );
+    await this.database
+      .collection(cohortMembershipsCollectionName)
+      .deleteMany({ userId }, { session });
+    await this.database.collection("learning_enrolments").updateMany(
+      { learnerUserId: userId, status: "active" },
+      {
+        $set: {
+          status: "withdrawn",
+          withdrawnAt: statusUpdatedAt,
+          updatedAt: statusUpdatedAt,
+          withdrawnByUserId: userId,
+        },
+        $inc: { revision: 1 },
+      },
+      { session },
+    );
+    await this.database.collection("vc_privacy_requests").updateMany(
+      { userId, status: "ready" },
+      {
+        $set: { status: "declined", response: "Account closed." },
+        $inc: { revision: 1 },
+      },
+      { session },
+    );
+    await this.database
+      .collection<{ _id: string; state: string; createdAt: Date }>(
+        "vc_closure_reconciliation",
+      )
+      .updateOne(
+        { _id: userId },
+        { $setOnInsert: { state: "pending", createdAt: statusUpdatedAt } },
+        { session, upsert: true },
+      );
     const item = createWorkItem({
       id: `closure:${user.id}`,
       title: "Reconcile closed account and retained records",

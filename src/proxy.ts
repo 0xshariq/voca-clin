@@ -25,7 +25,11 @@ export default clerkMiddleware(
       await auth.protect();
     }
   },
-  { signInUrl: "/sign-in" },
+  (request) => ({
+    signInUrl: isWithinRoute(request.nextUrl.pathname, "/admin")
+      ? "/admin/sign-in"
+      : "/sign-in",
+  }),
 );
 
 export const config = {

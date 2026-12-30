@@ -868,6 +868,7 @@ describe("Phase 14A privileged access, emergency access and Trust & Safety", () 
       runtime.trustSafetyDeps,
     );
     expect(decided.outcome).toBe("modified");
+    expect(decided.remediationStatus).toBe("pending");
     const closed = await closeTrustSafetyCase(
       { caseId: caseItem.id, actorUserId: "po-1" },
       runtime.trustSafetyDeps,

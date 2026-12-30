@@ -253,7 +253,7 @@ async function processSource(
   return generated > 0 ? "processed" : "excluded";
 }
 
-function createEvidenceRecords(
+export function createEvidenceRecords(
   source: Awaited<
     ReturnType<EvidenceSourceReader["listEvidenceSources"]>
   >["sources"][number],

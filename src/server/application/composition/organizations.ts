@@ -1,3 +1,4 @@
+import { queueInstitution } from "@/server/modules/organizations/infrastructure/persistence/mongodb/participation-recovery";
 import "server-only";
 
 import { ObjectId } from "mongodb";
@@ -45,6 +46,7 @@ import {
   OrganizationMongoRepository,
   OrganizationRegistrationMongoRepository,
 } from "@/server/modules/organizations/infrastructure/persistence/mongodb";
+import { enqueueParticipation } from "@/server/modules/organizations/infrastructure/persistence/mongodb/participation-recovery";
 import {
   createInvitationToken,
   digestInvitationToken,
@@ -61,12 +63,32 @@ export async function getOrganizationsRuntime() {
   const cohorts = new CohortMongoRepository(database);
   const cohortMemberships = new CohortMembershipMongoRepository(
     database,
-    (session, input) => enqueueCohortChange(database, session, input),
+    async (session, input) => {
+      await enqueueCohortChange(database, session, input);
+      if (input.actorUserId)
+        await enqueueParticipation(database, session, {
+          ...input,
+          actorId: input.actorUserId,
+          resourceId: input.cohortId,
+          action: input.removed
+            ? "organization.cohort.member_removed"
+            : "organization.cohort.member_added",
+        });
+    },
   );
   const assignments = new AssignmentMongoRepository(
     database,
-    (assignment, previous, session) =>
-      enqueueAssignment(database, assignment, previous, session),
+    async (assignment, previous, session) => {
+      await enqueueAssignment(database, assignment, previous, session);
+      if (assignment.status !== "draft")
+        await queueInstitution(
+          database,
+          session,
+          assignment.organizationId,
+          assignment.createdByUserId,
+          assignment.updatedAt,
+        );
+    },
   );
   const memberships = new MembershipMongoRepository(database);
   const invitations = new InvitationMongoRepository(database);
@@ -78,6 +100,16 @@ export async function getOrganizationsRuntime() {
 
   const curricula: AssignmentCurriculumProvisioner = {
     async ensureInstitutionalEnrolment(input) {
+      if (
+        !(await hasSponsoredAccess(
+          database,
+          input.organizationId,
+          input.learnerUserId,
+          "learn",
+          input.at,
+        ))
+      )
+        return "existing" as const;
       const learning = await (
         await import("./learning-delivery")
       ).getLearningDeliveryRuntime();
@@ -99,6 +131,16 @@ export async function getOrganizationsRuntime() {
 
   const examinationProvisioner: AssignmentExaminationProvisioner = {
     async ensureParticipation(input) {
+      if (
+        !(await hasSponsoredAccess(
+          database,
+          input.organizationId,
+          input.learnerUserId,
+          "examinations",
+          input.at,
+        ))
+      )
+        return "existing" as const;
       const examinations = await (
         await import("./examinations")
       ).getInstitutionExaminationRuntime();
@@ -303,6 +345,7 @@ export async function getOrganizationsRuntime() {
   };
 
   const memberDeps: MemberCommandDependencies = {
+    transactionalAudit: true,
     memberships,
     participation,
     audit,

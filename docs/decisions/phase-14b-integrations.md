@@ -166,7 +166,7 @@ Implement a provider-neutral `EmailProvider` contract so the delivery provider c
 
 Zoho CPaaS is the preferred integration candidate, subject to verification of its supported delivery API, credentials and required configuration.
 
-A dedicated sender such as `notifications@vocaclin.cv` may be considered, but do not assume that this mailbox or sender identity already exists or is authorized.
+A dedicated sender such as `notifications@vocaclin.cv` (superseded by the approved care mailbox) may be considered, but do not assume that this mailbox or sender identity already exists or is authorized.
 
 Do not:
 
@@ -697,3 +697,9 @@ The integration checks now include recipient-scoped timezone projection, atomic 
 ### Phase 14B engineering closure, 2026-12-29
 
 The Phase 15 follow-ups resolved the integration items listed above. Verified invitation binding, material revisions, handoffs, scoped reminder actions, polling and delivery recovery now have implementation and regression coverage. Mocked Zoho delivery and reconciliation use the five approved mailboxes. The bounded Phase 14B engineering scope is complete. Q4 transfers signed-in browser acceptance and the intermittent Clerk development redirects to Phase 15. Sender verification, live delivery and worker activation still require authorization. See the [acceptance record](../phase-15-acceptance.md).
+
+### 30 December 2026 · Release 1 follow-up
+
+Phase 15 uses the approved five-mailbox configuration. The previous dedicated sender proposal is superseded. care@vocaclin.cv handles transactional mail, replies and support. it@vocaclin.cv handles technical alerts, feedback@vocaclin.cv handles feedback, marketing@vocaclin.cv handles promotions and hr@vocaclin.cv handles personnel communications. The provider and recipient checks remain server-side. Clerk retains authentication mail. No live delivery or scheduled invocation was enabled.
+
+Membership and cohort changes now enqueue participation recovery in the same transaction. The assignment outbox retains its original targeting and revision checks. The release-wide review covers the combined delivery and participation paths in the Phase 15 record.

@@ -1,9 +1,21 @@
 import "server-only";
 import type { ClientSession, Db } from "mongodb";
 import { learnerProfilesCollectionName } from "../../modules/learner-profile-goals/infrastructure/persistence/mongodb/profile-mongo-repository";
+import { retentionAuthorized } from "./retention-policy";
 
+export const retentionCategories = [
+  "profile",
+  "goals",
+  "notifications",
+  "external-claims",
+  "personal-learning",
+  "personal-examinations",
+] as const;
+export type RetentionCategory = (typeof retentionCategories)[number];
 export type ProfileHold = {
   _id: string;
+  userId?: string;
+  category?: RetentionCategory;
   owner: string;
   reason: string;
   evidence: string;
@@ -17,6 +29,7 @@ export async function changeProfileRetention(
   session: ClientSession,
   input: {
     userId: string;
+    category?: RetentionCategory;
     actor: string;
     reason: string;
     evidence: string;
@@ -27,28 +40,40 @@ export async function changeProfileRetention(
   const { userId, actor, reason, evidence, operation, at } = input;
   if (actor === userId || !reason.trim() || !evidence.trim())
     throw new Error("Invalid retention decision.");
+  const category = input.category ?? "profile";
+  const key =
+    category === "profile" ? userId : JSON.stringify([userId, category]);
+  const [name, filter] = retentionTarget(userId, category);
   const holds = db.collection<ProfileHold>("vc_profile_holds");
-  const profile = db.collection(learnerProfilesCollectionName);
-  // All decisions for one profile contend on the same document.
+  const profile = db.collection(name);
+  // A hold and any disposal of the same category must contend on one document.
   const guard = await db
     .collection<{ _id: string; erasedAt?: Date }>("vc_profile_retention")
     .findOneAndUpdate(
-      { _id: userId },
+      { _id: key },
       { $inc: { revision: 1 } },
       { session, upsert: true, returnDocument: "after" },
     );
   if (!guard || guard.erasedAt) throw new Error("Profile unavailable.");
   const current = await holds.findOne(
-    { _id: userId, releasedAt: { $exists: false } },
+    { _id: key, releasedAt: { $exists: false } },
     { session },
   );
+  await db
+    .collection("vc_retention_events")
+    .insertOne(
+      { userId, category, actor, at, reason, evidence, operation },
+      { session },
+    );
   if (operation === "hold") {
     if (
       current ||
-      !(await profile.findOne({ userId }, { session, projection: { _id: 1 } }))
+      !(await profile.findOne(filter, { session, projection: { _id: 1 } }))
     )
       throw new Error("Profile unavailable.");
     const hold = {
+      userId,
+      category,
       owner: actor,
       reason,
       evidence,
@@ -56,7 +81,7 @@ export async function changeProfileRetention(
       reviewAt: new Date(+at + 90 * 86400000),
     };
     await holds.updateOne(
-      { _id: userId },
+      { _id: key },
       { $set: hold, $unset: { releasedAt: "" } },
       { session, upsert: true },
     );
@@ -65,7 +90,7 @@ export async function changeProfileRetention(
   if (operation === "release") {
     if (!current) throw new Error("No active hold.");
     await holds.updateOne(
-      { _id: userId },
+      { _id: key },
       { $set: { releasedAt: at } },
       { session },
     );
@@ -78,9 +103,68 @@ export async function changeProfileRetention(
       .findOne({ _id: userId, status: "deactivated" }, { session }))
   )
     throw new Error("Account closure required.");
-  const removed = await profile.deleteOne({ userId }, { session });
-  if (!removed.deletedCount) throw new Error("Profile unavailable.");
+  if (!retentionAuthorized(db))
+    throw new Error("Legal and company retention approval required");
+  if (category === "personal-learning") {
+    const rows = await profile
+      .find(filter, { session, projection: { _id: 1 } })
+      .limit(1001)
+      .toArray();
+    if (rows.length > 1000) throw new Error("Manual review required");
+    const ids = rows.map((item) => item._id.toHexString());
+    await db.collection("activity_attempts").deleteMany(
+      {
+        learnerUserId: userId,
+        learningEnrolmentId: { $in: ids },
+        organizationAssignmentId: null,
+      },
+      { session },
+    );
+    await db.collection("progress_evidence").deleteMany(
+      {
+        learnerUserId: userId,
+        enrollmentId: { $in: ids },
+        assignmentId: null,
+      },
+      { session },
+    );
+  }
+  const removed = await profile.deleteMany(filter, { session });
+  if (category === "personal-examinations") {
+    await db
+      .collection("examination_start_requests")
+      .deleteMany(
+        { learner: userId, context: "personal:" + userId },
+        { session },
+      );
+  }
+  if (!removed.deletedCount) throw new Error("Records unavailable.");
   await db
     .collection<{ _id: string }>("vc_profile_retention")
-    .updateOne({ _id: userId }, { $set: { erasedAt: at } }, { session });
+    .updateOne(
+      { _id: key },
+      { $set: { erasedAt: at, userId, category, erasedBy: actor } },
+      { session },
+    );
+}
+
+export function retentionTarget(userId: string, category: RetentionCategory) {
+  const records = {
+    profile: [learnerProfilesCollectionName, { userId }],
+    goals: ["learning_goals", { learnerUserId: userId }],
+    notifications: ["notifications", { recipientUserId: userId }],
+    "external-claims": [
+      "external_credential_claims",
+      { learnerUserId: userId },
+    ],
+    "personal-learning": [
+      "learning_enrolments",
+      { learnerUserId: userId, "context.kind": "personal" },
+    ],
+    "personal-examinations": [
+      "examination_attempts",
+      { learner: userId, context: "personal:" + userId },
+    ],
+  } as const;
+  return records[category];
 }

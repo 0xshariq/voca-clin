@@ -23,10 +23,11 @@ export class CohortMembershipMongoRepository
         userId: string;
         at: Date;
         removed: boolean;
+        actorUserId?: string;
       },
     ) => Promise<void>,
   ) {}
-  async add(input: CohortMembership): Promise<void> {
+  async add(input: CohortMembership & { actorUserId?: string }): Promise<void> {
     if (!ObjectId.isValid(input.cohortId))
       throw new Error("A valid cohort ID is required.");
     const cohortId = new ObjectId(input.cohortId).toHexString();
@@ -109,6 +110,7 @@ export class CohortMembershipMongoRepository
           cohortId,
           userId: input.userId,
           at: input.enrolledAt,
+          actorUserId: input.actorUserId,
           removed: false,
         });
       });
@@ -117,6 +119,7 @@ export class CohortMembershipMongoRepository
     }
   }
   async remove(input: {
+    actorUserId?: string;
     organizationId: string;
     cohortId: string;
     userId: string;

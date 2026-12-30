@@ -5,6 +5,7 @@ import { AdminFeedback } from "@/features/admin/components/admin-feedback";
 import { AdminShell } from "@/features/admin/components/admin-shell";
 import { processPrivacyAction } from "@/server/actions/privacy";
 import { privacyRequests } from "@/server/application/composition/privacy";
+import { retentionCategories } from "@/server/application/composition/profile-retention";
 import { evaluateCurrentStaffAccess } from "@/server/application/composition/staff-access";
 
 export default async function AdminPrivacy({
@@ -26,9 +27,11 @@ export default async function AdminPrivacy({
     );
   const actor = context.outcome.actor;
   const process = manager.outcome.status === "authorized";
+  const query = await searchParams;
+  const learner = typeof query.learner === "string" ? query.learner : null;
   const records = await (await privacyRequests())
     .find({
-      userId: { $ne: actor.userId },
+      userId: { $ne: actor.userId, ...(learner ? { $eq: learner } : {}) },
       ...(process ? {} : { assignedTo: actor.userId }),
     })
     .sort({ createdAt: -1 })
@@ -52,13 +55,42 @@ export default async function AdminPrivacy({
           </h2>
           <p>{item.details}</p>
           <p>{item.response}</p>
+          {process && item.erasureCategory && (
+            <p>
+              {item.erasureCategory} ·{" "}
+              {item.verifiedAt
+                ? "Independently verified"
+                : "Awaiting independent verification"}
+            </p>
+          )}
+          {process &&
+            item.erasureCategory &&
+            !item.verifiedAt &&
+            item.erasedBy !== actor.userId && (
+              <form action={processPrivacyAction} className="grid gap-2">
+                <input type="hidden" name="id" value={item._id} />
+                <input type="hidden" name="revision" value={item.revision} />
+                <Input
+                  name="reason"
+                  aria-label="Verification evidence"
+                  maxLength={500}
+                  required
+                />
+                <Button name="operation" value="verifyErasure">
+                  Verify erasure
+                </Button>
+              </form>
+            )}
           {process && (
             <p>
               Requester {item.userId} · Assigned to{" "}
               {item.assignedTo || "Nobody"}
             </p>
           )}
-          {!["delivered", "declined"].includes(item.status) &&
+          {(!["delivered", "declined"].includes(item.status) ||
+            (process &&
+              item.status === "delivered" &&
+              ["Access", "Export"].includes(item.kind))) &&
             (process || item.status === "submitted") && (
               <form action={processPrivacyAction} className="grid gap-3">
                 <input type="hidden" name="id" value={item._id} />
@@ -114,6 +146,17 @@ export default async function AdminPrivacy({
                                 maxLength={200}
                               />
                             </label>
+                            <label>
+                              Data category
+                              <select
+                                className="block rounded border p-2"
+                                name="category"
+                              >
+                                {retentionCategories.map((c) => (
+                                  <option key={c}>{c}</option>
+                                ))}
+                              </select>
+                            </label>
                             <Button name="operation" value="requestHold">
                               Request profile hold
                             </Button>
@@ -121,7 +164,7 @@ export default async function AdminPrivacy({
                               Request hold release
                             </Button>
                             <Button name="operation" value="requestErasure">
-                              Request profile erasure after closure
+                              Request category erasure after closure
                             </Button>
                             {item.approvalId && (
                               <Button name="operation" value="applyRetention">
@@ -130,7 +173,32 @@ export default async function AdminPrivacy({
                             )}
                           </div>
                         )}
-                      {item.kind === "Export" && (
+                      {item.status === "reviewed" &&
+                        item.kind === "Correction" && (
+                          <>
+                            <Input
+                              name="displayName"
+                              aria-label="Corrected display name"
+                              maxLength={100}
+                            />
+                            <Button name="operation" value="correct">
+                              Apply correction
+                            </Button>
+                          </>
+                        )}
+                      {item.status === "reviewed" &&
+                        item.kind === "Consent withdrawal" && (
+                          <Button name="operation" value="withdraw">
+                            Withdraw selected consent
+                          </Button>
+                        )}
+                      {item.status === "reviewed" &&
+                        item.kind === "Grievance" && (
+                          <Button name="operation" value="resolve">
+                            Resolve with recorded response
+                          </Button>
+                        )}
+                      {["Access", "Export"].includes(item.kind) && (
                         <Button name="operation" value="prepare">
                           Authorize profile download
                         </Button>

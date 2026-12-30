@@ -44,12 +44,12 @@ export default async function AcceptStaffInvitationPage(
       {!actor ? (
         <div className="rounded-xl border border-border bg-card p-5">
           <p className="text-sm">
-            Sign in with the identity that received the invitation, then reopen
-            your invitation link.
+            Sign in with the identity that received the invitation, then return
+            to your invitation.
           </p>
           <Link
             className={`${buttonVariants()} mt-4 inline-flex`}
-            href="/admin/sign-in"
+            href={`/admin/sign-in?redirect_url=${encodeURIComponent(`/admin/invitations/accept?token=${encodeURIComponent(token)}`)}`}
           >
             Staff sign-in
           </Link>
