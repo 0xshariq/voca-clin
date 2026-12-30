@@ -11,7 +11,7 @@ export default function Page() {
       title="Frequently asked questions"
       description="Find answers about accounts, learning, institutional access and privacy."
     >
-      <div className="max-w-3xl [&_.faq-trigger]:text-base [&_.faq-answer]:text-base">
+      <div className="public-faq-page max-w-3xl">
         <h2 className="mb-4 font-heading text-xl font-semibold">
           Learning and account access
         </h2>

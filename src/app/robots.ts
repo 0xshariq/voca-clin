@@ -7,6 +7,8 @@ export default function robots(): MetadataRoute.Robots {
       disallow: [
         "/admin",
         "/learn",
+        "/institution$",
+        "/institution?",
         "/institution/",
         "/account",
         "/api",

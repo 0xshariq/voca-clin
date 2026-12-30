@@ -339,7 +339,6 @@ The roadmap covers Phases 0 through 15 and the approved Phase 16 public website 
 | 14A | Platform Operations and Trust & Safety | Complete staff controls, operational workspaces and protected editorial workflows |
 | 14B | Community, AI foundations and remaining integrations | Close limited community and AI foundations and remaining cross-experience integrations |
 | 15 | Release hardening and launch readiness | Complete acceptance, security, recovery, accessibility, deployment and operational verification |
-
 | 16 | Public website routes | Extend existing public pages and add informational routes within Release 1 |
 
 Phase 16 is an owner-approved public route amendment. The Version 1.0 privacy and terms drafts are approved for display pending company approval. Both remain excluded from indexing and acceptance. The website uses repository-managed content, the existing experience shell and the public institutional enquiry. The [Phase 16 record](docs/decisions/phase-16-public-website.md) defines the approved boundary and verification.
