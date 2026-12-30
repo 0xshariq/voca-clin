@@ -1,4 +1,5 @@
 import { publicNavigation } from "@/components/public/navigation";
+import { WebsiteFooter } from "@/components/public/website-footer";
 import { ExperienceShell } from "@/components/shell/experience-shell";
 import { SearchResults } from "@/features/discovery/search-results";
 
@@ -12,6 +13,7 @@ export default function DiscoveryPage({
   return (
     <ExperienceShell
       navigation={publicNavigation}
+      footer={<WebsiteFooter />}
       activePath="/discovery/search"
     >
       <main id="main-content">

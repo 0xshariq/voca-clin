@@ -1,0 +1,26 @@
+# Phase 16 · Release 1 public website
+
+30 December 2026. The owner approved the route-only proposal on phase-16-implementation based on merged main 73f8966. This extends the public website within Release 1. The earlier CMS proposal, general enquiry intake, recruitment administration, uploads, paid services and changes to staff authority require separate approval.
+
+## Implementation
+
+- The existing home page, public resource search and institutional enquiry reuse the public navigation. The home and search pages share the footer. The enquiry links to contact, privacy and terms. Existing home anchors and the institutional submission action remain available.
+- src/app/(website) adds /about, /products, /blog, /careers, /contact, /partners, /testimonials, /faq, /privacy and /terms. The route group composes the existing experience shell with the public footer. Page headings, cards, buttons and accordions reuse VocaClin primitives and the existing responsive design system. The supplied desktop and mobile home references informed the public layout.
+- Products and FAQ reuse the homepage learning overview and questions. Contact sends the visitor to their email client using the approved care and feedback addresses, or to the existing institutional enquiry and authenticated data request routes. No message is sent by visiting a page.
+- The blog contains one original English communication exercise. The article and career detail routes look up known slugs in src/features/website/website-content.ts. Unknown slugs render the website missing-page state. Careers has no company-confirmed listings. Partners and testimonials have honest empty states. No customer claim or job record was invented.
+- Privacy and terms provide operational information and explicitly identify the pending policy wording. Both are excluded from indexing and the sitemap until the company and legal authority supply approved text. These pages do not introduce legal acceptance or replace the authenticated data rights workflow.
+- Metadata, robots and sitemap use the approved vocaclin.cv domain. Only public routes and known content are listed. The robots rules exclude private workspaces and authentication routes. Authorization remains with the existing server-side controls.
+
+## Verification
+
+30 December 2026 · phase-16-implementation
+
+- pnpm lint --reporter=summary passed with 101 informational suggestions. pnpm typecheck, node scripts/check-boundaries.mjs and git diff --check passed.
+- pnpm test passed 406 tests in 96 files. pnpm test:api passed nine tests in four files.
+- pnpm test:database --maxWorkers=2 --testTimeout=90000 passed 117 tests in 31 files on an isolated MongoDB 8.0 replica set. The initial run timed out after the test server stopped. The full rerun passed after restarting the replica set, which was then shut down.
+- pnpm build generated 114 pages with Turbopack. An earlier pnpm build --webpack compiled without the configured Tailwind loader. Its browser run exposed mobile overlay click failures. The standard build included the missing styles.
+- pnpm test:e2e --config=/tmp/vc16-browser/built.config.ts --workers=2 --timeout=90000 uses temporary browser libraries and pnpm exec next start -p 32176 with a 20-second assertion timeout. Port 3000 was occupied. The browser runner logged NO_COLOR and host validation notices. The suite covers signed-out access and public navigation. Live account and company content verification remain separate.
+
+The five-project run passed 114 of 115 tests, including all 15 Phase 16 cases in tests/e2e/phase16-public-website.spec.ts. Desktop WebKit exceeded the redirect limit during the Clerk handshake for /learn/goals. The isolated rerun with --workers=1 --project=webkit tests/e2e/learner/progress-and-learning-path.spec.ts reproduced the failure. The full project rerun passed 23 of 23 with pnpm test:e2e --config=/tmp/vc16-browser/built.config.ts --workers=1 --timeout=90000 --project=webkit. The intermittent redirect remains a regression risk. No tests were skipped.
+
+The approved route work is complete. The next step is owner review of the local commit. Approved legal wording, verified opportunities, partner information and testimonials remain company inputs.

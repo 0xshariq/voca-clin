@@ -865,7 +865,7 @@ svg.feature-icon {
 }
 .public-footer-main {
   display: grid;
-  grid-template-columns: 1.25fr 1fr 1fr 1fr;
+  grid-template-columns: 1.25fr repeat(4, minmax(0, 1fr));
   gap: 24px;
   padding-block: 28px 22px;
 }
@@ -911,6 +911,26 @@ svg.feature-icon {
   font-size: 8px;
   text-decoration: none;
 }
+@media (max-width: 900px) {
+  .public-footer-main {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .footer-brand-block {
+    grid-column: 1 / -1;
+  }
+}
+.public-footer .footer-link-group a {
+  font-size: 0.875rem;
+  line-height: 1.5;
+  padding-block: 3px;
+}
+.public-footer .footer-link-group h3 {
+  font-size: 0.9375rem;
+}
+.public-footer .footer-brand-block > p {
+  font-size: 0.875rem;
+}
+.footer-link-group a:focus-visible,
 .footer-link-group a:hover {
   color: var(--inverse-foreground);
 }

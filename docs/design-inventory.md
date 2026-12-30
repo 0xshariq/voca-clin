@@ -164,3 +164,5 @@ The existing /admin/content/new and /admin/content/[versionId] screens now use t
 The existing examination and privacy screens now include practice draft controls and profile retention actions. Both use the existing staff shell, form controls and section layout.
 
 The final Phase 15 pass extends existing staff user, reviewer, curriculum, competency, privacy, case and settings screens. It uses the staff shell, existing form components, native grouped choices and responsive layouts. Learner privacy uses the existing settings shell. Check keyboard navigation, focus, screen-reader labels and narrow layouts during signed-in acceptance.
+
+Phase 16 extends the public home and enquiry experience through the existing shell, design tokens and public footer. The new company, product, insights, careers, contact, partner, testimonial, FAQ and legal routes use the shared desktop and mobile home references and design system.

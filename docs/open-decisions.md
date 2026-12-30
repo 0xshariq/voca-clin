@@ -148,3 +148,5 @@ Phase 14B closed at its engineering boundary on 2026-12-29. Signed-in acceptance
 The 30 December Phase 15 amendment limits the remaining implementation to Release 1 foundations. Company clearance for content and retention, live delivery and scheduling, pilot activation and signed-in acceptance remain separate gates.
 
 The owner restored full Release 1 engineering scope on 30 December 2026. See the [current acceptance record](phase-15-acceptance.md) for evidence, company-controlled prerequisites and manual checks. Scheduling, live mail, production provisioning and infrastructure remain gated.
+
+The Phase 16 public website amendment covers routes only. Company-approved policy text, opportunities, partnerships and genuine testimonials remain dependent on supplied evidence. See the [Phase 16 record](decisions/phase-16-public-website.md).

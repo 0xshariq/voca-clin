@@ -1,26 +1,16 @@
 import {
   Activity,
   BookOpen,
-  ChartNoAxesCombined,
   Check,
   ClipboardCheck,
   HeartPulse,
   Info,
-  Languages,
   LockKeyhole,
   MessageCircleMore,
   Stethoscope,
-  UsersRound,
 } from "lucide-react";
-import Image from "next/image";
 import Link from "next/link";
 import type { ReactNode } from "react";
-import {
-  Accordion,
-  AccordionContent,
-  AccordionItem,
-  AccordionTrigger,
-} from "@/components/ui/accordion";
 import { Badge } from "@/components/vocaclin/badge";
 import { buttonVariants } from "@/components/vocaclin/button";
 import {
@@ -31,36 +21,9 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/vocaclin/card";
-
-const challenges = [
-  {
-    id: "specialised-vocabulary",
-    icon: Languages,
-    title: "Healthcare language",
-    description:
-      "Build familiarity with the language used in healthcare settings.",
-  },
-  {
-    id: "professional-interaction",
-    icon: UsersRound,
-    title: "Structured learning",
-    description:
-      "Explore learning and practice resources when they are available to your account.",
-  },
-  {
-    id: "evidence-of-progress",
-    icon: ChartNoAxesCombined,
-    title: "Private progress",
-    description: "Review recorded activity in your personal learning space.",
-  },
-];
-
-const journey = [
-  ["Learn", "Explore published learning when it is available to your account."],
-  ["Practise", "Use supported communication activities and save your work."],
-  ["Assess", "Review instructions and the status of supported assessments."],
-  ["Reflect", "Review recorded activity and set your own learning goals."],
-];
+import { challenges, journey } from "./learning-overview";
+import { PublicFaq } from "./public-faq";
+import { WebsiteFooter } from "./website-footer";
 
 const scenarioSteps = [
   { icon: BookOpen, label: "Learn" },
@@ -88,29 +51,6 @@ const principles = [
     icon: HeartPulse,
     title: "Accessible",
     description: "Clear contrast, keyboard support and responsive layouts.",
-  },
-];
-
-const faqs = [
-  {
-    question: "Does creating an account enroll me in a course?",
-    answer:
-      "No. Account creation and course enrollment are separate. Access depends on available learning resources and the authorization attached to your account.",
-  },
-  {
-    question: "Can I use the same account for an institution?",
-    answer:
-      "Yes. One identity is used for personal and institution access. Signing in does not create institution membership or permissions.",
-  },
-  {
-    question: "Can an institution see my personal learning activity?",
-    answer:
-      "Personal learning is private by default. Institution access is limited to information the learner has explicitly shared or that an approved workflow authorizes.",
-  },
-  {
-    question: "Does recorded activity certify my language proficiency?",
-    answer:
-      "No. Recorded activity describes supported learning evidence; it is not a proficiency score or credential.",
   },
 ];
 
@@ -170,7 +110,7 @@ function ScenarioPreview() {
   );
 }
 
-function PublicFooter() {
+function HomeFooter() {
   return (
     <>
       <section aria-labelledby="final-cta-title" className="final-cta">
@@ -200,51 +140,10 @@ function PublicFooter() {
           </div>
         </div>
       </section>
-      <footer className="public-footer">
-        <div className="site-container public-footer-main">
-          <div className="footer-brand-block">
-            <Link
-              className="app-brand app-brand-light"
-              href="/"
-              aria-label="VocaClin home"
-            >
-              <Image
-                alt=""
-                className="app-brand-logo"
-                height={128}
-                src="/vocaclin-logo-inverse.svg"
-                width={544}
-              />
-            </Link>
-            <p>Healthcare language learning and assessment.</p>
-          </div>
-          <div className="footer-link-group">
-            <h3>Product</h3>
-            <a href="#how-it-works">How it works</a>
-            <a href="#explore-learning">Explore learning</a>
-            <a href="#capabilities">Capabilities</a>
-          </div>
-          <div className="footer-link-group">
-            <h3>Institutions</h3>
-            <Link href="/institutions/enquiry">Make an enquiry</Link>
-            <span>Institution sign in</span>
-          </div>
-          <div className="footer-link-group">
-            <h3>Contact</h3>
-            <Link href="/discovery/search">Search learning resources</Link>
-            <span>Privacy notice</span>
-            <span>Terms of use</span>
-          </div>
-        </div>
-        <div className="site-container public-footer-bottom">
-          <span>© VocaClin</span>
-        </div>
-      </footer>
+      <WebsiteFooter />
     </>
   );
 }
-
-export { PublicFooter };
 
 export function HomePage() {
   return (
@@ -542,25 +441,16 @@ export function HomePage() {
       <section aria-labelledby="faq-title" className="faq-section" id="faq">
         <div className="faq-container">
           <h2 id="faq-title">Frequently asked questions</h2>
-          <Accordion className="faq-list" defaultValue={[faqs[0].question]}>
-            {faqs.map(({ question, answer }) => (
-              <AccordionItem
-                className="faq-item"
-                key={question}
-                value={question}
-              >
-                <AccordionTrigger className="faq-trigger">
-                  {question}
-                </AccordionTrigger>
-                <AccordionContent className="faq-answer">
-                  <p>{answer}</p>
-                </AccordionContent>
-              </AccordionItem>
-            ))}
-          </Accordion>
+          <PublicFaq />
+          <Link
+            className="mt-5 block text-center text-sm font-semibold text-brand-teal underline"
+            href="/faq"
+          >
+            View all FAQs
+          </Link>
         </div>
       </section>
-      <PublicFooter />
+      <HomeFooter />
     </main>
   );
 }

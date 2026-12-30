@@ -54,8 +54,9 @@ function EnquiryFooter() {
       <div className="site-container enquiry-footer-inner">
         <span>© VocaClin</span>
         <nav aria-label="Legal and contact links">
-          <span>Privacy notice</span>
-          <span>Terms of use</span>
+          <Link href="/contact">Contact us</Link>
+          <Link href="/privacy">Privacy notice</Link>
+          <Link href="/terms">Terms of use</Link>
         </nav>
       </div>
     </footer>
@@ -233,7 +234,15 @@ export function InstitutionEnquiryPage({ status }: { status?: string }) {
                       <FieldLabel htmlFor="enquiry-consent">
                         I agree that VocaClin may use these details to respond
                         to my enquiry, as described in the{" "}
-                        <span className="terms-link">Privacy notice</span>.
+                        <Link
+                          href="/privacy"
+                          className="terms-link"
+                          target="_blank"
+                          rel="noopener noreferrer"
+                        >
+                          Privacy notice
+                        </Link>
+                        .
                       </FieldLabel>
                     </FieldContent>
                   </Field>
