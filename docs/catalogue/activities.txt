@@ -1,0 +1,78 @@
+# English Foundations|general-english|A1–A2
+Introducing yourself|Hello, I’m Noor. I live near the park.|What is the speaker’s name?|Noor
+Greetings|Good morning, Ben. How are you today?|Which words tell you the time of day?|Good morning
+Family|My sister lives in Pune. My brother lives in Goa.|Who lives in Pune?|My sister
+Daily routines|I get up at seven and eat breakfast at eight.|When does the speaker eat breakfast?|At eight
+Shopping|The blue bag costs six pounds. The red bag costs nine.|Which bag costs less?|The blue bag
+Directions|Walk past the school. The bank is on your left.|Where is the bank?|On your left
+Meals|I like rice, but I don’t eat fish.|What food does the speaker avoid?|Fish
+Transport|The bus leaves at noon. The train leaves at one.|Which leaves first?|The bus
+Weather|It is raining. Please take an umbrella.|What should you take?|An umbrella
+Invitations|Come to my house on Friday for tea.|What day is the invitation for?|Friday
+Phone messages|I can’t talk now. Please call me after five.|When should you call back?|After five
+Making plans|We can meet at the library or the café. I prefer the library.|Where does the speaker want to meet?|The library
+# Everyday English Communication|general-english|A2–B1
+Changing plans|Our walk was set for Saturday, but I have to work. Can we try Sunday?|Which day is proposed instead?|Sunday
+Booking a room|The room overlooks the garden. Breakfast is included, but parking costs extra.|What is included?|Breakfast
+Missing belongings|I left a green scarf on the bus, just behind the driver.|Where should the driver look?|Behind the driver
+Giving reasons|I missed the first train because the bus was late.|Why did the speaker miss the train?|The bus was late
+Making a complaint|The kettle stopped working on its second day. Could I exchange it?|What solution is requested?|An exchange
+Describing a journey|The direct train was full, so I changed at Hill Road.|Why did the speaker change trains?|The direct train was full
+Asking for help|Would you mind holding the door while I carry these boxes?|What help is requested?|Holding the door
+Offering alternatives|The café is closed until noon. We could eat at the market instead.|Where could they eat now?|At the market
+Understanding notices|The pool is open every day except Monday. On Sundays it closes at four.|When is it closed all day?|Monday
+Giving feedback|I liked the story, although the ending was hard to follow.|What was difficult to understand?|The ending
+Comparing choices|The flat near work costs more, but the cheaper one needs a long commute.|What is the drawback of the cheaper flat?|A long commute
+Confirming arrangements|Let’s meet outside the cinema at six. If it rains, wait in the lobby.|Where should you wait in rain?|In the lobby
+# Professional English Communication|general-english|B1–B2
+Clarifying a brief|Please send a one-page summary. The figures can go in a separate appendix.|What should be separate?|The figures
+Managing deadlines|The draft is due on Tuesday. We can move the review to Thursday if necessary.|Which date is flexible?|The review date
+Giving progress updates|We have checked every address except the three new branches.|What remains unchecked?|The three new branches
+Delegating tasks|I’ll prepare the slides. Could you check the figures before lunch?|What must the recipient do?|Check the figures
+Requesting revisions|The introduction works well, but the closing paragraph needs a clearer recommendation.|Which part needs revision?|The closing paragraph
+Handling disagreement|I agree with the aim. My concern is whether the team can deliver it this month.|What is the reservation about?|The timing
+Reporting a delay|The supplier missed the delivery slot, pushing our launch back a week.|What caused the delay?|A missed delivery
+Meeting agendas|We’ll discuss staffing first and leave the budget until everyone has arrived.|What will be discussed first?|Staffing
+Summarizing decisions|We agreed to trial the new timetable for a month before making a permanent change.|What is temporary?|The new timetable
+Following up|I haven’t heard back about the estimate. Could you confirm receipt by tomorrow?|What confirmation is requested?|Receipt of the estimate
+Professional tone|I appreciate the short notice. Unfortunately, I’m already committed that afternoon.|How does the speaker decline?|By explaining a prior commitment
+Writing a handover|The draft is ready for review. Please wait for the editor’s comments before sending it.|What must happen before sending?|The editor must comment
+# Healthcare English Foundations|healthcare-english|A2–B1
+Welcoming visitors|Welcome to River Clinic. The reception desk is beside the lifts.|Where is reception?|Beside the lifts
+Checking a name|Could you spell your surname for me? I want to make sure I have it right.|What does the speaker want spelled?|The surname
+Finding a room|Room four is upstairs. You can take the lift or the stairs.|Where is room four?|Upstairs
+Appointment times|Your appointment is on Wednesday at ten. Please arrive ten minutes early.|When should the visitor arrive?|At nine fifty
+Offering assistance|Would you like help with this form, or would you prefer to fill it in yourself?|What choice is offered?|Help or completing it alone
+Explaining a wait|The team is running late. I’ll update you in fifteen minutes.|When will the visitor hear more?|In fifteen minutes
+Asking about communication|Would you prefer an interpreter or a written explanation?|What two options are offered?|An interpreter or a written explanation
+Checking understanding|I’ve explained where to go. Could you tell me which desk you’ll visit first?|What is the speaker checking?|Understanding of directions
+Respecting privacy|We can speak in the quiet room if you would rather avoid the waiting area.|Where can the conversation move?|The quiet room
+Listening to concerns|You sound worried about missing your bus. Would you like to discuss the timing?|What worries the visitor?|Missing the bus
+Requesting repetition|I heard the first part of your question. Could you repeat the last few words?|Which part needs repeating?|The last few words
+Closing a conversation|You have the appointment card. Is there anything else you’d like to ask?|What does the visitor already have?|The appointment card
+# English for Nursing Professionals|nursing|B1–B2
+Introducing a shift|I’m Mina, the nurse on duty until eight. I’ll introduce the evening nurse before I leave.|Who will be introduced?|The evening nurse
+Respecting preferences|The visitor asked to be called Jo and prefers written updates.|How should updates be presented?|In writing
+Clarifying a request|When you say you want a change, do you mean the time of the visit or the room?|What is unclear?|Which change is requested
+Acknowledging concerns|I can hear that the wait has been frustrating. Let me check when the coordinator is free.|What concern is acknowledged?|The wait
+Handover language|The family has asked for a call. We still need to confirm who may receive it.|What remains unconfirmed?|Who may receive the call
+Describing uncertainty|The appointment may move to Friday, but the office has yet to confirm that.|What is uncertain?|The appointment change
+Checking consent to talk|Would you like your friend to stay while we discuss the arrangements?|Whose preference matters?|The person being asked
+Managing interruptions|I’ll finish this conversation first and then come back to your question.|What will happen next?|The current conversation will finish
+Team requests|Could you let the coordinator know that the interpreter is waiting in reception?|Who needs the message?|The coordinator
+Quoting accurately|The visitor said, “I’m worried about the journey home.”|What was the concern?|The journey home
+Correcting misunderstandings|I’m sorry I was unclear. The meeting is in the family room, across from the entrance.|Where is the meeting?|The family room
+Closing a handover|The visiting time is confirmed. The transport request still needs a reply.|What is outstanding?|A reply about transport
+# English for Medical Professionals|medicine|B1–B2
+Setting an agenda|We have time to discuss your questions about the appointment. Which would you like to start with?|Who chooses the first topic?|The person being asked
+Open questions|Could you describe what you found confusing about the letter?|What does the speaker invite?|A description of the confusion
+Reflective listening|It sounds as though the uncertainty about timing is your main concern. Have I understood correctly?|What is the speaker checking?|Their understanding of the concern
+Plain language|The letter uses the word “subsequent”. Here it simply means “later”.|What does subsequent mean here?|Later
+Distinguishing sources|The visitor reported a change of address. The office has yet to verify it.|Which information is unverified?|The change of address
+Explaining uncertainty|The date is provisional. We’ll confirm it once the team has checked availability.|What does provisional imply?|The date may change
+Summarizing priorities|You would like a written summary and a chance to ask questions before leaving.|What are the two priorities?|A summary and time for questions
+Inviting clarification|I may have used unfamiliar terms. Which part would you like me to explain again?|Why might clarification help?|Unfamiliar terms
+Respectful disagreement|I understand why you expected a call. My understanding was that we would write first.|What was the speaker expecting?|To write first
+Referring a query|The scheduling team handles changes to appointment dates. I can put you in touch with them.|Who handles date changes?|The scheduling team
+Professional correspondence|Thank you for your note. Could you clarify whether the meeting is online or in person?|What needs clarification?|The meeting format
+Confirming next steps|We agreed that I’ll send a summary today and you’ll contact the office if anything is unclear.|Who will send the summary?|The speaker

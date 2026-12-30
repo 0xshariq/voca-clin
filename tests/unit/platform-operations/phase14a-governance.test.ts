@@ -91,11 +91,26 @@ describe("Phase 14A permission matrix", () => {
   it("denies Operations Analyst security administration and raw learner data", () => {
     const oa = getRolePermissionCodes("operations_analyst");
     expect(oa).toEqual([
+      "delivery.inspect",
+      "reminders.assignment",
       "analytics.read",
       "operations.read",
       "operations.manage",
       "search.staff",
     ]);
+  });
+
+  it("limits recovery to platform administrators and permits redacted inspection for operations analysts", () => {
+    expect(getRolePermissionCodes("platform_administrator")).toContain(
+      "delivery.recover",
+    );
+    expect(getRolePermissionCodes("operations_analyst")).not.toContain(
+      "delivery.recover",
+    );
+    expect(getRolePermissionCodes("support_specialist")).not.toContain(
+      "delivery.inspect",
+    );
+    expect(isGrantablePermission("delivery.inspect")).toBe(false);
   });
 
   it("does not give Support Specialists analytics or security administration", () => {
@@ -365,6 +380,11 @@ describe("privileged learner-data access and emergency access", () => {
   const hour = 60 * 60 * 1000;
   const grantInput = {
     id: "grant-1",
+    target: {
+      learnerUserId: "learner-1",
+      organizationId: null,
+      resourceId: "attempt-1",
+    },
     category: "C" as const,
     recipientUserId: "tso-1",
     requestedByUserId: "po-1",
@@ -402,11 +422,38 @@ describe("privileged learner-data access and emergency access", () => {
     const base = {
       at,
       actorUserId: "tso-1",
+      target: {
+        learnerUserId: "learner-1",
+        organizationId: null,
+        resourceId: "attempt-1",
+      },
       category: "C" as const,
       operation: "view" as const,
       caseStatus: "open" as const,
     };
     expect(evaluatePrivilegedAccess(grant, base).allowed).toBe(true);
+    for (const change of [
+      { learnerUserId: "other" },
+      { organizationId: "other" },
+      { resourceId: "other" },
+    ]) {
+      expect(
+        evaluatePrivilegedAccess(grant, {
+          ...base,
+          target: { ...base.target, ...change },
+        }).allowed,
+      ).toBe(false);
+    }
+    expect(
+      evaluatePrivilegedAccess(
+        { ...grant, target: undefined } as unknown as typeof grant,
+        base,
+      ).allowed,
+    ).toBe(false);
+    expect(
+      evaluatePrivilegedAccess(grant, { ...base, at: new Date(+now - 1) })
+        .allowed,
+    ).toBe(false);
     expect(
       evaluatePrivilegedAccess(grant, { ...base, caseStatus: "closed" }).reason,
     ).toBe("case-not-open");
@@ -435,6 +482,11 @@ describe("privileged learner-data access and emergency access", () => {
       id: "emergency-1",
       invokerUserId: "po-1",
       recipientUserId: "tso-1",
+      target: {
+        learnerUserId: "learner-1",
+        organizationId: null,
+        resourceId: "attempt-1",
+      },
       category: "C" as const,
       caseId: "case-1",
       reason: "Immediate safety risk",
@@ -447,6 +499,11 @@ describe("privileged learner-data access and emergency access", () => {
       evaluateEmergencyAccess(grant, {
         at: new Date(now.getTime() + 5 * hour),
         actorUserId: "tso-1",
+        target: {
+          learnerUserId: "learner-1",
+          organizationId: null,
+          resourceId: "attempt-1",
+        },
         category: "C",
         caseStatus: "open",
       }).reason,

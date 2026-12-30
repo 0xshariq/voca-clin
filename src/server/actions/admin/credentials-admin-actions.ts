@@ -5,11 +5,14 @@ import { getPlatformOperationsRuntime } from "@/server/application/composition/p
 import { ApplicationError } from "@/server/application/errors/application-error";
 import { applicationErrorCodes } from "@/server/application/errors/error-code";
 import {
+  ApprovalMongoRepository,
   mapApprovalError,
   markApprovalExecutedRecord,
   requestApproval,
   requireApprovedExecution,
+  StaffMongoRepository,
 } from "@/server/modules/platform-operations";
+import { requireOperationalAudit } from "../../application/composition/audit-oversight";
 import {
   readFormInt,
   readFormString,
@@ -141,118 +144,128 @@ export async function executeCredentialApprovalAction(formData: FormData) {
         sensitive: true,
       });
       const approvalRequestId = readFormString(formData, "approvalRequestId");
+      await requireOperationalAudit();
       const runtime = await getPlatformOperationsRuntime();
-      const request = await runtime.approvals.findById(approvalRequestId);
-      if (!request) {
-        throw new ApplicationError(
-          applicationErrorCodes.notFound,
-          "The approval request was not found.",
+      await runtime.withAuditTransaction(async (session, audit) => {
+        const approvals = new ApprovalMongoRepository(
+          runtime.database,
+          session,
         );
-      }
-      if (
-        request.actionType !== "credential_status_change" &&
-        request.actionType !== "credential_correction"
-      ) {
-        throw new ApplicationError(
-          applicationErrorCodes.validation,
-          "This approval is not a credential administration request.",
-        );
-      }
-      const payload = request.payload as {
-        credentialId?: string;
-        expectedRevision?: number;
-        to?: CredentialStatusValue;
-        displayTitle?: string;
-        reason?: string;
-      };
-      let approval: Awaited<ReturnType<typeof requireApprovedExecution>>;
-      try {
-        approval = await requireApprovedExecution(
-          {
-            approvalRequestId,
-            executorUserId: context.actorUserId,
-            actionType: request.actionType,
-            targetType: request.targetType,
-            targetId: request.targetId,
-            targetVersion: request.targetVersion,
-            scope: request.scope,
-            payload: request.payload,
-          },
-          runtime.approvalDeps,
-        );
-      } catch (error) {
-        mapApprovalError(error);
-      }
-      if (
-        !payload.credentialId ||
-        typeof payload.expectedRevision !== "number" ||
-        !payload.reason
-      ) {
-        throw new ApplicationError(
-          applicationErrorCodes.validation,
-          "The approved credential payload is incomplete.",
-        );
-      }
-      const credentials = await getCredentialsRuntime();
-      let auditAction: string;
-      let resourceId = payload.credentialId;
-      if (request.actionType === "credential_status_change") {
-        if (!payload.to || !credentialStatuses.includes(payload.to)) {
+        const staff = new StaffMongoRepository(runtime.database, session);
+        const approvalDeps = { ...runtime.approvalDeps, staff, approvals };
+        const request =
+          await approvalDeps.approvals.findById(approvalRequestId);
+        if (!request) {
           throw new ApplicationError(
-            applicationErrorCodes.validation,
-            "The approved credential status is invalid.",
+            applicationErrorCodes.notFound,
+            "The approval request was not found.",
           );
         }
-        const result = await credentials.changeStatus({
-          actorUserId: context.actorUserId,
-          credentialId: payload.credentialId,
-          expectedRevision: payload.expectedRevision,
-          to: payload.to,
-          reason: payload.reason,
-        });
-        resourceId = result.credential.id;
-        auditAction = "credentials.status-changed";
-      } else {
-        if (!payload.displayTitle) {
+        if (
+          request.actionType !== "credential_status_change" &&
+          request.actionType !== "credential_correction"
+        ) {
           throw new ApplicationError(
             applicationErrorCodes.validation,
-            "The approved correction has no display title.",
+            "This approval is not a credential administration request.",
           );
         }
-        const result = await credentials.correct({
-          actorUserId: context.actorUserId,
-          credentialId: payload.credentialId,
-          expectedRevision: payload.expectedRevision,
-          displayTitle: payload.displayTitle,
-          reason: payload.reason,
+        const payload = request.payload as {
+          credentialId?: string;
+          expectedRevision?: number;
+          to?: CredentialStatusValue;
+          displayTitle?: string;
+          reason?: string;
+        };
+        let approval: Awaited<ReturnType<typeof requireApprovedExecution>>;
+        try {
+          approval = await requireApprovedExecution(
+            {
+              approvalRequestId,
+              executorUserId: context.actorUserId,
+              actionType: request.actionType,
+              targetType: request.targetType,
+              targetId: request.targetId,
+              targetVersion: request.targetVersion,
+              scope: request.scope,
+              payload: request.payload,
+            },
+            approvalDeps,
+          );
+        } catch (error) {
+          mapApprovalError(error);
+        }
+        if (
+          !payload.credentialId ||
+          typeof payload.expectedRevision !== "number" ||
+          !payload.reason
+        ) {
+          throw new ApplicationError(
+            applicationErrorCodes.validation,
+            "The approved credential payload is incomplete.",
+          );
+        }
+        const credentials = await getCredentialsRuntime(session);
+        let auditAction: string;
+        let resourceId = payload.credentialId;
+        if (request.actionType === "credential_status_change") {
+          if (!payload.to || !credentialStatuses.includes(payload.to)) {
+            throw new ApplicationError(
+              applicationErrorCodes.validation,
+              "The approved credential status is invalid.",
+            );
+          }
+          const result = await credentials.changeStatus({
+            actorUserId: context.actorUserId,
+            credentialId: payload.credentialId,
+            expectedRevision: payload.expectedRevision,
+            to: payload.to,
+            reason: payload.reason,
+          });
+          resourceId = result.credential.id;
+          auditAction = "credentials.status-changed";
+        } else {
+          if (!payload.displayTitle) {
+            throw new ApplicationError(
+              applicationErrorCodes.validation,
+              "The approved correction has no display title.",
+            );
+          }
+          const result = await credentials.correct({
+            actorUserId: context.actorUserId,
+            credentialId: payload.credentialId,
+            expectedRevision: payload.expectedRevision,
+            displayTitle: payload.displayTitle,
+            reason: payload.reason,
+          });
+          resourceId = result.credential.id;
+          auditAction = "credentials.corrected";
+        }
+        await markApprovalExecutedRecord(
+          approval,
+          { executedByUserId: context.actorUserId },
+          approvalDeps,
+        );
+        await audit({
+          actorId: context.actorUserId,
+          actorKind: "user",
+          action: auditAction,
+          resourceType: "credential",
+          resourceId,
+          outcome: "success",
+          reason:
+            "Credential administration executed after independent approval; history preserved.",
         });
-        resourceId = result.credential.id;
-        auditAction = "credentials.corrected";
-      }
-      await markApprovalExecutedRecord(
-        approval,
-        { executedByUserId: context.actorUserId },
-        runtime.approvalDeps,
-      );
-      await runtime.recordAudit({
-        actorId: context.actorUserId,
-        actorKind: "user",
-        action: auditAction,
-        resourceType: "credential",
-        resourceId,
-        outcome: "success",
-        reason:
-          "Credential administration executed after independent approval; history preserved.",
-      });
-      await runtime.recordAudit({
-        actorId: context.actorUserId,
-        actorKind: "user",
-        action: "approval.executed",
-        resourceType: "approval_request",
-        resourceId: approval.id,
-        outcome: "success",
-        reason:
-          "Credential administration approval executed and requires review.",
+        await audit({
+          actorId: context.actorUserId,
+          actorKind: "user",
+          action: "approval.executed",
+          resourceType: "approval_request",
+          resourceId: approval.id,
+          outcome: "success",
+          reason:
+            "Credential administration approval executed and requires review.",
+        });
       });
       return "The approved credential administration change was applied.";
     },

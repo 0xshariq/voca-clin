@@ -24,7 +24,8 @@ import {
   setOperationalWorkItemDueDate,
   submitOperationalProcedureDraft,
 } from "@/server/modules/platform-operations";
-import { notify } from "../../application/notifications/events";
+import { requireOperationalAudit } from "../../application/composition/audit-oversight";
+import { dispatchNotice } from "../../application/notifications/events";
 import {
   readFormDate,
   readFormInt,
@@ -98,6 +99,7 @@ export async function createWorkItemAction(formData: FormData) {
         outcome: "success",
         reason: `Operational work item created in ${item.queue} queue (${item.priority}).`,
       });
+      await dispatchNotice("queue", item.id);
       return "The operational task was created.";
     },
   });
@@ -128,12 +130,7 @@ export async function assignWorkItemAction(formData: FormData) {
         outcome: "success",
         reason: "Operational work item assigned or handed off.",
       });
-      if (item.assignedUserId)
-        await notify(
-          "queue-handoff",
-          item.assignedUserId,
-          `${item.id}:${item.revision}`,
-        );
+      await dispatchNotice("queue", item.id);
       return "The task assignment was recorded.";
     },
   });
@@ -563,6 +560,7 @@ export async function activateProcedureAction(formData: FormData) {
       const context = await requireStaffCapability("settings.manage", {
         sensitive: true,
       });
+      await requireOperationalAudit();
       const runtime = await getPlatformOperationsRuntime();
       const procedure = await activateOperationalProcedureWithApproval(
         {
@@ -649,6 +647,7 @@ export async function applySettingChangeAction(formData: FormData) {
       const context = await requireStaffCapability("settings.manage", {
         sensitive: true,
       });
+      await requireOperationalAudit();
       const runtime = await getPlatformOperationsRuntime();
       const entry = await applyPlatformSettingChange(
         {

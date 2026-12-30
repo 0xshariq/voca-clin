@@ -144,3 +144,23 @@ These are planned mappings from §20.7. Only staff sign-in appears in the curren
 - [Phase 8](decisions/phase-8-learning-delivery.md), [Phase 9](decisions/phase-9-learning-progress.md) and [Phase 10](decisions/phase-10-examinations.md) govern learning, evidence and exam behavior. The current page map supersedes the old proposed course, assessment and feedback paths.
 - Use the design system, existing CSS tokens, Plus Jakarta Sans headings, Inter body text, teal and ink palette, shared shells and shadcn controls. Build one responsive web experience. Preserve approved behavior when applying new artwork. Missing images alone never block an approved page.
 - For each implemented change record the route, experience, reference paths or design-system fallback, component, tested viewports and outstanding issues. Check keyboard navigation, visible focus, contrast, labels, zoom, long content and narrow-screen reflow. Retest affected behavior and permissions when replacing references. These are handoff checks, not completed test results.
+
+The editorial workspace now links to /admin/content/new, /admin/content/reference-data and /admin/content/curricula. The new forms compose AdminShell and AdminSection with existing inputs, labels and buttons. The design-system fallback uses the desktop and mobile content and curriculum references. Authenticated viewport verification is pending.
+
+The reviewer workspace /admin/content/reviewers uses the staff administration shell and design-system forms. Managers see the verification controls. Content & Academic Admins see their own records. Signed-in viewport checks remain pending.
+
+The content workspace links to /admin/content/competencies. It uses the existing administration cards and labelled forms for competency proposals and mapping revisions. Authenticated responsive checks are pending.
+
+The platform examination authoring routes reuse the question-bank editor and examination builder in the staff shell. The existing learner and institution editor references supplement the design system. The examination detail links to the separate exact-version governance page. Authenticated browser verification remains manual.
+
+The institution application, settings, support and appeal screens use the existing workspace components. The restricted account appeal page omits the workspace shell. Privacy and pilot access use the learner shell. Staff review uses the existing administration and approval screens.
+
+The existing staff settings page includes a transactional delivery review panel. The panel projects only category, status, attempt count, date and hashed reference. Recovery controls require the designated capability.
+
+Phase 15 extends the existing profile form with optional personalization and the Approval Center with capacity and examination eligibility requests. These use existing form and section components. The signed-in review should exercise both desktop and mobile layouts.
+
+The existing /admin/content/new and /admin/content/[versionId] screens now use the same admin form layout for structured activities and protected evaluation previews.
+
+The existing examination and privacy screens now include practice draft controls and profile retention actions. Both use the existing staff shell, form controls and section layout.
+
+The final Phase 15 pass extends existing staff user, reviewer, curriculum, competency, privacy, case and settings screens. It uses the staff shell, existing form components, native grouped choices and responsive layouts. Learner privacy uses the existing settings shell. Check keyboard navigation, focus, screen-reader labels and narrow layouts during signed-in acceptance.

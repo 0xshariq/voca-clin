@@ -44,3 +44,9 @@ These rules summarize `scope.md` for implementation reviews. The architecture an
 - Versioned Route Handlers serialize the shared error shape through the safe application error mapper; never return stack traces, internal exception messages, or validation input values.
 - Keep environment access and logging behind server-only infrastructure modules. Structured logs contain operational metadata only, never learner content, request bodies, secrets or credentials.
 - Vitest and Playwright remain the selected test tools. Phase 0 records current tooling and unresolved product/company choices; it does not resolve provider or deployment approvals.
+
+Phase 15 uses the shared transaction for approval execution, grant creation, institution registration and audit. Application services check active membership and the sponsoring organization before resolving assignment access. Private downloads require current actor identity and consume the request in the same transaction as the delivery audit.
+
+The identity deletion transaction coordinates entitlement and examination revocation with a governance work item. The Approval Center retains independent authorization for capacity and eligibility execution. The offline catalogue is a consumer of domain validation only.
+
+Release 1 recovery uses the existing owning services and MongoDB transaction boundary. The dispatcher accepts named jobs only. The operational queue stores escalation tasks and the approval workflow binds consequential changes to the exact target. Independent verification records the reviewer and scope. The PR workflow checks domain dependencies and browser imports with scripts/check-boundaries.mjs.

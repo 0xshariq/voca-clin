@@ -1,6 +1,7 @@
 import "server-only";
 
 import { type Db, ObjectId } from "mongodb";
+import { provisionSponsorship } from "@/server/modules/commercial/infrastructure/persistence/mongodb/pilot-grants";
 import {
   acceptOrganizationInvitation,
   InvitationEmailMismatchError,
@@ -12,10 +13,13 @@ import type { OrganizationRole } from "../../../domain/membership/organization-r
 import { organizationInvitationsCollectionName } from "./invitation-mongo-repository";
 import { organizationMembershipsCollectionName } from "./membership-mongo-repository";
 import { organizationsCollectionName } from "./organization-mongo-repository";
+import { enqueueParticipation } from "./participation-recovery";
 
 type StoredInvitation = {
   _id: ObjectId;
   organizationId: string;
+  intendedUserId?: string;
+  adultPolicy?: string;
   email: string;
   roles: OrganizationRole[];
   tokenDigest: string;
@@ -34,6 +38,7 @@ export class InvitationAcceptanceMongoRepository {
   async accept(
     input: Readonly<{
       tokenDigest: string;
+      adultPolicy?: string;
       verifiedEmails: readonly string[];
       userId: string;
       at: Date;
@@ -49,7 +54,13 @@ export class InvitationAcceptanceMongoRepository {
           { tokenDigest: input.tokenDigest },
           { session },
         );
-        if (!invitation) throw new InvitationValidityError();
+        if (
+          !invitation ||
+          (input.adultPolicy &&
+            (invitation.adultPolicy !== input.adultPolicy ||
+              !invitation.intendedUserId))
+        )
+          throw new InvitationValidityError();
 
         if (
           invitation.status === "accepted" &&
@@ -69,6 +80,8 @@ export class InvitationAcceptanceMongoRepository {
         }
 
         if (
+          (invitation.intendedUserId &&
+            invitation.intendedUserId !== input.userId) ||
           !input.verifiedEmails.some(
             (email) => email.trim().toLowerCase() === invitation.email,
           )
@@ -116,6 +129,9 @@ export class InvitationAcceptanceMongoRepository {
           _id: ObjectId;
           status: string;
           maximumSeats?: number | null;
+          maximumLearners?: number;
+          maximumStaff?: number;
+          sponsorship?: { approvalId: string; endsAt: Date };
         }>(organizationsCollectionName);
         const organizationGuard = await organizations.updateOne(
           { _id: new ObjectId(membership.organizationId), status: "active" },
@@ -131,7 +147,7 @@ export class InvitationAcceptanceMongoRepository {
         );
         if (!organization) throw new Error("Organization is unavailable.");
         if (existingMembership?.status !== "active") {
-          const maximumSeats = organization.maximumSeats ?? null;
+          const maximumSeats = organization.maximumSeats ?? 60;
           if (
             maximumSeats !== null &&
             (!Number.isInteger(maximumSeats) || maximumSeats < 1)
@@ -142,11 +158,39 @@ export class InvitationAcceptanceMongoRepository {
             { organizationId: membership.organizationId, status: "active" },
             { session },
           );
-          if (maximumSeats !== null && acceptedSeats >= maximumSeats) {
+          const learners = await memberships.countDocuments(
+            {
+              organizationId: membership.organizationId,
+              status: "active",
+              roles: "learner",
+            },
+            { session },
+          );
+          if (
+            (membership.roles.includes("learner")
+              ? learners >= (organization.maximumLearners ?? 50)
+              : acceptedSeats - learners >=
+                (organization.maximumStaff ?? 10)) ||
+            acceptedSeats >= maximumSeats
+          ) {
             throw new OrganizationCapacityError();
           }
         }
         const writeAt = new Date();
+        if (
+          organization.sponsorship &&
+          membership.roles.includes("learner") &&
+          existingMembership?.status !== "active"
+        ) {
+          await provisionSponsorship(this.database, session, {
+            userId: membership.userId,
+            organizationId: membership.organizationId,
+            approvalId: organization.sponsorship.approvalId,
+            endsAt: organization.sponsorship.endsAt,
+            at: writeAt,
+            issuanceId: existingMembership ? String(invitation._id) : undefined,
+          });
+        }
         const update = await invitations.updateOne(
           {
             _id: invitation._id,
@@ -160,12 +204,21 @@ export class InvitationAcceptanceMongoRepository {
               status: "accepted",
               acceptedByUserId: input.userId,
               acceptedAt: input.at,
+              acceptedAdultPolicy: input.adultPolicy,
               updatedAt: input.at,
             },
           },
           { session },
         );
         if (update.modifiedCount !== 1) throw new InvitationValidityError();
+        await enqueueParticipation(this.database, session, {
+          organizationId: membership.organizationId,
+          userId: membership.userId,
+          actorId: input.userId,
+          at: writeAt,
+          action: "organization.invitation.accepted",
+          resourceId: String(invitation._id),
+        });
         if (existingMembership?.status === "removed") {
           await memberships.updateOne(
             {

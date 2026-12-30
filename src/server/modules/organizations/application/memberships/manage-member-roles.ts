@@ -31,10 +31,12 @@ type MembershipPort = Readonly<{
   changeRoles(input: {
     organizationId: string;
     userId: string;
+    actorUserId?: string;
     nextRoles: readonly OrganizationRole[];
     at: Date;
   }): Promise<OrganizationMembership | null>;
   removeFromOrganization(input: {
+    actorUserId?: string;
     organizationId: string;
     userId: string;
     at: Date;
@@ -45,6 +47,7 @@ export type MemberCommandDependencies = Readonly<{
   memberships: MembershipPort;
   participation: ParticipationDependencies;
   audit: AssignmentAuditRecorder;
+  transactionalAudit?: boolean;
   now?: () => Date;
 }>;
 
@@ -102,6 +105,7 @@ export async function changeMemberRolesCommand(
   let updated: OrganizationMembership | null;
   try {
     updated = await deps.memberships.changeRoles({
+      actorUserId: input.actorUserId,
       organizationId: input.organizationId,
       userId: input.targetUserId,
       nextRoles: next.roles,
@@ -114,15 +118,16 @@ export async function changeMemberRolesCommand(
     throw error;
   }
   if (!updated) return { ok: false, error: "not_found" };
-  await recordAudit(deps, {
-    actorUserId: input.actorUserId,
-    organizationId: input.organizationId,
-    action: "organization.member.roles_changed",
-    resourceType: "organization-membership",
-    resourceId: updated.id,
-    outcome: "success",
-    reason: `Roles ${target.roles.join(",")} -> ${updated.roles.join(",")} for user=${input.targetUserId}`,
-  });
+  if (!deps.transactionalAudit)
+    await recordAudit(deps, {
+      actorUserId: input.actorUserId,
+      organizationId: input.organizationId,
+      action: "organization.member.roles_changed",
+      resourceType: "organization-membership",
+      resourceId: updated.id,
+      outcome: "success",
+      reason: `Roles ${target.roles.join(",")} -> ${updated.roles.join(",")} for user=${input.targetUserId}`,
+    });
   await revokeLostAccess(
     input.organizationId,
     input.actorUserId,
@@ -175,6 +180,7 @@ export async function removeMemberCommand(
   let removed: boolean;
   try {
     removed = await deps.memberships.removeFromOrganization({
+      actorUserId: input.actorUserId,
       organizationId: input.organizationId,
       userId: input.targetUserId,
       at,
@@ -186,15 +192,16 @@ export async function removeMemberCommand(
     throw error;
   }
   if (!removed) return { ok: false, error: "not_found" };
-  await recordAudit(deps, {
-    actorUserId: input.actorUserId,
-    organizationId: input.organizationId,
-    action: "organization.member.removed",
-    resourceType: "organization-membership",
-    resourceId: target.id,
-    outcome: "success",
-    reason: `Membership removed for user=${input.targetUserId}; roles=${target.roles.join(",")}`,
-  });
+  if (!deps.transactionalAudit)
+    await recordAudit(deps, {
+      actorUserId: input.actorUserId,
+      organizationId: input.organizationId,
+      action: "organization.member.removed",
+      resourceType: "organization-membership",
+      resourceId: target.id,
+      outcome: "success",
+      reason: `Membership removed for user=${input.targetUserId}; roles=${target.roles.join(",")}`,
+    });
   await revokeLostAccess(
     input.organizationId,
     input.actorUserId,

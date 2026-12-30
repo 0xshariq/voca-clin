@@ -1,5 +1,6 @@
 import { isDeepStrictEqual } from "node:util";
 import type { ClientSession, Db } from "mongodb";
+import { requireCapacity } from "@/server/infrastructure/persistence/mongodb/resource-capacity";
 import {
   label,
   type Reference,
@@ -30,7 +31,13 @@ export function bankStore(db: Db, owner: Owner, session?: ClientSession) {
       title: string,
       existing?: { id: string; revision: number },
       creationId?: string,
-    ) {
+    ): Promise<string> {
+      if (!session)
+        return db.client.withSession((s) =>
+          s.withTransaction(() =>
+            bankStore(db, owner, s).saveBank(title, existing, creationId),
+          ),
+        );
       const id = existing?.id ?? creationId ?? crypto.randomUUID();
       const current =
         existing || creationId
@@ -48,6 +55,15 @@ export function bankStore(db: Db, owner: Owner, session?: ClientSession) {
         title: label.parse(title),
         revision: (existing?.revision ?? 0) + 1,
       };
+      if (!existing && session)
+        await requireCapacity(
+          db,
+          session,
+          owner,
+          "banks",
+          banks.collectionName,
+          scope,
+        );
       if (!existing) await banks.insertOne({ ...bank, _id: id }, { session });
       else if (
         !(
@@ -67,7 +83,19 @@ export function bankStore(db: Db, owner: Owner, session?: ClientSession) {
       existing?: Reference,
       retire = false,
       creationId?: string,
-    ) {
+    ): Promise<string> {
+      if (!session)
+        return db.client.withSession((s) =>
+          s.withTransaction(() =>
+            bankStore(db, owner, s).save(
+              bankId,
+              input,
+              existing,
+              retire,
+              creationId,
+            ),
+          ),
+        );
       const bank = await banks.findOne({ ...scope, _id: bankId }, options);
       const prev = existing
         ? await heads.findOne(
@@ -101,6 +129,15 @@ export function bankStore(db: Db, owner: Owner, session?: ClientSession) {
         isDeepStrictEqual(prev.key, next.key)
       )
         return prev.id;
+      if (!prev && session)
+        await requireCapacity(
+          db,
+          session,
+          owner,
+          "questions",
+          heads.collectionName,
+          { ...scope, retired: false },
+        );
       if (!retire)
         await versions.insertOne({ ...next, _id: next.version }, { session });
       if (!prev) await heads.insertOne({ ...next, _id: next.id }, { session });

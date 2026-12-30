@@ -176,8 +176,20 @@ async function processSource(
     sourceActivityVersion: source.activityVersion,
     activityType: source.activityType,
   });
-  const applicableMappings = mappings.filter((mapping) =>
-    mappingApplies(mapping, source.completedAt as Date),
+  const completedAt = source.completedAt;
+  const effective = new Map<string, EvidenceMapping>();
+  for (const mapping of mappings) {
+    if (
+      source.completedAt < mapping.authoredAt &&
+      !mapping.appliesToHistoricalSources
+    )
+      continue;
+    const previous = effective.get(mapping.id);
+    if (!previous || previous.revision < mapping.revision)
+      effective.set(mapping.id, mapping);
+  }
+  const applicableMappings = [...effective.values()].filter(
+    (mapping) => mapping.retiredAt === null || completedAt <= mapping.retiredAt,
   );
   if (applicableMappings.length === 0) {
     await recordState(dependencies.evidence, generation, {
@@ -241,7 +253,7 @@ async function processSource(
   return generated > 0 ? "processed" : "excluded";
 }
 
-function createEvidenceRecords(
+export function createEvidenceRecords(
   source: Awaited<
     ReturnType<EvidenceSourceReader["listEvidenceSources"]>
   >["sources"][number],
@@ -285,13 +297,6 @@ function createEvidenceRecords(
     itemId: partId,
     outcome: correct ? "correct" : "incorrect",
   }));
-}
-
-function mappingApplies(mapping: EvidenceMapping, completedAt: Date): boolean {
-  if (completedAt < mapping.authoredAt && !mapping.appliesToHistoricalSources) {
-    return false;
-  }
-  return mapping.retiredAt === null || completedAt <= mapping.retiredAt;
 }
 
 function recordState(

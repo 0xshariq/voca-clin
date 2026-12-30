@@ -2,6 +2,8 @@
 import { createHash, randomUUID } from "node:crypto";
 import { redirect } from "next/navigation";
 import { z } from "zod";
+import { limitPublicRequest } from "@/server/application/request-limits";
+import { dispatchNotice } from "../application/notifications/events";
 import { getDatabase } from "../infrastructure/persistence/mongodb";
 import {
   createWorkItem,
@@ -36,6 +38,7 @@ export async function submitEnquiry(form: FormData) {
   const id = randomUUID();
   try {
     const db = await getDatabase();
+    await limitPublicRequest("enquiry");
     const key = createHash("sha256")
       .update(parsed.data.email.toLowerCase())
       .digest("hex");
@@ -65,5 +68,6 @@ export async function submitEnquiry(form: FormData) {
   } catch {
     redirect("/institutions/enquiry?status=unavailable");
   }
+  await dispatchNotice("enquiry", id);
   redirect("/institutions/enquiry?status=received");
 }

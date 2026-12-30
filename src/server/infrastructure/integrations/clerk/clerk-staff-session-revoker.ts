@@ -22,11 +22,15 @@ export class ClerkStaffSessionRevoker implements StaffSessionRevoker {
       const client = await clerkClient();
       const sessions = await client.sessions.getSessionList({
         userId: subjectId,
+        status: "active",
+        limit: 100,
       });
       for (const session of sessions.data) {
         await client.sessions.revokeSession(session.id);
       }
-      return "revoked";
+      return sessions.totalCount > sessions.data.length
+        ? "unavailable"
+        : "revoked";
     } catch {
       return "unavailable";
     }

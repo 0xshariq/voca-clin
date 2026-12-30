@@ -1,5 +1,6 @@
 import { type ClientSession, type Db, ObjectId } from "mongodb";
 import type { MongoMigration } from "@/server/infrastructure/persistence/mongodb";
+import { requireCapacity } from "@/server/infrastructure/persistence/mongodb/resource-capacity";
 import {
   AuditRecordMongoRepository,
   appendAuditRecord,
@@ -90,6 +91,52 @@ type Candidate = Pick<Attempt, "id" | "learner" | "examId" | "revision"> & {
   deadline: number;
   deadlineRetry?: DeadlineRetry;
 };
+export type Replacement = {
+  _id: string;
+  learner: string;
+  examId: string;
+  version: string;
+  context: string;
+  assignmentId: string | null;
+  approvalId: string;
+  evidence: string;
+  replacementId: string | null;
+};
+
+export async function invalidateAttempt(
+  db: Db,
+  session: ClientSession,
+  id: string,
+  actor: string,
+  source: string,
+  at: Date,
+) {
+  const attempts = db.collection<Attempt>("examination_attempts");
+  const previous = await attempts.findOne({ id }, { session });
+  if (!previous || previous.status === "frozen")
+    throw new Error("Attempt unavailable.");
+  const result = await attempts.updateOne(
+    { id, revision: previous.revision },
+    {
+      $set: {
+        status: "frozen",
+        updated: +at,
+        loss: {
+          kind: "revocation",
+          actor,
+          source,
+          effective: +at,
+          reason: "Attempt invalidated by an approved enforcement decision.",
+        },
+      },
+      $inc: { revision: 1 },
+    },
+    { session },
+  );
+  if (!result.modifiedCount) throw new Error("Attempt changed.");
+  return previous.learner;
+}
+
 export function examStore(db: Db, session?: ClientSession) {
   const exams = db.collection<Examination & { _id: string }>("examinations");
   const versions = db.collection<Version & { _id: string }>(
@@ -189,6 +236,20 @@ export function examStore(db: Db, session?: ClientSession) {
         )
         .slice(0, size);
     },
+    async retryParkedDeadline(id: string, at: number) {
+      const result = await attempts.updateOne(
+        {
+          _id: id,
+          status: "active",
+          deadline: { $ne: null, $lte: at },
+          "deadlineRetry.at": null,
+          "deadlineRetry.failures": { $gte: 5 },
+        },
+        { $set: { "deadlineRetry.at": at, "deadlineRetry.failures": 0 } },
+        { session },
+      );
+      return result.modifiedCount === 1;
+    },
     async deferDeadline(item: Candidate, failedAt: number) {
       const failures = (item.deadlineRetry?.failures ?? 0) + 1;
       const at = failures >= 5 ? null : failedAt + 5000 * 2 ** (failures - 1);
@@ -226,7 +287,24 @@ export function examStore(db: Db, session?: ClientSession) {
         .toArray(),
     version: (id: string, version: string) =>
       versions.findOne({ id, _id: version }, options),
-    async write(exam: Examination, version?: Version) {
+    async write(exam: Examination, version?: Version): Promise<void> {
+      if (!session)
+        return db.client.withSession((s) =>
+          s.withTransaction(() => examStore(db, s).write(exam, version)),
+        );
+      if (exam.revision === 1 && session)
+        await requireCapacity(
+          db,
+          session,
+          exam.owner,
+          "examinations",
+          exams.collectionName,
+          {
+            "owner.kind": exam.owner.kind,
+            "owner.id": exam.owner.id,
+            retired: false,
+          },
+        );
       if (version)
         await versions.insertOne(
           { ...version, _id: version.version },
@@ -279,9 +357,64 @@ export function examStore(db: Db, session?: ClientSession) {
         ? attempts.findOne({ _id: receipt.attemptId, learner, examId }, options)
         : null;
     },
-    count: (learner: string, examId: string, context: string) =>
-      attempts.countDocuments({ learner, examId, context }, { session }),
-    async insert(a: Attempt) {
+    async count(
+      learner: string,
+      examId: string,
+      context: string,
+      version?: string,
+      assignmentId?: string | null,
+    ) {
+      const count = await attempts.countDocuments(
+        { learner, examId, context },
+        { session },
+      );
+      if (!version) return count;
+      const credits = await db
+        .collection<Replacement>("examination_replacements")
+        .countDocuments(
+          {
+            learner,
+            examId,
+            context,
+            version,
+            assignmentId: assignmentId ?? null,
+          },
+          { session },
+        );
+      return Math.max(0, count - credits);
+    },
+    async claimReplacement(attempt: Attempt) {
+      const { learner, examId, context, version, assignmentId } = attempt;
+      const replacement = await db
+        .collection<Replacement>("examination_replacements")
+        .findOneAndUpdate(
+          {
+            learner,
+            examId,
+            context,
+            version,
+            assignmentId: assignmentId ?? null,
+            replacementId: null,
+          },
+          { $set: { replacementId: attempt.id } },
+          { session, sort: { _id: 1 }, returnDocument: "after" },
+        );
+      return replacement?._id ?? null;
+    },
+    async insert(a: Attempt): Promise<void> {
+      if (!session)
+        return db.client.withSession((s) =>
+          s.withTransaction(() => examStore(db, s).insert(a)),
+        );
+      if (session && a.context === `personal:${a.learner}`)
+        await requireCapacity(
+          db,
+          session,
+          { kind: "personal", id: a.learner },
+          "attempts",
+          attempts.collectionName,
+          { learner: a.learner, context: a.context, status: "active" },
+        );
       // Serialize even the first two starts on the same logical examination.
       requireExam(
         (

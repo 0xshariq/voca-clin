@@ -1,3 +1,7 @@
+import {
+  noticeSources,
+  pendingNotice,
+} from "@/server/infrastructure/persistence/mongodb/notice-delivery";
 import "server-only";
 
 import type { ClientSession, Db, Document } from "mongodb";
@@ -11,7 +15,7 @@ import type {
 import type { PlatformSettingEntry } from "../../../domain/settings/platform-setting";
 import type { OperationsRepository } from "../../../ports/operations-repository";
 
-export const workItemsCollection = "vc_operational_work_items";
+export const workItemsCollection = noticeSources.queue;
 export const incidentsCollection = "vc_platform_incidents";
 export const changeRequestsCollection = "vc_change_requests";
 export const releasesCollection = "vc_release_records";
@@ -46,6 +50,7 @@ export class OperationsMongoRepository implements OperationsRepository {
       _id: item.id,
       enquiry,
       privateNotes: [],
+      notice: { ...pendingNotice(item.revision), kind: "enquiry" },
     });
   }
 
@@ -96,6 +101,7 @@ export class OperationsMongoRepository implements OperationsRepository {
     await this.collection<WorkItem>(workItemsCollection).insertOne({
       ...item,
       _id: item.id,
+      notice: pendingNotice(item.revision),
     });
   }
 
@@ -156,6 +162,16 @@ export class OperationsMongoRepository implements OperationsRepository {
           $set: {
             status: item.status,
             assignedUserId: item.assignedUserId,
+            ...handoff(item),
+            ...(note
+              ? {
+                  notice: {
+                    ...pendingNotice(item.revision),
+                    kind: "enquiry",
+                    followUp: true,
+                  },
+                }
+              : {}),
             assignedRole: item.assignedRole,
             history: item.history,
             revision: item.revision,
@@ -183,6 +199,7 @@ export class OperationsMongoRepository implements OperationsRepository {
           priority: item.priority,
           status: item.status,
           assignedUserId: item.assignedUserId,
+          ...handoff(item),
           assignedRole: item.assignedRole,
           dueAt: item.dueAt,
           updatedAt: item.updatedAt,
@@ -494,4 +511,11 @@ function procedureFromDocument(
     updatedAt: document.updatedAt,
     revision: document.revision,
   };
+}
+
+function handoff(item: WorkItem) {
+  const action = item.history.at(-1)?.action;
+  return action === "assigned" || action === "handed-off"
+    ? { notice: pendingNotice(item.revision) }
+    : {};
 }

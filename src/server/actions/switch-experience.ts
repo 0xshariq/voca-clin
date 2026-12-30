@@ -7,6 +7,13 @@ export async function switchExperience(form: FormData) {
   if (!context) redirect("/sign-in");
   const value = form.get("experience");
   const org = context.choices.find((choice) => choice.id === value);
+  if (
+    !org &&
+    value !== "staff" &&
+    value !== "personal" &&
+    context.choices.length
+  )
+    redirect("/institution");
   const staff = value === "staff" && context.authorizedStaff;
   const experience = org ? "institution" : staff ? "staff" : "personal";
   await context.preferences.updateOne(

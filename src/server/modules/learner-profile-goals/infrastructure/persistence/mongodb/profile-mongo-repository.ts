@@ -1,4 +1,5 @@
 import { type Collection, type Db, type Document, ObjectId } from "mongodb";
+import type { Personalization } from "@/shared/schemas/learner-profile-goals/profile-update";
 import { createUserPreferences } from "../../../domain/preferences/user-preferences";
 import {
   createLearnerProfile,
@@ -12,6 +13,7 @@ type ProfileDocument = Document & {
   _id: ObjectId;
   userId: string;
   displayName: string;
+  personalization?: Personalization;
   preferences: {
     interfaceLanguage: string;
     updatedAt: Date;
@@ -74,6 +76,7 @@ export class ProfileMongoRepository implements ProfileRepository {
   async updateDisplayName(input: {
     userId: string;
     displayName: string;
+    personalization?: Personalization;
     at: Date;
   }): Promise<LearnerProfile> {
     const result = await this.collection.updateOne(
@@ -81,6 +84,9 @@ export class ProfileMongoRepository implements ProfileRepository {
       {
         $set: {
           displayName: input.displayName,
+          ...(input.personalization && {
+            personalization: input.personalization,
+          }),
           updatedAt: input.at,
         },
       },
@@ -145,6 +151,9 @@ function toLearnerProfile(document: ProfileDocument): LearnerProfile {
   return createLearnerProfile({
     userId: document.userId,
     displayName: document.displayName,
+    ...(document.personalization && {
+      personalization: document.personalization,
+    }),
     preferences: createUserPreferences({
       interfaceLanguage: document.preferences?.interfaceLanguage ?? "en",
       updatedAt: document.preferences?.updatedAt ?? document.updatedAt,

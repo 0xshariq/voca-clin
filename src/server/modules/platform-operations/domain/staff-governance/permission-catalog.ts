@@ -22,9 +22,9 @@ export type StaffPermissionDefinition = Readonly<{
   capability: AccessCapability;
   area: StaffPermissionArea;
   description: string;
-  /** Security-sensitive capabilities can never be handed out through individual grants. */
+  /** Reviewer designation is the explicitly approved sensitive grant exception. */
   securitySensitive: boolean;
-  /** Only non-sensitive capabilities may be issued as individual grants. */
+  /** Individual grants require the applicable staff governance controls. */
   grantable: boolean;
 }>;
 
@@ -42,7 +42,9 @@ function definition(
     area,
     description,
     securitySensitive,
-    grantable: capability === "read" && !securitySensitive,
+    grantable:
+      (capability === "read" && !securitySensitive) ||
+      code === "reviewer_qualifications.manage",
   });
 }
 
@@ -215,6 +217,13 @@ export const staffPermissionDefinitions = [
     true,
   ),
   definition(
+    "reviewer_qualifications.manage",
+    "write",
+    "governance",
+    "Record company verification decisions under an explicit time-limited designation.",
+    true,
+  ),
+  definition(
     "content.governance",
     "write",
     "governance",
@@ -262,6 +271,34 @@ export const staffPermissionDefinitions = [
     true,
   ),
   definition(
+    "pilot.request",
+    "write",
+    "accounts",
+    "Request controlled pilot access.",
+    true,
+  ),
+  definition(
+    "pilot.approve",
+    "approve",
+    "accounts",
+    "Independently approve pilot access.",
+    true,
+  ),
+  definition(
+    "privacy.triage",
+    "write",
+    "operations",
+    "Triage assigned personal data requests.",
+    true,
+  ),
+  definition(
+    "privacy.process",
+    "write",
+    "operations",
+    "Process personal data requests and assign triage.",
+    true,
+  ),
+  definition(
     "enquiries.handle",
     "write",
     "operations",
@@ -273,6 +310,48 @@ export const staffPermissionDefinitions = [
     "write",
     "operations",
     "Assign institutional enquiries.",
+    true,
+  ),
+  definition(
+    "reminders.assignment",
+    "write",
+    "operations",
+    "Evaluate reminders for a specific institutional assignment.",
+    true,
+  ),
+  definition(
+    "reminders.privileged",
+    "write",
+    "operations",
+    "Evaluate reminders for a specific privileged grant.",
+    true,
+  ),
+  definition(
+    "delivery.inspect",
+    "read",
+    "operations",
+    "Inspect redacted delivery failure metadata.",
+    true,
+  ),
+  definition(
+    "delivery.recover",
+    "write",
+    "operations",
+    "Reconcile and retry eligible transactional delivery failures.",
+    true,
+  ),
+  definition(
+    "deadlines.recover",
+    "write",
+    "operations",
+    "Recover a parked examination deadline.",
+    true,
+  ),
+  definition(
+    "learning.recover",
+    "write",
+    "operations",
+    "Recover a specific enrolment or credential.",
     true,
   ),
   definition(
@@ -316,6 +395,9 @@ export const staffRolePermissions: Readonly<
   Record<StaffRole, readonly StaffPermissionCode[]>
 > = {
   platform_owner: [
+    "deadlines.recover",
+    "pilot.approve",
+    "reminders.privileged",
     "staff.read",
     "staff.manage",
     "staff.owner_manage",
@@ -350,6 +432,14 @@ export const staffRolePermissions: Readonly<
     "search.staff",
   ],
   platform_administrator: [
+    "deadlines.recover",
+    "learning.recover",
+    "delivery.inspect",
+    "delivery.recover",
+    "pilot.request",
+    "privacy.process",
+    "reminders.assignment",
+    "reminders.privileged",
     "enquiries.handle",
     "enquiries.assign",
     "staff.read",
@@ -394,6 +484,7 @@ export const staffRolePermissions: Readonly<
     "search.staff",
   ],
   content_academic_administrator: [
+    "learning.recover",
     "approvals.request",
     "approvals.read",
     "approvals.decide",
@@ -407,6 +498,7 @@ export const staffRolePermissions: Readonly<
     "search.staff",
   ],
   support_specialist: [
+    "privacy.triage",
     "enquiries.handle",
     "approvals.request",
     "approvals.read",
@@ -433,6 +525,8 @@ export const staffRolePermissions: Readonly<
     "search.staff",
   ],
   operations_analyst: [
+    "delivery.inspect",
+    "reminders.assignment",
     "analytics.read",
     "operations.read",
     "operations.manage",

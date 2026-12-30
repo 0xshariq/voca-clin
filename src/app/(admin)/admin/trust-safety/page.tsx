@@ -48,12 +48,36 @@ export default async function TrustSafetyPage(
   const capabilities = context.permissions.map((permission) => permission.code);
   const has = (code: string) => capabilities.includes(code);
   const runtime = await getPlatformOperationsRuntime();
-  const [reports, cases, decisions, appeals] = await Promise.all([
+  const [allReports, allCases, allDecisions, allAppeals] = await Promise.all([
     runtime.trustSafetyRepository.listReports(),
     runtime.trustSafetyRepository.listCases(),
     runtime.trustSafetyRepository.listDecisions(),
     runtime.trustSafetyRepository.listAppeals(),
   ]);
+  const learner =
+    typeof searchParams.learner === "string" ? searchParams.learner : null;
+  const reports = allReports.filter(
+    (r) =>
+      !learner ||
+      r.reporterUserId === learner ||
+      r.subjectReference === learner,
+  );
+  const decisions = allDecisions.filter(
+    (d) =>
+      !learner ||
+      d.subjectReference === learner ||
+      d.affectedLearnerId === learner,
+  );
+  const appeals = allAppeals.filter(
+    (a) => !learner || a.authenticatedAppellantId === learner,
+  );
+  const cases = allCases.filter(
+    (c) =>
+      !learner ||
+      reports.some((r) => c.reportIds.includes(r.id)) ||
+      decisions.some((d) => d.caseId === c.id) ||
+      appeals.some((a) => a.caseId === c.id),
+  );
   const received = reports.filter((report) => report.status === "received");
   const triaged = reports.filter((report) => report.status === "triaged");
 

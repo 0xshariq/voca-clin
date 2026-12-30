@@ -6,6 +6,7 @@ import { Suspense } from "react";
 import { InstitutionShell } from "@/components/vocaclin/institution-shell";
 import { PageHeading } from "@/components/vocaclin/page-heading";
 import { getIdentityAccessRuntime } from "@/server/application/composition/identity-access";
+import { institutionApplications } from "@/server/application/composition/institution-applications";
 import { getOrganizationsRuntime } from "@/server/application/composition/organizations";
 import { resolveAuthenticatedActor } from "@/server/modules/identity-access";
 import { membershipHasPermission } from "@/server/modules/organizations";
@@ -25,7 +26,7 @@ export default function InstitutionHomePage({
         { href: "/institution", label: "Organizations", active: true },
         {
           href: "/institution/organizations/new",
-          label: "Create organization",
+          label: "Apply for a workspace",
         },
       ]}
     >
@@ -43,7 +44,7 @@ export default function InstitutionHomePage({
               className="button button-primary"
               href="/institution/organizations/new"
             >
-              Create organization
+              Apply for a workspace
             </Link>
           }
         />
@@ -91,6 +92,10 @@ async function InstitutionWorkspaceList({
       }),
     })),
   );
+  const applications = await (await institutionApplications())
+    .find({ applicant: actor.userId })
+    .sort({ updatedAt: -1 })
+    .toArray();
   const activeOrganizations = organizations.filter(
     ({ organization }) => organization?.status === "active",
   );
@@ -108,6 +113,15 @@ async function InstitutionWorkspaceList({
           You joined the organization.
         </output>
       ) : null}
+      {applications.map((item) => (
+        <Link
+          key={item._id}
+          className="block text-primary"
+          href={"/institution/organizations/application/" + item._id}
+        >
+          {item.values.name || "Institution application"} · {item.status}
+        </Link>
+      ))}
       {activeOrganizations.length ? (
         <ul className="grid list-none gap-4 p-0 md:grid-cols-2">
           {activeOrganizations.map(({ membership, organization }) =>
@@ -132,6 +146,18 @@ async function InstitutionWorkspaceList({
                     aria-label={`${organization.name} workspace`}
                     className="flex flex-wrap gap-2"
                   >
+                    <Link
+                      className="button button-secondary"
+                      href={`/institution/settings?organizationId=${organization.id}`}
+                    >
+                      Settings
+                    </Link>
+                    <Link
+                      className="button button-secondary"
+                      href={`/institution/support?organizationId=${organization.id}`}
+                    >
+                      Support
+                    </Link>
                     {membershipHasPermission(
                       membership,
                       organization.id,
@@ -180,14 +206,15 @@ async function InstitutionWorkspaceList({
             No active organization workspaces
           </h2>
           <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
-            Create one to begin managing organization membership. Verification,
-            payments, and email delivery are not part of this setup.
+            Apply for pilot participation to begin managing organization
+            membership. Verification, payments, and email delivery are not part
+            of this setup.
           </p>
           <Link
             className="button button-primary mt-5"
             href="/institution/organizations/new"
           >
-            Create organization
+            Apply for a workspace
           </Link>
         </section>
       )}

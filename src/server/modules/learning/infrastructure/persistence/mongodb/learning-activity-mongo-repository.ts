@@ -1,6 +1,7 @@
 import "server-only";
 
 import {
+  type ClientSession,
   type Collection,
   type Db,
   type Document,
@@ -33,7 +34,10 @@ export class LearningActivityMongoRepository
 {
   private readonly collection: Collection<LearningActivityDocument>;
 
-  constructor(database: Db) {
+  constructor(
+    database: Db,
+    private readonly session?: ClientSession,
+  ) {
     this.collection = database.collection(learningActivitiesCollectionName);
   }
 
@@ -91,10 +95,14 @@ export class LearningActivityMongoRepository
     };
 
     try {
-      await this.collection.insertOne(document);
+      await this.collection.insertOne(document, { session: this.session });
       return Object.freeze({ version, created: true });
     } catch (error) {
-      if (!(error instanceof MongoServerError) || error.code !== 11000) {
+      if (
+        this.session ||
+        !(error instanceof MongoServerError) ||
+        error.code !== 11000
+      ) {
         throw error;
       }
 

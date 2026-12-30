@@ -5,10 +5,10 @@ import { AdminAccessState } from "@/features/admin/components/admin-access-state
 import { AdminShell } from "@/features/admin/components/admin-shell";
 import {
   AdminBadge,
-  AdminEmpty,
   AdminKeyValues,
   AdminSection,
 } from "@/features/admin/components/admin-ui";
+import { getGovernanceRuntime } from "@/server/application/composition/governance";
 import { evaluateCurrentStaffAccess } from "@/server/application/composition/staff-access";
 import { getDatabase } from "@/server/infrastructure/persistence/mongodb";
 
@@ -38,7 +38,13 @@ export default async function AdminExaminationDetailPage(
   const database = await getDatabase();
   const document = await database
     .collection("examinations")
-    .findOne({ _id: examinationId } as never);
+    .findOne({ _id: examinationId, "owner.kind": "platform" } as never);
+  const scoped = await database
+    .collection("platform_exam_authors")
+    .findOne({ _id: examinationId, userId: actor.userId } as never);
+  const governance = await (
+    await getGovernanceRuntime(database)
+  ).content.findById(examinationId);
   const shell = (children: React.ReactNode) => (
     <AdminShell
       activeLabel="Examination Governance"
@@ -70,13 +76,13 @@ export default async function AdminExaminationDetailPage(
   return shell(
     <>
       <PageHeading
-        description="Read-only governance overview. Publication, unpublication and retirement require independent two-person approval for the exact version."
+        description="Publication, unpublication and retirement require independent approval for the exact version."
         title={`Examination ${examinationId}`}
       />
       <AdminSection
         action={
           <AdminBadge tone={retired ? "critical" : "info"}>
-            {retired ? "retired" : "active"}
+            {retired ? "retired" : active ? "active" : "draft"}
           </AdminBadge>
         }
         title="Examination record"
@@ -99,10 +105,20 @@ export default async function AdminExaminationDetailPage(
             ],
           ]}
         />
-        <AdminEmpty>
-          Question-bank and answer-key content is never exposed through the
-          staff governance view.
-        </AdminEmpty>
+        <div className="grid gap-3 text-sm text-brand-teal">
+          {scoped &&
+            context.staff?.roles.includes("content_academic_administrator") &&
+            !retired && (
+              <Link href={`/admin/examinations/create?exam=${examinationId}`}>
+                Edit draft
+              </Link>
+            )}
+          {governance?.currentVersion && (
+            <Link href={`/admin/content/${examinationId}`}>
+              Review staged version {governance.currentVersion.versionId}
+            </Link>
+          )}
+        </div>
       </AdminSection>
     </>,
   );

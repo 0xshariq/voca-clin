@@ -50,3 +50,7 @@ Existing route-group roots are `(learner)/learn`, `(institution)/institution`, `
 ## Status and change control
 
 This structure documents the supplied baseline plus the Phase 0 intended ownership model. Product and company approvals remain distinct. Changes to boundaries require a recorded decision and updates to this document and `scope.md`; do not infer approval from a planned path or design mockup.
+
+Phase 15 places applicant, sponsorship, pilot, support and privacy orchestration in src/server/application/composition. The associated actions live under src/server/actions and staff review uses src/app/(admin)/admin. The email provider and its delivery reservations live under src/server/infrastructure/integrations/email. Phase 15 integrations use the existing notification recovery CLI.
+
+The Phase 15 request-limits module shares the exam rate-limit collection and TTL index. The offline catalogue builder in docs/catalogue imports domain validators. Application code must never import the review package or expose its keys.

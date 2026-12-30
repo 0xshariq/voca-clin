@@ -51,17 +51,31 @@ export class VercelBlobExternalAuditAnchor implements ExternalAuditAnchor {
   }
 
   async readLatest(): Promise<AuditAnchor | null> {
-    const result = await listBlobs({
-      prefix: anchorPrefix,
-      token: this.token,
-    });
-    if (result.blobs.length === 0) return null;
-    const latest = [...result.blobs].sort(
-      (left, right) =>
-        new Date(right.uploadedAt).getTime() -
-        new Date(left.uploadedAt).getTime(),
-    )[0];
-    return this.readByPath(latest.pathname);
+    let cursor: string | undefined;
+    let latest: AuditAnchor | null = null;
+    do {
+      const result = await listBlobs({
+        prefix: anchorPrefix,
+        token: this.token,
+        cursor,
+      });
+      for (const blob of result.blobs) {
+        const anchor = await this.readByPath(blob.pathname);
+        if (!anchor) throw new Error("Unreadable audit anchor.");
+        if (
+          latest &&
+          anchor.throughSequence === latest.throughSequence &&
+          anchor.checkpointId !== latest.checkpointId
+        )
+          throw new Error("Conflicting audit anchors.");
+        if (!latest || anchor.throughSequence > latest.throughSequence)
+          latest = anchor;
+      }
+      if (result.hasMore && !result.cursor)
+        throw new Error("Incomplete audit anchor listing.");
+      cursor = result.hasMore ? result.cursor : undefined;
+    } while (cursor);
+    return latest;
   }
 
   async readByCheckpointId(checkpointId: string): Promise<AuditAnchor | null> {

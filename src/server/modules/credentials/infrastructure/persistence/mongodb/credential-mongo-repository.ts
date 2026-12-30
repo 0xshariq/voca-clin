@@ -1,6 +1,7 @@
 import "server-only";
 
 import {
+  type ClientSession,
   type Collection,
   type Db,
   type Document,
@@ -66,7 +67,10 @@ export class CredentialMongoRepository implements CredentialRepository {
   private readonly collection: Collection<CredentialDocument>;
   private readonly history: Collection<CredentialHistoryDocument>;
 
-  constructor(private readonly database: Db) {
+  constructor(
+    private readonly database: Db,
+    private readonly session?: ClientSession,
+  ) {
     this.collection = database.collection(credentialsCollectionName);
     this.history = database.collection(credentialHistoryCollectionName);
   }
@@ -75,9 +79,12 @@ export class CredentialMongoRepository implements CredentialRepository {
     credentialId: string,
   ): Promise<CourseCompletionCredential | null> {
     if (!ObjectId.isValid(credentialId)) return null;
-    const document = await this.collection.findOne({
-      _id: new ObjectId(credentialId),
-    });
+    const document = await this.collection.findOne(
+      {
+        _id: new ObjectId(credentialId),
+      },
+      { session: this.session },
+    );
     return document ? toCredential(document) : null;
   }
 
@@ -245,32 +252,33 @@ export class CredentialMongoRepository implements CredentialRepository {
       return "conflict";
     }
     const credentialId = new ObjectId(credential.id);
+    const apply = async (
+      session: ClientSession,
+    ): Promise<CredentialMutationResult> => {
+      const updated = await this.collection.updateOne(
+        {
+          _id: credentialId,
+          learnerUserId: credential.learnerUserId,
+          revision: expectedRevision,
+        },
+        {
+          $set: {
+            status: credential.status,
+            displayTitle: credential.displayTitle,
+            revision: credential.revision,
+            updatedAt: credential.updatedAt,
+          },
+        },
+        { session },
+      );
+      if (updated.modifiedCount !== 1) return "conflict";
+      await this.history.insertOne(toHistoryDocument(event), { session });
+      return "applied";
+    };
+    if (this.session) return apply(this.session);
     const session = this.database.client.startSession();
-    let outcome: CredentialMutationResult = "conflict";
     try {
-      await session.withTransaction(async () => {
-        outcome = "conflict";
-        const updated = await this.collection.updateOne(
-          {
-            _id: credentialId,
-            learnerUserId: credential.learnerUserId,
-            revision: expectedRevision,
-          },
-          {
-            $set: {
-              status: credential.status,
-              displayTitle: credential.displayTitle,
-              revision: credential.revision,
-              updatedAt: credential.updatedAt,
-            },
-          },
-          { session },
-        );
-        if (updated.modifiedCount !== 1) return;
-        await this.history.insertOne(toHistoryDocument(event), { session });
-        outcome = "applied";
-      });
-      return outcome;
+      return await session.withTransaction(() => apply(session));
     } finally {
       await session.endSession();
     }

@@ -10,6 +10,7 @@ import {
   update,
   validateDraft,
 } from "@/server/modules/examinations";
+import { requireDeliverableVersion } from "@/server/modules/examinations/domain/examination";
 import { createVersion, validKey } from "@/server/modules/question-bank";
 import { fixture, uuid } from "../../fixtures/examination";
 
@@ -273,4 +274,102 @@ it("preserves effective access when a revoked grant overlaps uninterrupted cover
     kind: "revocation",
     effective: 20,
   });
+});
+
+it("enforces the approved examination configuration without rewriting historical versions", () => {
+  const { exam, version } = fixture();
+  const original = structuredClone(version);
+  const input = exam.draft;
+  const check = (change: Partial<typeof input>) =>
+    validateDraft({ ...input, ...change }, exam.owner);
+  expect(
+    check({
+      settings: { ...input.settings, durationMinutes: 240, attemptLimit: 100 },
+    }).settings.durationMinutes,
+  ).toBe(240);
+  for (const settings of [{ durationMinutes: 241 }, { attemptLimit: 101 }])
+    expect(() =>
+      check({ settings: { ...input.settings, ...settings } }),
+    ).toThrow();
+  expect(() => check({ title: "a".repeat(161) })).toThrow();
+  expect(() => check({ sections: [] })).toThrow();
+  const section = input.sections[0];
+  expect(() =>
+    check({
+      sections: Array.from({ length: 21 }, () => ({ ...section, id: uuid() })),
+    }),
+  ).toThrow();
+  expect(() =>
+    check({
+      sections: [
+        {
+          ...section,
+          groups: Array.from({ length: 21 }, () => ({
+            ...section.groups[0],
+            id: uuid(),
+          })),
+        },
+      ],
+    }),
+  ).toThrow();
+  const groups = [100, 101].map((count) => ({
+    ...section.groups[0],
+    id: uuid(),
+    questions: Array.from({ length: count }, () => ({
+      id: uuid(),
+      version: uuid(),
+    })),
+  }));
+  expect(() => check({ sections: [{ ...section, groups }] })).toThrow();
+  expect(version).toEqual(original);
+});
+
+it("requires objective keys for new platform delivery and preserves personal unmarked practice", () => {
+  const { version, question } = fixture();
+  const platform = {
+    ...version,
+    owner: { kind: "platform" as const, id: "platform" },
+    definition: {
+      ...version.definition,
+      settings: { ...version.definition.settings, evaluationIntent: undefined },
+    },
+  };
+  expect(() =>
+    requireDeliverableVersion({
+      ...platform,
+      questions: [{ ...question, key: null }],
+    }),
+  ).toThrow(/objective/);
+  expect(() =>
+    requireDeliverableVersion({
+      ...platform,
+      questions: [
+        {
+          ...question,
+          content: { ...question.content, domain: "healthcare_language" },
+        },
+      ],
+    }),
+  ).toThrow(/domain/);
+  const written = {
+    ...question,
+    content: { ...question.content, fields: { type: "short_answer" as const } },
+    key: { type: "short_answer" as const, reference: "Example" },
+  };
+  expect(() =>
+    requireDeliverableVersion({ ...platform, questions: [written] }),
+  ).toThrow(/objective/);
+  expect(() =>
+    requireDeliverableVersion({
+      ...version,
+      questions: [written],
+      definition: {
+        ...version.definition,
+        settings: {
+          ...version.definition.settings,
+          evaluationIntent: "self_practice",
+        },
+      },
+    }),
+  ).not.toThrow();
 });

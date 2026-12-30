@@ -35,7 +35,10 @@ export async function revokeContentPermission(
       current.version,
     );
     const otherActiveRights = activeRights.filter(
-      (record) => record.id !== current.id && record.status === "recorded",
+      (record) =>
+        record.id !== current.id &&
+        record.status === "recorded" &&
+        (!record.expiresAt || record.expiresAt > at),
     );
     const updated = await repositories.rights.revoke(revoked, "recorded");
     if (!updated) {

@@ -26,6 +26,34 @@ afterEach(async () => {
 });
 
 describe("MongoDB provider subject deletion state", () => {
+  it("commits an approved closure only with its enclosing transaction", async () => {
+    const unitOfWork = new IdentityMongoUnitOfWork(database);
+    const created = await ensureInternalUser(
+      { provider: "clerk", subjectId: "privacy-closure" },
+      { unitOfWork },
+    );
+    const close = (rollback: boolean) =>
+      database.client.withSession((session) =>
+        session.withTransaction(async () => {
+          await unitOfWork.closeAccount(created.userId, new Date(), session);
+          if (rollback) throw new Error("Audit failure");
+        }),
+      );
+    await expect(close(true)).rejects.toThrow("Audit failure");
+    expect(await unitOfWork.findUser(created.userId)).toMatchObject({
+      status: "active",
+    });
+    await close(false);
+    expect(await unitOfWork.findUser(created.userId)).toMatchObject({
+      status: "deactivated",
+    });
+    expect(
+      await database
+        .collection("vc_operational_work_items")
+        .countDocuments({ sourceEventKey: `closure:${created.userId}` }),
+    ).toBe(1);
+  });
+
   it("prevents delayed provisioning after an unknown subject was deleted", async () => {
     const unitOfWork = new IdentityMongoUnitOfWork(database);
     const subjectId = "clerk_deleted_before_created";
@@ -53,7 +81,29 @@ describe("MongoDB provider subject deletion state", () => {
       { unitOfWork, now: () => createdAt },
     );
 
+    await database
+      .collection("entitlement_grants")
+      .insertOne({ subjectUserId: created.userId, revokedAt: null });
+    await database
+      .collection("examination_eligibility")
+      .insertOne({ learner: created.userId, revokedAt: null });
     await unitOfWork.deactivateByIdentity("clerk", subjectId, markerAt);
+    await unitOfWork.deactivateByIdentity("clerk", subjectId, markerAt);
+    expect(
+      await database
+        .collection("vc_operational_work_items")
+        .countDocuments({ sourceEventKey: `closure:${created.userId}` }),
+    ).toBe(1);
+    expect(
+      await database
+        .collection("entitlement_grants")
+        .findOne({ subjectUserId: created.userId }),
+    ).toMatchObject({ revokedAt: createdAt });
+    expect(
+      await database
+        .collection("examination_eligibility")
+        .findOne({ learner: created.userId }),
+    ).toMatchObject({ revokedAt: createdAt });
 
     expect(await unitOfWork.isIdentityDeleted("clerk", subjectId)).toBe(true);
     await expect(

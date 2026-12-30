@@ -1,15 +1,24 @@
 import { type Collection, type Db, type Document, ObjectId } from "mongodb";
 import {
+  noticeSources,
+  pendingNotice,
+} from "@/server/infrastructure/persistence/mongodb/notice-delivery";
+import {
   createOrganizationInvitation,
+  OrganizationCapacityError,
   type OrganizationInvitation,
 } from "../../../domain/invitation/organization-invitation";
 import type { OrganizationRole } from "../../../domain/membership/organization-role";
+import { organizationsCollectionName } from "./organization-mongo-repository";
 
-export const organizationInvitationsCollectionName = "organization_invitations";
+export const organizationInvitationsCollectionName =
+  noticeSources.institutionInvitation;
 
 type InvitationDocument = Document & {
   _id: ObjectId;
   organizationId: string;
+  intendedUserId?: string;
+  adultPolicy?: string;
   email: string;
   roles: OrganizationRole[];
   tokenDigest: string;
@@ -25,7 +34,7 @@ type InvitationDocument = Document & {
 export class InvitationMongoRepository {
   private readonly collection: Collection<InvitationDocument>;
 
-  constructor(database: Db) {
+  constructor(private readonly database: Db) {
     this.collection = database.collection<InvitationDocument>(
       organizationInvitationsCollectionName,
     );
@@ -35,6 +44,8 @@ export class InvitationMongoRepository {
     const document: InvitationDocument = {
       _id: new ObjectId(input.id),
       organizationId: input.organizationId,
+      intendedUserId: input.intendedUserId,
+      adultPolicy: input.adultPolicy,
       email: input.email,
       roles: [...input.roles],
       tokenDigest: input.tokenDigest,
@@ -46,7 +57,43 @@ export class InvitationMongoRepository {
       createdAt: input.createdAt,
       updatedAt: input.updatedAt,
     };
-    await this.collection.insertOne(document);
+    await this.database.client.withSession((session) =>
+      session.withTransaction(async () => {
+        const guard = await this.database
+          .collection(organizationsCollectionName)
+          .updateOne(
+            { _id: new ObjectId(input.organizationId), status: "active" },
+            { $inc: { membershipRevision: 1 } },
+            { session },
+          );
+        if (!guard.matchedCount) throw new Error("Organization unavailable");
+        const pending = await this.collection.countDocuments(
+          {
+            organizationId: input.organizationId,
+            status: "pending",
+            expiresAt: { $gt: new Date() },
+          },
+          { session },
+        );
+        const policy = await this.database
+          .collection(organizationsCollectionName)
+          .findOne(
+            { _id: new ObjectId(input.organizationId) },
+            { session, projection: { maximumInvitations: 1 } },
+          );
+        if (pending >= (policy?.maximumInvitations ?? 25))
+          throw new OrganizationCapacityError();
+        await this.collection.insertOne(
+          {
+            ...document,
+            ...(input.intendedUserId
+              ? { notice: pendingNotice(input.updatedAt.getTime()) }
+              : {}),
+          },
+          { session },
+        );
+      }),
+    );
     return toInvitation(document);
   }
 
@@ -56,6 +103,12 @@ export class InvitationMongoRepository {
     const document = await this.collection.findOne({
       tokenDigest: input.tokenDigest,
     });
+    return document ? toInvitation(document) : null;
+  }
+
+  async findById(id: string) {
+    if (!ObjectId.isValid(id)) return null;
+    const document = await this.collection.findOne({ _id: new ObjectId(id) });
     return document ? toInvitation(document) : null;
   }
 
@@ -101,6 +154,9 @@ export class InvitationMongoRepository {
         $set: {
           tokenDigest: invitation.tokenDigest,
           status: "pending",
+          ...(invitation.intendedUserId
+            ? { notice: pendingNotice(invitation.updatedAt.getTime()) }
+            : {}),
           expiresAt: invitation.expiresAt,
           updatedAt: invitation.updatedAt,
         },
@@ -129,6 +185,8 @@ function toInvitation(document: InvitationDocument): OrganizationInvitation {
   const invitation = createOrganizationInvitation({
     id: document._id.toHexString(),
     organizationId: document.organizationId,
+    intendedUserId: document.intendedUserId,
+    adultPolicy: document.adultPolicy,
     email: document.email,
     roles: document.roles,
     tokenDigest: document.tokenDigest,

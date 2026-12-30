@@ -46,7 +46,13 @@ test("institution authoring writes do not execute without a session", async ({
 
 test("institution report export attempts require authentication", async ({
   page,
+  browserName,
 }) => {
+  // WebKit needs Clerk's development browser initialized before a cross-site handshake.
+  if (browserName === "webkit") {
+    await page.goto("/sign-in");
+    await expect(page.getByLabel("Email address")).toBeVisible();
+  }
   await page.goto("/institution/reports?organizationId=org-1");
   await expect(page).toHaveURL(/\/sign-in\?redirect_url=/);
 });

@@ -44,12 +44,12 @@ export default async function AcceptStaffInvitationPage(
       {!actor ? (
         <div className="rounded-xl border border-border bg-card p-5">
           <p className="text-sm">
-            Sign in with the identity that received the invitation, then reopen
-            your invitation link.
+            Sign in with the identity that received the invitation, then return
+            to your invitation.
           </p>
           <Link
             className={`${buttonVariants()} mt-4 inline-flex`}
-            href="/admin/sign-in"
+            href={`/admin/sign-in?redirect_url=${encodeURIComponent(`/admin/invitations/accept?token=${encodeURIComponent(token)}`)}`}
           >
             Staff sign-in
           </Link>
@@ -66,6 +66,10 @@ export default async function AcceptStaffInvitationPage(
         >
           <input name="returnTo" type="hidden" value="/admin" />
           <input name="token" type="hidden" value={token} />
+          <label>
+            <input name="adult" type="checkbox" value="yes" required /> I am at
+            least 18 years old.
+          </label>
           <p className="text-sm">
             Signed in as internal user {actor.userId}. Your verified primary
             email must match the invitation&apos;s intended recipient and you

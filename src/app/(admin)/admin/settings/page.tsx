@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { PageHeading } from "@/components/vocaclin/page-heading";
 import { AdminAccessState } from "@/features/admin/components/admin-access-state";
 import { AdminFeedback } from "@/features/admin/components/admin-feedback";
@@ -13,6 +15,12 @@ import {
   labelize,
   statusTone,
 } from "@/features/admin/components/admin-ui";
+import { RecoveryForm } from "@/features/admin/components/recovery-form";
+import {
+  confirmFallback,
+  recoverDelivery,
+} from "@/server/actions/admin/delivery-recovery";
+import { reviewJob } from "@/server/actions/admin/job-recovery";
 import {
   addWorkItemNoteAction,
   applySettingChangeAction,
@@ -30,8 +38,14 @@ import {
   setChangeRequestStatusAction,
   submitProcedureAction,
 } from "@/server/actions/admin/operations-actions";
+import { runReminderEvaluation } from "@/server/actions/admin/reminders";
+import {
+  failedJobs,
+  pendingChecks,
+} from "@/server/application/composition/job-recovery";
 import { getPlatformOperationsRuntime } from "@/server/application/composition/platform-operations";
 import { evaluateCurrentStaffAccess } from "@/server/application/composition/staff-access";
+import type { Delivery } from "@/server/infrastructure/integrations/email/send-email";
 import {
   platformSettingDescriptions,
   platformSettingKeys,
@@ -88,6 +102,65 @@ export default async function AdminSettingsPage(
     ]);
   const effective = resolveEffectiveSettings(settingsEntries);
   const returnTo = "/admin/settings";
+  const operatorId = context.outcome.actor.userId;
+  const failures = has("delivery.inspect")
+    ? await failedJobs(runtime.database)
+    : [];
+  const checks = has("audit.corrective.verify")
+    ? await pendingChecks(runtime.database)
+    : [];
+  const fallbacks =
+    has("delivery.recover") || has("audit.corrective.verify")
+      ? await runtime.database
+          .collection<{
+            _id: string;
+            mandatoryDelivery: {
+              type: string;
+              state: string;
+              recordedBy?: string;
+            };
+          }>("vc_operational_work_items")
+          .find(
+            {
+              "mandatoryDelivery.state": has("delivery.recover")
+                ? "pending"
+                : "recorded",
+            },
+            {
+              projection: {
+                "mandatoryDelivery.type": 1,
+                "mandatoryDelivery.state": 1,
+                "mandatoryDelivery.recordedBy": 1,
+              },
+            },
+          )
+          .limit(50)
+          .toArray()
+      : [];
+  const deliveries = has("delivery.inspect")
+    ? await runtime.database
+        .collection<Delivery>("vc_transactional_email")
+        .find(
+          {
+            status: {
+              $in: ["pending", "uncertain", "failed", "retry", "accepted"],
+            },
+          },
+          {
+            projection: {
+              _id: 1,
+              category: 1,
+              status: 1,
+              attempts: 1,
+              createdAt: 1,
+              updatedAt: 1,
+            },
+          },
+        )
+        .sort({ updatedAt: -1 })
+        .limit(50)
+        .toArray()
+    : [];
 
   return (
     <AdminShell
@@ -105,6 +178,140 @@ export default async function AdminSettingsPage(
       <AdminFeedback searchParams={searchParams} />
 
       <div className="grid gap-6">
+        {fallbacks.length > 0 && (
+          <AdminSection title="Mandatory notification follow-up">
+            {fallbacks.map(({ _id, mandatoryDelivery: delivery }) => (
+              <form key={_id} action={confirmFallback} className="grid gap-2">
+                <p>
+                  {delivery.type} · {_id}
+                </p>
+                <input type="hidden" name="id" value={_id} />
+                <Input
+                  name="evidence"
+                  aria-label="Manual communication evidence"
+                  maxLength={300}
+                  required
+                />
+                <Button
+                  type="submit"
+                  name="operation"
+                  value={delivery.state === "pending" ? "record" : "verify"}
+                >
+                  {delivery.state === "pending"
+                    ? "Record manual contact"
+                    : "Verify contact independently"}
+                </Button>
+              </form>
+            ))}
+          </AdminSection>
+        )}
+        {(has("delivery.inspect") || has("audit.corrective.verify")) && (
+          <AdminSection title="Recovery and independent verification">
+            {!failures.length && !checks.length && (
+              <AdminEmpty>No failed work or pending checks.</AdminEmpty>
+            )}
+            {[...failures, ...checks].map((item) => {
+              const verify = "actor" in item;
+              return (
+                <div
+                  key={item.source + item.id + item.failure}
+                  className="grid gap-2"
+                >
+                  <p>
+                    {item.source} · {item.id} ·{" "}
+                    {verify ? "Awaiting independent verification" : "Exhausted"}
+                  </p>
+                  {(verify
+                    ? item.actor !== operatorId
+                    : has("delivery.recover")) && (
+                    <form action={reviewJob} className="flex flex-wrap gap-2">
+                      <input type="hidden" name="source" value={item.source} />
+                      <input type="hidden" name="id" value={item.id} />
+                      <input
+                        type="hidden"
+                        name="failure"
+                        value={item.failure}
+                      />
+                      <Input
+                        aria-label="Recovery evidence"
+                        name="reason"
+                        required
+                        maxLength={500}
+                      />
+                      <Button
+                        type="submit"
+                        name="decision"
+                        value={verify ? "verify" : "retry"}
+                      >
+                        {verify ? "Verify recovery" : "Requeue work"}
+                      </Button>
+                    </form>
+                  )}
+                </div>
+              );
+            })}
+          </AdminSection>
+        )}
+        {has("delivery.inspect") && (
+          <AdminSection title="Transactional email review">
+            {!deliveries.length && (
+              <AdminEmpty>No deliveries awaiting review.</AdminEmpty>
+            )}
+            {deliveries.map((item) => (
+              <article key={item._id} className="grid gap-2 rounded border p-4">
+                <p>
+                  {item.category} · {item.status} · {item.attempts} attempts ·{" "}
+                  {formatDateTime(item.updatedAt ?? item.createdAt)}
+                </p>
+                <p className="break-all text-xs">{item._id}</p>
+                {has("delivery.recover") && (
+                  <form action={recoverDelivery} className="grid gap-2">
+                    <input name="id" type="hidden" value={item._id} />
+                    <label htmlFor={item._id}>
+                      Provider evidence reference
+                      <input
+                        id={item._id}
+                        name="evidence"
+                        required
+                        maxLength={300}
+                        className="block w-full rounded border bg-background p-2"
+                      />
+                    </label>
+                    <div className="flex flex-wrap gap-3">
+                      {["pending", "uncertain"].includes(item.status) && (
+                        <button type="submit" name="decision" value="accepted">
+                          Confirm acceptance
+                        </button>
+                      )}
+                      {["pending", "uncertain", "accepted"].includes(
+                        item.status,
+                      ) && (
+                        <>
+                          <button
+                            type="submit"
+                            name="decision"
+                            value="delivered"
+                          >
+                            Confirm delivery
+                          </button>
+                          <button type="submit" name="decision" value="failed">
+                            Confirm failure
+                          </button>
+                        </>
+                      )}
+                      {["failed", "retry"].includes(item.status) &&
+                        item.attempts < 5 && (
+                          <button type="submit" name="decision" value="retry">
+                            Retry after revalidation
+                          </button>
+                        )}
+                    </div>
+                  </form>
+                )}
+              </article>
+            ))}
+          </AdminSection>
+        )}
         <AdminSection
           description="Approved editable operational settings only. MFA requirements, session limits, permission definitions, legal policies, approval requirements, secrets, entitlements and retention policies are never editable here."
           title="Operational configuration"
@@ -396,6 +603,51 @@ export default async function AdminSettingsPage(
           ) : null}
         </AdminSection>
 
+        <RecoveryForm capabilities={capabilities} />
+        {(has("reminders.assignment") || has("reminders.privileged")) && (
+          <AdminSection title="Reminder evaluation">
+            {has("reminders.assignment") && (
+              <form action={runReminderEvaluation} className="grid gap-3">
+                <input type="hidden" name="operation" value="assignment" />
+                <label>
+                  Institution ID
+                  <input
+                    required
+                    name="organizationId"
+                    className="rounded border p-2"
+                  />
+                </label>
+                <label>
+                  Assignment ID
+                  <input
+                    required
+                    name="resourceId"
+                    className="rounded border p-2"
+                  />
+                </label>
+                <button type="submit" className="button button-primary">
+                  Evaluate assignment reminders
+                </button>
+              </form>
+            )}
+            {has("reminders.privileged") && (
+              <form action={runReminderEvaluation} className="grid gap-3">
+                <input type="hidden" name="operation" value="privileged" />
+                <label>
+                  Grant ID
+                  <input
+                    required
+                    name="resourceId"
+                    className="rounded border p-2"
+                  />
+                </label>
+                <button type="submit" className="button button-primary">
+                  Evaluate access reminders
+                </button>
+              </form>
+            )}
+          </AdminSection>
+        )}
         <AdminSection title="Incidents">
           {incidents.length === 0 ? (
             <AdminEmpty>No platform incidents are recorded.</AdminEmpty>

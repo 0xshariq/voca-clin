@@ -1,6 +1,10 @@
+import {
+  noticeSources,
+  pendingNotice,
+} from "@/server/infrastructure/persistence/mongodb/notice-delivery";
 import "server-only";
 
-import type { Db, Document } from "mongodb";
+import type { ClientSession, Db, Document } from "mongodb";
 import type { MongoMigration } from "@/server/infrastructure/persistence/mongodb/migration";
 import type {
   EnforcementDecision,
@@ -11,14 +15,17 @@ import type {
 import type { TrustSafetyRepository } from "../../../ports/trust-safety-repository";
 
 export const trustSafetyReportsCollection = "vc_trust_safety_reports";
-export const trustSafetyCasesCollection = "vc_trust_safety_cases";
+export const trustSafetyCasesCollection = noticeSources.investigation;
 export const trustSafetyDecisionsCollection = "vc_trust_safety_decisions";
-export const trustSafetyAppealsCollection = "vc_trust_safety_appeals";
+export const trustSafetyAppealsCollection = noticeSources.appeal;
 
 type Stored<T> = Document & T & { _id: string };
 
 export class TrustSafetyMongoRepository implements TrustSafetyRepository {
-  constructor(private readonly database: Db) {}
+  constructor(
+    private readonly database: Db,
+    private readonly session?: ClientSession,
+  ) {}
 
   private collection<T>(name: string) {
     return this.database.collection<Stored<T>>(name);
@@ -27,13 +34,13 @@ export class TrustSafetyMongoRepository implements TrustSafetyRepository {
   async insertReport(report: TrustSafetyReport): Promise<void> {
     await this.collection<TrustSafetyReport>(
       trustSafetyReportsCollection,
-    ).insertOne({ ...report, _id: report.id });
+    ).insertOne({ ...report, _id: report.id }, { session: this.session });
   }
 
   async findReportById(id: string): Promise<TrustSafetyReport | null> {
     const document = await this.collection<TrustSafetyReport>(
       trustSafetyReportsCollection,
-    ).findOne({ _id: id });
+    ).findOne({ _id: id }, { session: this.session });
     return document ? toReport(document) : null;
   }
 
@@ -75,7 +82,7 @@ export class TrustSafetyMongoRepository implements TrustSafetyRepository {
   async findCaseById(id: string): Promise<TrustSafetyCase | null> {
     const document = await this.collection<TrustSafetyCase>(
       trustSafetyCasesCollection,
-    ).findOne({ _id: id });
+    ).findOne({ _id: id }, { session: this.session });
     return document ? toCase(document) : null;
   }
 
@@ -101,6 +108,10 @@ export class TrustSafetyMongoRepository implements TrustSafetyRepository {
         $set: {
           status: item.status,
           leadInvestigatorUserId: item.leadInvestigatorUserId,
+          ...(item.leadInvestigatorUserId &&
+          item.history.at(-1)?.kind === "assigned"
+            ? { notice: pendingNotice(item.revision) }
+            : {}),
           closedAt: item.closedAt,
           evidenceReferences: item.evidenceReferences,
           communications: item.communications,
@@ -108,6 +119,7 @@ export class TrustSafetyMongoRepository implements TrustSafetyRepository {
           revision: item.revision,
         },
       },
+      { session: this.session },
     );
     return result.matchedCount === 1;
   }
@@ -115,13 +127,13 @@ export class TrustSafetyMongoRepository implements TrustSafetyRepository {
   async insertDecision(decision: EnforcementDecision): Promise<void> {
     await this.collection<EnforcementDecision>(
       trustSafetyDecisionsCollection,
-    ).insertOne({ ...decision, _id: decision.id });
+    ).insertOne({ ...decision, _id: decision.id }, { session: this.session });
   }
 
   async findDecisionById(id: string): Promise<EnforcementDecision | null> {
     const document = await this.collection<EnforcementDecision>(
       trustSafetyDecisionsCollection,
-    ).findOne({ _id: id });
+    ).findOne({ _id: id }, { session: this.session });
     return document ? toDecision(document) : null;
   }
 
@@ -135,16 +147,91 @@ export class TrustSafetyMongoRepository implements TrustSafetyRepository {
     return documents.map(toDecision);
   }
 
+  async reportsFor(
+    reporterUserId: string,
+    reporterOrganizationId: string | null,
+    supervisor: boolean,
+  ) {
+    return this.collection<TrustSafetyReport>(trustSafetyReportsCollection)
+      .find({
+        reporterOrganizationId,
+        ...(supervisor && reporterOrganizationId ? {} : { reporterUserId }),
+      })
+      .sort({ createdAt: -1 })
+      .toArray();
+  }
+
+  async decisionsFor(
+    subjectReference: string,
+    institution: boolean,
+    now: Date,
+  ) {
+    const decisions = await this.collection<EnforcementDecision>(
+      trustSafetyDecisionsCollection,
+    )
+      .find({
+        $or: [
+          {
+            subjectReference,
+            operation: { $ne: "examination_attempt_invalidation" },
+          },
+          {
+            affectedLearnerId: subjectReference,
+            operation: "examination_attempt_invalidation",
+          },
+        ],
+        availableToAffectedPartyAt: { $lte: now },
+        operation: {
+          $in: institution
+            ? ["organization_suspension", "organization_restoration"]
+            : [
+                "account_suspension",
+                "account_restoration",
+                "examination_attempt_invalidation",
+                "formal_warning",
+              ],
+        },
+      })
+      .sort({ decidedAt: -1 })
+      .toArray();
+    const appeals = await this.collection<TrustSafetyAppeal>(
+      trustSafetyAppealsCollection,
+    )
+      .find({
+        filedByReference: subjectReference,
+        filedByKind: institution ? "institution_representative" : "learner",
+        decisionId: { $in: decisions.map((item) => item.id) },
+      })
+      .toArray();
+    return decisions.map((decision) => ({
+      decision,
+      appeal: appeals.find((item) => item.decisionId === decision.id),
+    }));
+  }
+
   async insertAppeal(appeal: TrustSafetyAppeal): Promise<void> {
+    const collection = this.collection<TrustSafetyAppeal>(
+      trustSafetyAppealsCollection,
+    );
+    if (
+      await collection.findOne(
+        { decisionId: appeal.decisionId },
+        { session: this.session },
+      )
+    )
+      throw new Error("An appeal already exists.");
+    await this.database
+      .collection<{ _id: string }>("vc_trust_safety_appeal_claims")
+      .insertOne({ _id: appeal.decisionId }, { session: this.session });
     await this.collection<TrustSafetyAppeal>(
       trustSafetyAppealsCollection,
-    ).insertOne({ ...appeal, _id: appeal.id });
+    ).insertOne({ ...appeal, _id: appeal.id }, { session: this.session });
   }
 
   async findAppealById(id: string): Promise<TrustSafetyAppeal | null> {
     const document = await this.collection<TrustSafetyAppeal>(
       trustSafetyAppealsCollection,
-    ).findOne({ _id: id });
+    ).findOne({ _id: id }, { session: this.session });
     return document ? toAppeal(document) : null;
   }
 
@@ -170,6 +257,9 @@ export class TrustSafetyMongoRepository implements TrustSafetyRepository {
         $set: {
           status: appeal.status,
           outcome: appeal.outcome,
+          ...(appeal.status === "decided"
+            ? { notice: pendingNotice(appeal.revision) }
+            : {}),
           outcomeExplanation: appeal.outcomeExplanation,
           decidedByUserId: appeal.decidedByUserId,
           decidedAt: appeal.decidedAt,
@@ -177,6 +267,7 @@ export class TrustSafetyMongoRepository implements TrustSafetyRepository {
           revision: appeal.revision,
         },
       },
+      { session: this.session },
     );
     return result.matchedCount === 1;
   }
@@ -224,6 +315,7 @@ function toDecision(
     id: document._id,
     caseId: document.caseId,
     operation: document.operation,
+    affectedLearnerId: document.affectedLearnerId,
     subjectReference: document.subjectReference,
     rationale: document.rationale,
     remedy: document.remedy ?? null,
@@ -243,6 +335,7 @@ function toAppeal(document: Stored<TrustSafetyAppeal>): TrustSafetyAppeal {
     filedByKind: document.filedByKind,
     filedByReference: document.filedByReference,
     authenticatedAppellantId: document.authenticatedAppellantId,
+    representativeUserId: document.representativeUserId,
     filedAt: document.filedAt,
     windowExpiresAt: document.windowExpiresAt,
     status: document.status,

@@ -116,7 +116,7 @@ async function main() {
         });
         await expect(page.locator("form").first()).toHaveAttribute(
           "method",
-          "post",
+          /^post$/i,
         );
         await page.getByLabel("Bank name").fill("Test bank");
         const buckets = test.database.collection<{
@@ -177,7 +177,6 @@ async function main() {
           page.getByText("Choose a response", { exact: true }),
         ).toBeVisible({ timeout: 90000 });
         await page.getByText("Build an assessment").click();
-        await page.waitForLoadState("networkidle");
         await expect(
           page.getByRole("button", { name: "Activate privately" }),
         ).toBeEnabled({ timeout: 90000 });
@@ -191,7 +190,6 @@ async function main() {
         await click("Test bank · Choose a response");
         await click("Activate privately");
         await page.getByText("Edit private assessment").click();
-        await page.waitForLoadState("networkidle");
         await expect(
           page.getByRole("button", { name: "Activate privately" }),
         ).toBeEnabled({ timeout: 90000 });
@@ -202,13 +200,14 @@ async function main() {
         await expect(
           page.getByRole("heading", { name: "Edited assessment" }),
         ).toBeVisible({ timeout: 90000 });
-        await page.waitForLoadState("networkidle");
         await click("Start attempt");
         await expect(page.getByText("Choose a response")).toBeVisible({
           timeout: 90000,
         });
-        await page.waitForLoadState("networkidle");
         const starts = test.database.collection("examination_start_requests");
+        await expect
+          .poll(() => starts.countDocuments(), { timeout: 90000 })
+          .toBe(1);
         const receipt = await starts.findOne();
         expect(receipt).toBeTruthy();
         await page.goto("/learn/assessments");
@@ -246,7 +245,9 @@ async function main() {
         await page.setViewportSize({ width: 390, height: 844 });
         await page.reload();
         await expect(page.getByRole("radio", { name: "Alpha" })).toBeChecked();
-        await page.waitForLoadState("networkidle");
+        await expect(page.getByRole("radio", { name: "Alpha" })).toBeChecked({
+          timeout: 90000,
+        });
         // Lose only the reply, after the real server has committed the write.
         await page.evaluate(() => {
           const original = window.fetch;
@@ -271,7 +272,6 @@ async function main() {
         });
         await page.reload();
         await expect(page.getByRole("radio", { name: "Alpha" })).toBeChecked();
-        await page.waitForLoadState("networkidle");
         await page.context().setOffline(true);
         await expect(page.getByText(/Offline\. Unsaved/)).toBeVisible();
         await page.context().setOffline(false);

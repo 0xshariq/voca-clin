@@ -14,6 +14,7 @@ export const staffInvitationMaxLifetimeMs = 14 * 24 * 60 * 60 * 1000;
 
 export type StaffInvitation = Readonly<{
   id: string;
+  intendedUserId?: string;
   intendedEmail: string;
   roles: readonly StaffRole[];
   status: StaffInvitationStatus;
@@ -48,6 +49,7 @@ export class StaffInvitationInvariantError extends Error {
 export function createStaffInvitation(
   input: Readonly<{
     id: string;
+    intendedUserId?: string;
     intendedEmail: string;
     roles: readonly StaffRole[];
     reason: string;
@@ -112,6 +114,7 @@ export function createStaffInvitation(
 
   return Object.freeze({
     id: input.id,
+    intendedUserId: input.intendedUserId,
     intendedEmail: email,
     roles: Object.freeze(uniqueRoles),
     status: "pending" as const,
@@ -181,6 +184,14 @@ export function acceptStaffInvitation(
     verifiedEmail: string;
   }>,
 ): StaffInvitation {
+  if (
+    invitation.intendedUserId &&
+    invitation.intendedUserId !== input.acceptedByUserId
+  ) {
+    throw new StaffInvitationInvariantError(
+      "The intended staff identity does not match.",
+    );
+  }
   const acceptance = evaluateStaffInvitationAcceptance(invitation, {
     now: input.at,
     verifiedEmail: input.verifiedEmail,

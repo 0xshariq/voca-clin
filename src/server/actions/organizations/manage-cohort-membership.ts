@@ -72,17 +72,19 @@ export async function manageCohortMembershipAction(
   let removed: boolean | null = null;
   try {
     if (operation === "add") {
-      await runtime.cohortMemberships.add(
-        createCohortMembership({
+      await runtime.cohortMemberships.add({
+        ...createCohortMembership({
           id: runtime.newId(),
           organizationId: orgId,
           cohortId: cohort,
           userId: user,
           at: new Date(),
         }),
-      );
+        actorUserId: actor.userId,
+      });
     } else {
       removed = await runtime.cohortMemberships.remove({
+        actorUserId: actor.userId,
         organizationId: orgId,
         cohortId: cohort,
         userId: user,
@@ -106,23 +108,7 @@ export async function manageCohortMembershipAction(
           : "Learner left assignment-targeted cohort",
     });
   } catch {
-    // Provisioning is idempotent and is reconciled by the next assignment or membership change.
-  }
-  try {
-    await runtime.audit.record({
-      actorUserId: actor.userId,
-      organizationId: orgId,
-      action:
-        operation === "add"
-          ? "organization.cohort.member_added"
-          : "organization.cohort.member_removed",
-      resourceType: "organization-cohort",
-      resourceId: cohort,
-      outcome: "success",
-      reason: `${operation === "add" ? "Added" : "Removed"} learner=${user}`,
-    });
-  } catch {
-    // Membership change remains completed when audit storage is unavailable.
+    // The transaction already recorded durable reconciliation work.
   }
   revalidatePath("/institution/cohorts");
   revalidatePath("/institution/reports");

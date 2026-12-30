@@ -41,8 +41,8 @@ export default async function NewOrganizationPage({
         <PageHeading
           className="max-w-2xl"
           eyebrow="Institution workspace"
-          title="Create your organization"
-          description="Start with an organization profile. You can manage members and learning groups after setup."
+          title="Apply for an institution workspace"
+          description="Your workspace becomes available after independent pilot approval."
         />
         <section aria-label="Organization details" className="w-full max-w-2xl">
           <OrganizationForm

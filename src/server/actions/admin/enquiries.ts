@@ -2,6 +2,7 @@
 import { getPlatformOperationsRuntime } from "../../application/composition/platform-operations";
 import { ApplicationError } from "../../application/errors/application-error";
 import { applicationErrorCodes } from "../../application/errors/error-code";
+import { dispatchNotice } from "../../application/notifications/events";
 import {
   assignWorkItem,
   changeWorkItemStatus,
@@ -98,6 +99,8 @@ export async function updateEnquiry(form: FormData) {
           applicationErrorCodes.conflict,
           "Enquiry changed",
         );
+      if (action === "assign") await dispatchNotice("queue", item.id);
+      else if (note) await dispatchNotice("enquiry", item.id);
       return "Enquiry updated.";
     },
   });

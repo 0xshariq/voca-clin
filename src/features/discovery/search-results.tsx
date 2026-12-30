@@ -1,8 +1,12 @@
 import Link from "next/link";
-
 import { Button } from "@/components/vocaclin/button";
 import { Input } from "@/components/vocaclin/input";
+import { getCurrentLearner } from "@/server/application/auth/current-learner";
 import { searchPublicDiscovery } from "@/server/application/composition/discovery";
+import {
+  limitPublicRequest,
+  limitRequest,
+} from "@/server/application/request-limits";
 
 export async function SearchResults({
   path,
@@ -16,10 +20,17 @@ export async function SearchResults({
   const page = Number(params.page ?? 1);
   const invalid =
     query.length > 100 || !Number.isInteger(page) || page < 1 || page > 50;
-  const result =
-    query && !invalid
-      ? await searchPublicDiscovery(query, page).catch(() => null)
-      : null;
+  async function search() {
+    const learner = await getCurrentLearner();
+    if (learner) await limitRequest("search", learner.actor.userId);
+    else await limitPublicRequest("publicSearch");
+    return searchPublicDiscovery(
+      query,
+      page,
+      path === "/learn/search" && !!learner,
+    );
+  }
+  const result = query && !invalid ? await search().catch(() => null) : null;
   const link = (page: number) =>
     `${path}?${new URLSearchParams({ q: query, page: String(page) })}`;
   return (

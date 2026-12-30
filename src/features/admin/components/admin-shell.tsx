@@ -8,6 +8,7 @@ import {
   isAdminNavigationActive,
   visibleAdminNavigation,
 } from "./admin-navigation";
+import { QueueRefresh } from "./queue-refresh";
 import { SessionActivityWarning } from "./session-activity-warning";
 
 type AdminShellProps = Readonly<{
@@ -67,6 +68,13 @@ export function AdminShell({
       <a className="skip-link" href="#main-content">
         Skip to content
       </a>
+      {["/admin/approvals", "/admin/settings", "/admin/enquiries"].includes(
+        activePath,
+      ) && (
+        <QueueRefresh
+          interval={activePath === "/admin/enquiries" ? 60000 : 30000}
+        />
+      )}
       <header className="sticky top-0 z-10 flex min-h-16 items-center justify-between border-b border-border bg-card px-4 lg:hidden">
         <AppBrand />
         <ExperienceTools />

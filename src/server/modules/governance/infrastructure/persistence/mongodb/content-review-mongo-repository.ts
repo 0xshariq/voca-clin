@@ -18,9 +18,11 @@ export const contentReviewsCollectionName = "governance_content_reviews";
 
 type ContentReviewDocument = Document & {
   _id: ObjectId;
+  qualification?: ContentReview["qualification"];
   contentId: string;
   version: ContentReview["version"];
   startedByUserId: string;
+  assignedReviewerId?: string;
   decision: ContentReview["decision"];
   reviewerUserId: string | null;
   decisionReason: string | null;
@@ -45,6 +47,7 @@ export class ContentReviewMongoRepository implements ContentReviewRepository {
         contentId: review.contentId,
         version: review.version,
         startedByUserId: review.startedByUserId,
+        assignedReviewerId: review.assignedReviewerId,
         decision: review.decision,
         reviewerUserId: review.reviewerUserId,
         decisionReason: review.decisionReason,
@@ -92,6 +95,7 @@ export class ContentReviewMongoRepository implements ContentReviewRepository {
       { _id: new ObjectId(review.id), decision: expectedDecision },
       {
         $set: {
+          qualification: review.qualification,
           decision: review.decision,
           reviewerUserId: review.reviewerUserId,
           decisionReason: review.decisionReason,
@@ -117,13 +121,17 @@ function toContentReview(document: ContentReviewDocument): ContentReview {
     contentId: document.contentId,
     version: document.version,
     startedByUserId: document.startedByUserId,
+    assignedReviewerId: document.assignedReviewerId,
     startedAt: document.startedAt,
   });
   if (document.decision === "pending") return review;
-  return decideContentReview(review, {
-    decision: document.decision,
-    reviewerUserId: document.reviewerUserId ?? "",
-    reason: document.decisionReason ?? "",
-    decidedAt: document.decidedAt ?? new Date(Number.NaN),
-  });
+  return {
+    ...decideContentReview(review, {
+      decision: document.decision,
+      reviewerUserId: document.reviewerUserId ?? "",
+      reason: document.decisionReason ?? "",
+      decidedAt: document.decidedAt ?? new Date(Number.NaN),
+    }),
+    qualification: document.qualification,
+  };
 }

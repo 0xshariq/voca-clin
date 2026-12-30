@@ -1,3 +1,4 @@
+import { requireCapacity } from "@/server/infrastructure/persistence/mongodb/resource-capacity";
 import "server-only";
 
 import { type Collection, type Db, type Document, ObjectId } from "mongodb";
@@ -38,7 +39,14 @@ type AssignmentDocument = Document & {
 
 export class AssignmentMongoRepository implements AssignmentRepository {
   private readonly collection: Collection<AssignmentDocument>;
-  constructor(private readonly database: Db) {
+  constructor(
+    private readonly database: Db,
+    private readonly onChange?: (
+      assignment: OrganizationAssignment,
+      previous: OrganizationAssignment,
+      session: import("mongodb").ClientSession,
+    ) => Promise<void>,
+  ) {
     this.collection = database.collection(
       organizationAssignmentsCollectionName,
     );
@@ -50,6 +58,18 @@ export class AssignmentMongoRepository implements AssignmentRepository {
     try {
       await session.withTransaction(async () => {
         await this.validateTargets(assignment, session);
+        if (assignment.status === "published")
+          await requireCapacity(
+            this.database,
+            session,
+            { kind: "institution", id: assignment.organizationId },
+            "assignments",
+            organizationAssignmentsCollectionName,
+            {
+              organizationId: assignment.organizationId,
+              status: { $in: ["published", "active"] },
+            },
+          );
         await this.collection.insertOne(toDocument(assignment), { session });
       });
     } finally {
@@ -119,6 +139,23 @@ export class AssignmentMongoRepository implements AssignmentRepository {
           // Legacy active records are still published; allow in-place updates.
           delete filter.status;
         }
+        const previous = await this.collection.findOne(filter, { session });
+        if (
+          previous &&
+          assignment.status === "published" &&
+          previous.status === "draft"
+        )
+          await requireCapacity(
+            this.database,
+            session,
+            { kind: "institution", id: assignment.organizationId },
+            "assignments",
+            organizationAssignmentsCollectionName,
+            {
+              organizationId: assignment.organizationId,
+              status: { $in: ["published", "active"] },
+            },
+          );
         const result = await this.collection.updateOne(
           filter,
           {
@@ -142,6 +179,8 @@ export class AssignmentMongoRepository implements AssignmentRepository {
           { session },
         );
         modified = result.modifiedCount === 1;
+        if (modified && previous && this.onChange)
+          await this.onChange(assignment, toAssignment(previous), session);
       });
       return modified;
     } finally {

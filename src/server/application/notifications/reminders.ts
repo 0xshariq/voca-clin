@@ -71,6 +71,7 @@ export function privilegedReminder(input: {
       at,
       actorUserId: grant.recipientUserId,
       category: grant.category,
+      target: grant.target,
       operation: "view",
       caseStatus: input.caseStatus,
     }).allowed

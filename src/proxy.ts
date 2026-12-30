@@ -18,13 +18,18 @@ export default clerkMiddleware(
     }
 
     if (
+      isWithinRoute(pathname, "/account/appeals") ||
       isWithinRoute(pathname, "/learn") ||
       (isWithinRoute(pathname, "/institution") && !isInvitationAcceptance)
     ) {
       await auth.protect();
     }
   },
-  { signInUrl: "/sign-in" },
+  (request) => ({
+    signInUrl: isWithinRoute(request.nextUrl.pathname, "/admin")
+      ? "/admin/sign-in"
+      : "/sign-in",
+  }),
 );
 
 export const config = {

@@ -34,3 +34,45 @@ Coverage maps the approved automatic-only boundary; it must not imply human eval
 - `pnpm test:database evaluation` runs `database-integration/evaluation/evaluation-repositories.test.ts` against a disposable transaction-capable MongoDB database. Cover learner/attempt isolation, create replay, append-only correction history, audit records and concurrent creation. Do not run `db:migrate:phase11` against a shared or production database; no migration is authorized by the Phase 11 scope decision.
 - `pnpm test:e2e` adds signed-out protection for `/learn/assessments/results/[attemptId]` to `e2e/learner/examination-attempt-and-resume.spec.ts`.
 - `node --conditions=react-server --import tsx tests/helpers/examination-browser.ts` covers the authenticated synthetic learner journey, including active attempt-history navigation back to the player, and responsive result detail against disposable MongoDB. It does not exercise real Clerk sign-in or any institution/staff permission path. Use only test data and the existing local Chromium harness.
+
+## Phase 15
+
+Run pnpm test:api for Route Handler contracts. The webhook suite verifies synthetic signatures, replay, throttling and oversized requests. The notification suite checks anonymous denial and private projections. Playwright defines desktop Chromium, Firefox and WebKit plus mobile Chromium and WebKit. Authenticated journeys require isolated Clerk identities and approved MFA.
+
+## Phase 15 verification
+
+Run pnpm test for onboarding, reviewer, rights and provider tests. Run pnpm test:api for webhook, notification and privacy download contracts. Use a disposable transaction-capable loopback replica set and pnpm test:database --testTimeout=90000 for the MongoDB suites. Each suite uses isolated synthetic data. The new tests cover authoring, exam staging, role checks, appeal ownership, duplicate submissions, grant renewal, shared pilot capacity, notification claims and email limits. Provider tests use a mocked transport.
+
+Run pnpm test:e2e --project=chromium --project=mobile-chromium --workers=2 --timeout=90000 for public and signed-out checks. The full matrix also requires Firefox and WebKit host libraries. The new phase15-protected-routes.spec.ts checks seven private entry points. Authenticated owner testing is separate.
+
+The Phase 14B sender and recipient checks use phase14b-bound-email.test.ts and phase15-email.test.ts. The outbox tests cover atomic cohort changes, superseded assignment revisions and delivery leases. Use the disposable replica set for the database configuration. Never enable live email for tests.
+
+Phase 15 coverage includes profile-update-schema.test.ts for optional values and timezone validation, phase15-catalogue.test.ts for draft integrity, phase15-capacity.test.ts for concurrent ownership and sliding-window enforcement, and examinations/lifecycle.test.ts for authoring and response limits. Verification pending.
+
+Check the identity deletion transaction for one reconciliation task, revoked access and repeated events. Verify the exam approval policy against independent requester and approver capabilities.
+
+Phase 15 capacity approval and overrides require an independent decision and preserve existing records after reductions. Use phase15-capacity.test.ts and the organization and sponsorship suites. Verify the reader projection and private cache headers in api-contract/notifications.test.ts.
+
+The governance/phase15-authoring.test.ts suite checks structured draft validation and protected keys. The CAA review flow uses /admin/content/new and /admin/content/[versionId].
+
+The phase15-support.test.ts database suite verifies rollback of owner-module enforcement, denied restoration of a deactivated identity, and isolated visibility of invalidated attempts.
+
+The examination engine database tests cover parked deadline requeue. Review the Q69 matrix for recovery permissions and single-target controls.
+
+The examination engine database tests cover the single-use allowance, preserved original submission and replacement link.
+
+The privacy export API contract now checks optional profile projections. The identity deletion suite checks the shared account closure workflow.
+
+The [Phase 15 verification record](../docs/phase-15-acceptance.md) lists the observed counts, environment, browser retries and coverage gaps. The separate design preview lint result does not affect application lint.
+
+The Phase 15 platform suite covers practice staging, author scope and objective keys. The retention and maintenance suite covers legal hold protection, approval-bound data scope, rollback, leases and repeated review tasks.
+
+The 30 December verification passed all 100 browser cases across five projects. See the [verification record](../docs/phase-15-acceptance.md) for commands and the signed-in checklist.
+
+## Final Release 1 regression map
+
+The closure checks cover staff redirects, transactional bootstrap, scoped participation recovery, privacy redaction and category holds, reviewer succession, monitoring thresholds and authenticated worker gates. Use the temporary replica set and the full browser matrix as described in the acceptance record. Signed-in testing requires separate authorized test identities.
+
+The owner bootstrap regression uses a synthetic .env.local and mocked Clerk and MongoDB boundaries. Verify address normalization, process precedence and production isolation without provisioning an account.
+
+The privacy and settings form regression checks the rendered submit controls and the selected recovery decision.

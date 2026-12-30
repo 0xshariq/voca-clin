@@ -1,6 +1,10 @@
+import {
+  noticeSources,
+  pendingNotice,
+} from "@/server/infrastructure/persistence/mongodb/notice-delivery";
 import "server-only";
 
-import type { Db, Document } from "mongodb";
+import type { ClientSession, Db, Document } from "mongodb";
 import type {
   EmergencyAccessGrant,
   PrivilegedAccessGrant,
@@ -8,7 +12,7 @@ import type {
 import type { PrivilegedAccessRepository } from "../../../ports/privileged-access-repository";
 
 export const privilegedAccessGrantsCollection = "vc_privileged_access_grants";
-export const emergencyAccessGrantsCollection = "vc_emergency_access_grants";
+export const emergencyAccessGrantsCollection = noticeSources.emergency;
 
 type PrivilegedGrantDocument = Document &
   PrivilegedAccessGrant & { _id: string };
@@ -17,18 +21,21 @@ type EmergencyGrantDocument = Document & EmergencyAccessGrant & { _id: string };
 export class PrivilegedAccessMongoRepository
   implements PrivilegedAccessRepository
 {
-  constructor(private readonly database: Db) {}
+  constructor(
+    private readonly database: Db,
+    private readonly session?: ClientSession,
+  ) {}
 
   async insertGrant(grant: PrivilegedAccessGrant): Promise<void> {
     await this.database
       .collection<PrivilegedGrantDocument>(privilegedAccessGrantsCollection)
-      .insertOne({ ...grant, _id: grant.id });
+      .insertOne({ ...grant, _id: grant.id }, { session: this.session });
   }
 
   async findGrantById(id: string): Promise<PrivilegedAccessGrant | null> {
     const document = await this.database
       .collection<PrivilegedGrantDocument>(privilegedAccessGrantsCollection)
-      .findOne({ _id: id });
+      .findOne({ _id: id }, { session: this.session });
     return document ? toPrivilegedGrant(document) : null;
   }
 
@@ -58,6 +65,7 @@ export class PrivilegedAccessMongoRepository
             revision: grant.revision,
           },
         },
+        { session: this.session },
       );
     return result.matchedCount === 1;
   }
@@ -65,7 +73,10 @@ export class PrivilegedAccessMongoRepository
   async insertEmergencyGrant(grant: EmergencyAccessGrant): Promise<void> {
     await this.database
       .collection<EmergencyGrantDocument>(emergencyAccessGrantsCollection)
-      .insertOne({ ...grant, _id: grant.id });
+      .insertOne(
+        { ...grant, _id: grant.id, notice: pendingNotice(grant.revision) },
+        { session: this.session },
+      );
   }
 
   async findEmergencyGrantById(
@@ -73,7 +84,7 @@ export class PrivilegedAccessMongoRepository
   ): Promise<EmergencyAccessGrant | null> {
     const document = await this.database
       .collection<EmergencyGrantDocument>(emergencyAccessGrantsCollection)
-      .findOne({ _id: id });
+      .findOne({ _id: id }, { session: this.session });
     return document ? toEmergencyGrant(document) : null;
   }
 
@@ -104,6 +115,7 @@ export class PrivilegedAccessMongoRepository
             revision: grant.revision,
           },
         },
+        { session: this.session },
       );
     return result.matchedCount === 1;
   }
@@ -114,6 +126,7 @@ function toPrivilegedGrant(
 ): PrivilegedAccessGrant {
   return {
     id: document._id,
+    target: document.target,
     category: document.category,
     recipientUserId: document.recipientUserId,
     requestedByUserId: document.requestedByUserId,
@@ -138,6 +151,7 @@ function toEmergencyGrant(
     id: document._id,
     invokerUserId: document.invokerUserId,
     recipientUserId: document.recipientUserId,
+    target: document.target,
     category: document.category,
     caseId: document.caseId ?? null,
     reason: document.reason,

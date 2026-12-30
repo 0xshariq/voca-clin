@@ -14,7 +14,10 @@ import {
 } from "@/server/modules/curriculum";
 import type { Curriculum } from "@/server/modules/curriculum/domain/curriculum/curriculum";
 import type { PublishedContentReference } from "@/server/modules/curriculum/domain/curriculum/published-content-reference";
-import { isContentVersionPublished } from "@/server/modules/governance";
+import {
+  hasRecordedContentRights,
+  isContentVersionPublished,
+} from "@/server/modules/governance";
 import type {
   LearningEnrolment,
   LearningPathCandidate,
@@ -76,7 +79,13 @@ export async function getLearningDeliveryRuntime() {
   };
 
   const isPublishedReference = async (reference: PublishedContentReference) => {
-    return isContentVersionPublished(reference, governanceRuntime);
+    if (!(await isContentVersionPublished(reference, governanceRuntime)))
+      return false;
+    const rights = await governanceRuntime.rights.listForContentVersion(
+      reference.contentId,
+      reference,
+    );
+    return hasRecordedContentRights(rights, reference);
   };
 
   const resolveReference = async (reference: PublishedContentReference) => {
@@ -108,7 +117,15 @@ export async function getLearningDeliveryRuntime() {
     ) {
       return false;
     }
-    return (await Promise.all(references.map(resolve))).every(Boolean);
+    const version = {
+      module: "curriculum",
+      contentId: curriculum.id,
+      versionId: String(curriculum.version),
+    };
+    return (
+      (await isPublishedReference(version)) &&
+      (await Promise.all(references.map(resolve))).every(Boolean)
+    );
   };
 
   const getDeliverableCurriculum = async (
@@ -883,6 +900,7 @@ export async function getLearningDeliveryRuntime() {
       }
       return { attempt, completedEnrolmentId };
     },
+    recoverCompletion: evaluateEnrolmentCompletion,
     reconcileActiveEnrolmentCompletions:
       reconcileActivePersonalEnrolmentCompletions,
     async getLearnerSummary(input: {

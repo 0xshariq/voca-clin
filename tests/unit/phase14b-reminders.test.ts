@@ -60,6 +60,11 @@ it("generates only eligible assignment reminders at the 24-hour boundary", () =>
 it("checks current staff and grant status at the one-hour boundary", () => {
   const grant = {
     id: "grant",
+    target: {
+      learnerUserId: "learner-1",
+      organizationId: null,
+      resourceId: "attempt-1",
+    },
     category: "B" as const,
     status: "active" as const,
     recipientUserId: "staff",

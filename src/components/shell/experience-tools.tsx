@@ -6,6 +6,7 @@ import { acknowledgeNotification } from "@/server/actions/acknowledge-notificati
 import { switchExperience } from "@/server/actions/switch-experience";
 
 type Inbox = {
+  timeZone?: string;
   choices: { id: string; name: string }[];
   staff: boolean;
   destination: string;
@@ -130,6 +131,7 @@ export function ExperienceTools() {
                 {item.deadline && (
                   <time dateTime={item.deadline}>
                     {new Intl.DateTimeFormat("en", {
+                      timeZone: inbox.timeZone,
                       dateStyle: "medium",
                       timeStyle: "short",
                     }).format(new Date(item.deadline))}

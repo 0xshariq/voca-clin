@@ -76,6 +76,14 @@ export default async function AdminStaffGovernancePage(
           ← Back to Staff &amp; Settings
         </Link>
       </p>
+      {has("reviewer_qualifications.manage") && (
+        <Link
+          href="/admin/content/reviewers"
+          className="text-brand-teal hover:underline"
+        >
+          Reviewer qualifications
+        </Link>
+      )}
       <PageHeading
         description="On-demand access reviews of active roles, grants, restrictions and expiration dates. Overdue reviews never automatically revoke valid access; explicit restrictions, revocations and grant expiry apply immediately at evaluation."
         title="Staff governance and access reviews"
@@ -271,7 +279,7 @@ export default async function AdminStaffGovernancePage(
         </AdminSection>
 
         <AdminSection
-          description="Active grants and restrictions across the staff roster. Individual grants always expire and never carry security-sensitive capabilities."
+          description="Active grants and restrictions across the staff roster. Individual grants expire. Reviewer designation requires independent approval and an eligible role."
           title="Grants and restrictions overview"
         >
           {grants.length === 0 && restrictions.length === 0 ? (

@@ -1,5 +1,7 @@
 # Open decisions and implementation gates
 
+The [Phase 15 decisions](decisions/phase-15-release-readiness.md) supersede the historical register below. See Part 5 for external approvals. Product approval covers a controlled adult India pilot, text-first learning, free access, protected authoring, scoped staff access, MongoDB-backed recovery and Zoho integration code. Production credentials, migration execution, live pilot and deployment remain separately gated.
+
 `scope.md` section 25 is authoritative for the complete issue list. This register groups its existing identifiers by gate so a proposal is not mistaken for an approval. Phase 0 does not resolve decisions that require product-owner, Ricoz/company, legal/security, academic or operational owners.
 
 ## Technical/company approval gates
@@ -130,3 +132,19 @@ The product owner approved all 11 work items of `scope.md` §19.2. Decisions Q1�
 **Implementation status (2026-12-27):** Phase 13 is complete at the approved Q1–Q30 boundary, including the review follow-up fixes; verification and completion clarifications are recorded in `scope.md` §19.7 and §27 and in [`decisions/phase-13-institutional-workflows.md`](decisions/phase-13-institutional-workflows.md). Authenticated browser verification of signed-in institution and learner screens remains outstanding (no Clerk test session available) and Playwright browser E2E could not launch its Chromium executable; request-level E2E and unauthenticated agent-browser checks passed. `pnpm db:migrate:phase13` was not run. All gates listed above remain open.
 
 Phase 14B owner amendments and implementation status are recorded in [the integration record](decisions/phase-14b-integrations.md). SPEC-20 delivery, APP-03 infrastructure, APP-05/06 and SPEC-25 scheduling, SPEC-22 contributor intake, SPEC-15 and LEG-05 AI processing, legal retention and persistent migrations remain gated.
+
+The owner approved the reviewer qualification amendment on 2026-12-29. Designation requires an explicit grant for a Platform Owner or Platform Admin. Company verification of actual personnel and evidence remains operational. The owner will conduct local signed-in manual testing after development. See the Phase 15 decision record.
+
+Q45–47, Q50–51, Q59, Q61 and Q67 implementation status is recorded in the Phase 15 decision record. Company confirmation of age assurance, privacy policy, actual reviewer evidence and pilot authorization remain operational gates.
+
+The final owner amendment approves engineering and isolated test work. The Phase 14B record specifies the existing five mailboxes. Sender confirmation, verified production configuration, live tests and the owner’s signed-in acceptance remain separate gates.
+
+The Phase 15 review package is prepared offline. Company review, rights clearance and publication remain open. The owner will run authenticated manual acceptance. See the [Phase 15 record](decisions/phase-15-release-readiness.md) for current engineering status.
+
+See the [acceptance and operations checklist](phase-15-acceptance.md) for current engineering gaps, role tests and the external approval register.
+
+Phase 14B closed at its engineering boundary on 2026-12-29. Signed-in acceptance and intermittent Clerk development redirects are tracked under Phase 15 Q92. External delivery and scheduler activation remain gated.
+
+The 30 December Phase 15 amendment limits the remaining implementation to Release 1 foundations. Company clearance for content and retention, live delivery and scheduling, pilot activation and signed-in acceptance remain separate gates.
+
+The owner restored full Release 1 engineering scope on 30 December 2026. See the [current acceptance record](phase-15-acceptance.md) for evidence, company-controlled prerequisites and manual checks. Scheduling, live mail, production provisioning and infrastructure remain gated.

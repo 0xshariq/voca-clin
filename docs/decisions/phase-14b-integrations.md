@@ -166,7 +166,7 @@ Implement a provider-neutral `EmailProvider` contract so the delivery provider c
 
 Zoho CPaaS is the preferred integration candidate, subject to verification of its supported delivery API, credentials and required configuration.
 
-A dedicated sender such as `notifications@vocaclin.cv` may be considered, but do not assume that this mailbox or sender identity already exists or is authorized.
+A dedicated sender such as `notifications@vocaclin.cv` (superseded by the approved care mailbox) may be considered, but do not assume that this mailbox or sender identity already exists or is authorized.
 
 Do not:
 
@@ -621,3 +621,85 @@ Expired reminders disappear at the deadline while historical events retain their
 On 2026-12-28, pnpm typecheck, pnpm test (88 files, 377 tests), pnpm exec biome check src tests scripts (792 files), pnpm test:e2e --workers=2 --timeout=90000 (19 signed-out checks), pnpm build (74 pages) and git diff --check passed. Browser logs included Clerk development and sign-in hydration warnings. pnpm lint still failed on existing preview assets and Greptile configuration. No authenticated browser checks ran.
 
 The disposable loopback MongoDB 8.0.12 replica set ran pnpm test:database with MONGODB_URI explicitly overridden (22 files, 87 passing). Two more cases were added to tests/database-integration/phase14b-integrations.test.ts for tied approval execution and concurrent enquiry saves. The first targeted run failed because the concurrency fixture lacked the audit chain. Applying auditOversightMigrations in that fixture fixed it. pnpm test:database tests/database-integration/phase14b-integrations.test.ts --testTimeout=90000 passed all five cases. No persistent migration ran. tests/unit/phase14b-review.test.ts covers stale search windows and retryable publication notices. The AI policy tests cover granted consent with and without entitlement. The public browser test checks input limits.
+
+Phase 15 carries the remaining integration work under Q70–71 and Q84–85. Authenticated browser acceptance is tracked under Q92.
+
+## Phase 15 integration follow-up
+
+The Phase 15 branch adds verified Clerk recipient lookup for new invitations and checks intended identity at acceptance. Legacy invitations do not trigger new notices. Assignment updates enqueue a revision-keyed delivery job in the source transaction. Material changes include participation instructions, targeting, deadlines, availability and attempt limits. Delivery uses expiring leases and bounded retries. Shared queue and emergency notices use active staff permissions. The settings screen offers scoped manual reminders with fresh authorization and audit. Active queues refresh on focus and at 30 or 60 seconds, pausing while hidden or editing. Stale institution preferences return to the selector when other memberships exist. The guarded Phase 15 migration adds outbox indexes. Verification pending. Invitation and staff notice recovery and authenticated acceptance remain open.
+
+Discovery now supports a separate signed-in learner audience through the existing exact-version approval workflow. Public search excludes learner projections before pagination. The learner route resolves the current actor before rendering. Discovery does not confer access.
+
+### Source-bound notification delivery
+
+Phase 14B Q71 and Phase 15 Q84–85 use an embedded notice on the owning MongoDB record. Approval requests and decisions, bound invitations, queue creation and handoffs including enquiry assignment, emergency invocation, investigator assignment and appeal decisions persist delivery intent with the source write. The existing actions attempt delivery after commit. A failed attempt leaves the source outcome intact. The worker in src/server/application/notifications/events.ts reloads the source and checks identity, current staff permissions, assignment, invitation binding and applicable deadlines before writing the existing deduplicated in-app notification. Legacy invitations without a binding are excluded. No contact details or invitation tokens are copied into delivery metadata.
+
+src/server/infrastructure/persistence/mongodb/notice-delivery.ts claims due work with a one-minute lease. A newer event replaces the pending intent and invalidates the previous lease. The worker recovers up to 50 records per source, uses bounded delayed retries and retains exhausted failures. The Phase 15 migration adds partial indexes. Recovery requires an authorized caller. Scheduling, manual dead-letter inspection, provider delivery and live migration remain separate gates. Verification pending in tests/database-integration/phase15-outbox.test.ts.
+
+The Phase 14B recovery handler now includes transactional assignment notices. The local worker in scripts/notification-recovery.ts takes one explicit source and checks the same test-only loopback and database naming restrictions as the Phase 15 migration. Each run selects up to 50 due or abandoned jobs and uses the existing lease, eligibility and deduplication logic. The reported count is the number selected. Production invocation and scheduling require separate authorization. Verification pending.
+
+### Verification on 2026-12-28
+
+On phase-15-implementation, pnpm lint checked 818 files. pnpm typecheck, pnpm test (384 passed across 89 files), pnpm test:api (6 passed across two files), pnpm test:database (94 passed across 23 files), pnpm build (74 page generation steps) and git diff --check passed. The database suite used a disposable MongoDB 8.0.12 loopback replica set with isolated test databases. No persistent migration ran.
+
+The Phase 14B review tests cover bounded recovery. pnpm worker:notifications assignment selected zero jobs on an empty isolated database. An initial standalone React import conflict was resolved with a Node worker bootstrap. The phase15-outbox suite exercises leases, retry exhaustion, stale claims and denial counters. The governance and credential integration suites exercise rollback, independent approval and mismatched case targets. The integrity suite covers missing local checkpoints, independent resolution and concurrent checkpoint generation. Earlier failures involved a missing audit fixture migration, an emergency timestamp, a support denial and a concurrent checkpoint race. The final run passed after corrections.
+
+pnpm test:e2e --workers=2 --timeout=90000 --max-failures=3 stopped with 18 passes, three failures and 74 unrun tests. Two Firefox launches lacked host libraries. The Chromium sign-in timeout passed on rerun with pnpm test:e2e --project=chromium --workers=1 --timeout=90000 tests/e2e/learner/progress-and-learning-path.spec.ts. Clerk development and terminal colour warnings appeared. Firefox and WebKit host libraries and authenticated Clerk identities remain outstanding. Full browser acceptance remains open.
+
+### Phase 15 integration follow-up, 2026-12-29
+
+Institution application outcomes now carry a revision-bound delivery intent. The worker verifies the representative's current email binding. Institutional appeals retain the representative ID and check active owner or admin membership before sending a notice. Assignment notifications and reminders recheck assignment access. The enquiry acknowledgement and queue handoff use separate claim predicates on the owning work item. The email adapter is disabled unless both provider and delivery switches are enabled. Current Clerk primary email verification is required for account notifications. Enquiry acknowledgement is limited to the submitted address and contains no enquiry details. A failed provider call cannot undo the original operation. No live delivery or production scheduling was performed. Verification pending.
+
+The 2026-12-29 Phase 15 verification includes the Phase 14B review, reminder, authorization, notification and enquiry suites. The full tests passed 392 unit/module, eight API and 102 database cases. The isolated browser run passed 40 public and signed-out checks across desktop and mobile Chromium. The Phase 15 record lists exact commands and remaining checks. The provider was exercised with mocked responses only. Authenticated switching, real recipient delivery and failure reconciliation remain unverified.
+
+## Final owner amendment, 2026-12-29
+
+The corrected Section 4 supersedes the earlier proposed sender. The five existing company mailboxes are the only allocation. Zoho CPaaS uses the verified regional endpoint and server-only credentials. Live delivery requires separate authorization, a confirmed sender and a monitored reply mailbox. The technology lead coordinates verification and controlled live testing. Operations monitors the support mailbox. Clerk retains authentication email delivery.
+
+| Configuration | Approved value |
+| --- | --- |
+| Sending domain | vocaclin.cv |
+| Transactional sender and reply address | care@vocaclin.cv |
+| Display name | VocaClin |
+| Internal technology and security alerts | it@vocaclin.cv |
+| Product feedback | feedback@vocaclin.cv |
+| Marketing | marketing@vocaclin.cv |
+| Human resources | hr@vocaclin.cv |
+
+The transactional route covers welcome, institution invitations, assignment updates and reminders, credentials, institution decisions, security notices, support, enquiries, privacy and closure. Promotional and HR messages remain separate. No additional mailbox, subscription, live send or scheduled execution is authorized.
+
+### Implementation
+
+The server checks EMAIL_PROVIDER, EMAIL_DELIVERY_ENABLED and EMAIL_CONFIRMED_SENDER against the configured address and EMAIL_SENDING_DOMAIN. Bound invitations and institution decisions use the verified address on the original record. Other account notices require a currently verified primary address. The sender, reply address, name, domain and endpoint are configurable. In-app notices precede provider delivery. Critical delivery failures create a deduplicated support task.
+
+The assignment outbox records prior targets, cancels older pending revisions and rechecks current targeting. Cohort membership changes enqueue targeted jobs in the same transaction. The settings page exposes redacted delivery metadata to authorized Platform Admins and Operations Analysts. Only a Platform Admin with fresh authorization can record provider evidence and retry a confirmed failure. Uncertain outcomes require reconciliation first. The original source revision and retry limit remain binding. Verification pending.
+
+### Phase 14B engineering verification, 2026-12-29
+
+The corrected configuration uses the existing five mailboxes and leaves EMAIL_CONFIRMED_SENDER empty by default. Provider tests use synthetic addresses and a mocked transport. The worker now also handles privacy updates and enquiry follow-up acknowledgements without including private text. Staff can inspect delivery status and record reconciliation evidence. There is no production configuration or mailbox creation.
+
+The targeted unit run covered sender confirmation, invitation binding, reminders, discovery and authorization. The outbox suite covered cohort rollback, tenant scope and superseded assignments. The first full unit run exposed the earlier Operations Analyst permissions expectation. The Q69 amendment permits redacted inspection. Updated the test and added checks against unauthorized retries.
+
+- pnpm test passed 395 tests in 93 files.
+- pnpm test:api passed eight tests in three files.
+- pnpm test:database --testTimeout=90000 passed 104 tests in 28 files against disposable loopback MongoDB 8.0.12.
+- pnpm typecheck, pnpm lint --reporter=summary, pnpm build and git diff --check passed. The build generated 97 pages. Biome reported informational template-literal suggestions.
+- Browser verification continues with the isolated dependency directory. The signed-in journeys require isolated Clerk identities. Live email, company verification, scheduler activation and persistent migrations remain separately controlled.
+
+The Phase 14B record covers the approved community exclusion, AI foundation, discovery, navigation, public enquiry, English localization, polling and notification paths. Phase 15 owns the release-wide browser matrix and owner acceptance. Engineering closure remains subject to the remaining verification and failure recovery checks.
+
+Phase 15 extends enquiry and discovery throttling with the shared MongoDB window. Public requests use the managed platform address where available. Unidentified requests share a bucket. The full browser and recovery checks are tracked in the Phase 15 record. Verification pending.
+
+### Integration handoff, 2026-12-29
+
+The integration checks now include recipient-scoped timezone projection, atomic request throttling and recovery. The mocked provider and outbox checks passed in the Phase 15 suites. The public search, enquiry and notification checks passed across all five browser projects. Two mobile WebKit private-route tests encountered repeated Clerk development handshakes. See the [verification record](../phase-15-acceptance.md) for exact commands and remaining checks. Authentication acceptance, live delivery and operational scheduling remain separate gates.
+
+### Phase 14B engineering closure, 2026-12-29
+
+The Phase 15 follow-ups resolved the integration items listed above. Verified invitation binding, material revisions, handoffs, scoped reminder actions, polling and delivery recovery now have implementation and regression coverage. Mocked Zoho delivery and reconciliation use the five approved mailboxes. The bounded Phase 14B engineering scope is complete. Q4 transfers signed-in browser acceptance and the intermittent Clerk development redirects to Phase 15. Sender verification, live delivery and worker activation still require authorization. See the [acceptance record](../phase-15-acceptance.md).
+
+### 30 December 2026 · Release 1 follow-up
+
+Phase 15 uses the approved five-mailbox configuration. The previous dedicated sender proposal is superseded. care@vocaclin.cv handles transactional mail, replies and support. it@vocaclin.cv handles technical alerts, feedback@vocaclin.cv handles feedback, marketing@vocaclin.cv handles promotions and hr@vocaclin.cv handles personnel communications. The provider and recipient checks remain server-side. Clerk retains authentication mail. No live delivery or scheduled invocation was enabled.
+
+Membership and cohort changes now enqueue participation recovery in the same transaction. The assignment outbox retains its original targeting and revision checks. The release-wide review covers the combined delivery and participation paths in the Phase 15 record.

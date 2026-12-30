@@ -25,6 +25,7 @@ test("Explore learning links reach the section and cards have accessible names",
 }) => {
   await page.goto("/");
 
+  await page.setViewportSize({ width: 1440, height: 960 });
   const learningCard = page.locator("#explore-learning");
   await expect(learningCard).toBeVisible();
   await expect(
@@ -135,7 +136,7 @@ test("private routes redirect members and keep staff pages closed", async ({
   page,
 }) => {
   await page.goto("/admin");
-  await expect(page).toHaveURL(/\/sign-in\?redirect_url=/);
+  await expect(page).toHaveURL(/\/admin\/sign-in\?redirect_url=/);
 
   await page.goto("/learn");
   await expect(page).toHaveURL(/\/sign-in\?redirect_url=/);

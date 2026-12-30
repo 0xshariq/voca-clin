@@ -7,6 +7,8 @@ export async function inviteOrganizationMember(
   input: Readonly<{
     id: string;
     organizationId: string;
+    intendedUserId?: string;
+    adultPolicy?: string;
     email: string;
     actorUserId: string;
     at: Date;
@@ -45,6 +47,8 @@ export async function inviteOrganizationMember(
   const invitation = createOrganizationInvitation({
     id: input.id,
     organizationId: input.organizationId,
+    intendedUserId: input.intendedUserId,
+    adultPolicy: input.adultPolicy,
     email: input.email,
     roles: ["learner"],
     tokenDigest: token.digest,

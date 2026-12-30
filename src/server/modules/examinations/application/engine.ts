@@ -15,6 +15,7 @@ import {
 import {
   type Examination,
   freezeVersion,
+  requireDeliverableVersion,
   requireExam,
   type Version,
   validateDraft,
@@ -34,7 +35,14 @@ export interface Repository {
   attempt(user: string, exam: string, id: string): Promise<Attempt | null>;
   replay(user: string, exam: string, key: string): Promise<Attempt | null>;
   active(user: string, exam: string, context: string): Promise<Attempt | null>;
-  count(user: string, exam: string, context: string): Promise<number>;
+  count(
+    user: string,
+    exam: string,
+    context: string,
+    version?: string,
+    assignmentId?: string | null,
+  ): Promise<number>;
+  claimReplacement?(attempt: Attempt): Promise<string | null>;
   insert(a: Attempt): Promise<void>;
   replace(a: Attempt): Promise<void>;
 }
@@ -46,6 +54,7 @@ export interface Access {
   ): Promise<boolean>;
   eligible(v: Version, user: string, at?: number): Promise<boolean>;
   publish(v: Version): Promise<boolean>;
+  stage?(version: Version): Promise<void>;
   framework(ref: Reference): Promise<boolean>;
   institutional?(input: {
     exam: Examination;
@@ -171,7 +180,9 @@ export function engine(
       }
       const v =
         action === "activate" ? freezeVersion(exam, questions) : undefined;
+      if (v) requireDeliverableVersion(v);
       if (v && owner.kind === "platform") {
+        await policy.stage?.(v);
         // Stage an immutable candidate for exact-version review before publication.
         await repo.write(exam, v);
         return exam.id;
@@ -195,6 +206,7 @@ export function engine(
       requireExam(
         v && sameOwner(v.owner, exam.owner) && (await policy.publish(v)),
       );
+      requireDeliverableVersion(v);
       await repo.write({
         ...exam,
         active: v.version,
@@ -253,7 +265,13 @@ export function engine(
         personalAuthorized || caps !== null,
         "This assessment is unavailable.",
       );
-      const count = await repo.count(user, id, context);
+      const count = await repo.count(
+        user,
+        id,
+        context,
+        v.version,
+        caps?.assignmentId,
+      );
       const limit = v.definition.settings.attemptLimit;
       requireExam(limit === null || count < limit, "No attempts remain.");
       if (caps?.attemptLimit != null) {
@@ -263,7 +281,8 @@ export function engine(
         );
       }
       const a = start(v, user, context, request, at, caps ?? undefined);
-      await repo.insert(a);
+      const replacementFor = await repo.claimReplacement?.(a);
+      await repo.insert(replacementFor ? { ...a, replacementFor } : a);
       await repo.remember(user, id, request, a.id);
       return a.id;
     },

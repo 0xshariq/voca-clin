@@ -1,6 +1,10 @@
+import {
+  noticeSources,
+  pendingNotice,
+} from "@/server/infrastructure/persistence/mongodb/notice-delivery";
 import "server-only";
 
-import type { Db, Document } from "mongodb";
+import type { ClientSession, Db, Document } from "mongodb";
 import type { StaffAccessReview } from "../../../domain/staff-governance/access-review";
 import type {
   PermissionGrant,
@@ -25,7 +29,7 @@ import type { StaffGovernanceRepository } from "../../../ports/staff-governance-
 export const staffMembersCollection = "vc_staff_members";
 export const staffGrantsCollection = "vc_staff_permission_grants";
 export const staffRestrictionsCollection = "vc_staff_permission_restrictions";
-export const staffInvitationsCollection = "vc_staff_invitations";
+export const staffInvitationsCollection = noticeSources.staffInvitation;
 export const staffAccessReviewsCollection = "vc_staff_access_reviews";
 
 type StaffDocument = Document & {
@@ -49,12 +53,15 @@ type InvitationDocument = Document & StaffInvitation & { _id: string };
 type AccessReviewDocument = Document & StaffAccessReview & { _id: string };
 
 export class StaffMongoRepository implements StaffGovernanceRepository {
-  constructor(private readonly database: Db) {}
+  constructor(
+    private readonly database: Db,
+    private readonly session?: ClientSession,
+  ) {}
 
   async findByUserId(userId: string): Promise<StaffMember | null> {
     const document = await this.database
       .collection<StaffDocument>(staffMembersCollection)
-      .findOne({ userId });
+      .findOne({ userId }, { session: this.session });
     if (!document) return null;
     return toStaffMember(document);
   }
@@ -62,7 +69,7 @@ export class StaffMongoRepository implements StaffGovernanceRepository {
   async findStaffById(id: string): Promise<StaffMember | null> {
     const document = await this.database
       .collection<StaffDocument>(staffMembersCollection)
-      .findOne({ _id: id });
+      .findOne({ _id: id }, { session: this.session });
     if (!document) return null;
     return toStaffMember(document);
   }
@@ -70,7 +77,7 @@ export class StaffMongoRepository implements StaffGovernanceRepository {
   async listStaff(): Promise<readonly StaffMember[]> {
     const documents = await this.database
       .collection<StaffDocument>(staffMembersCollection)
-      .find({})
+      .find({}, { session: this.session })
       .sort({ createdAt: 1 })
       .toArray();
     return documents.map(toStaffMember);
@@ -79,7 +86,10 @@ export class StaffMongoRepository implements StaffGovernanceRepository {
   async insertStaffMember(member: StaffMember): Promise<void> {
     await this.database
       .collection<StaffDocument>(staffMembersCollection)
-      .insertOne({ ...serializeStaffMember(member), _id: member.id });
+      .insertOne(
+        { ...serializeStaffMember(member), _id: member.id },
+        { session: this.session },
+      );
   }
 
   async updateStaffMember(
@@ -91,6 +101,7 @@ export class StaffMongoRepository implements StaffGovernanceRepository {
       .updateOne(
         { _id: member.id, updatedAt: expectedUpdatedAt },
         { $set: serializeStaffMember(member) },
+        { session: this.session },
       );
     return result.matchedCount === 1;
   }
@@ -98,19 +109,22 @@ export class StaffMongoRepository implements StaffGovernanceRepository {
   async deleteStaffMember(id: string): Promise<void> {
     await this.database
       .collection<StaffDocument>(staffMembersCollection)
-      .deleteOne({ _id: id });
+      .deleteOne({ _id: id }, { session: this.session });
   }
 
   async countActiveStaffWithRole(role: StaffRole): Promise<number> {
     return this.database
       .collection<StaffDocument>(staffMembersCollection)
-      .countDocuments({ status: "active", roles: role });
+      .countDocuments(
+        { status: "active", roles: role },
+        { session: this.session },
+      );
   }
 
   async listGrants(userId: string): Promise<readonly PermissionGrant[]> {
     const documents = await this.database
       .collection<GrantDocument>(staffGrantsCollection)
-      .find({ userId, revokedAt: null })
+      .find({ userId, revokedAt: null }, { session: this.session })
       .toArray();
     return documents.map((document) => ({
       code: document.code,
@@ -123,7 +137,7 @@ export class StaffMongoRepository implements StaffGovernanceRepository {
   async listAllGrants(): Promise<readonly StaffIndividualGrant[]> {
     const documents = await this.database
       .collection<GrantDocument>(staffGrantsCollection)
-      .find({})
+      .find({}, { session: this.session })
       .sort({ createdAt: -1 })
       .toArray();
     return documents.map(toIndividualGrant);
@@ -132,12 +146,15 @@ export class StaffMongoRepository implements StaffGovernanceRepository {
   async insertGrant(grant: StaffIndividualGrant): Promise<void> {
     await this.database
       .collection<GrantDocument>(staffGrantsCollection)
-      .insertOne({
-        ...grant,
-        _id: grant.id,
-        userId: grant.userId,
-        expiresAt: grant.expiresAt,
-      });
+      .insertOne(
+        {
+          ...grant,
+          _id: grant.id,
+          userId: grant.userId,
+          expiresAt: grant.expiresAt,
+        },
+        { session: this.session },
+      );
   }
 
   async revokeGrant(
@@ -155,6 +172,7 @@ export class StaffMongoRepository implements StaffGovernanceRepository {
             revokeReason: grant.revokeReason,
           },
         },
+        { session: this.session },
       );
     return result.matchedCount === 1;
   }
@@ -164,7 +182,7 @@ export class StaffMongoRepository implements StaffGovernanceRepository {
   ): Promise<readonly PermissionRestriction[]> {
     const documents = await this.database
       .collection<RestrictionDocument>(staffRestrictionsCollection)
-      .find({ userId, liftedAt: null })
+      .find({ userId, liftedAt: null }, { session: this.session })
       .toArray();
     return documents.map(toPermission);
   }
@@ -172,7 +190,7 @@ export class StaffMongoRepository implements StaffGovernanceRepository {
   async listAllRestrictions(): Promise<readonly StaffIndividualRestriction[]> {
     const documents = await this.database
       .collection<RestrictionDocument>(staffRestrictionsCollection)
-      .find({})
+      .find({}, { session: this.session })
       .sort({ createdAt: -1 })
       .toArray();
     return documents.map(toIndividualRestriction);
@@ -183,11 +201,14 @@ export class StaffMongoRepository implements StaffGovernanceRepository {
   ): Promise<void> {
     await this.database
       .collection<RestrictionDocument>(staffRestrictionsCollection)
-      .insertOne({
-        ...restriction,
-        _id: restriction.id,
-        userId: restriction.userId,
-      });
+      .insertOne(
+        {
+          ...restriction,
+          _id: restriction.id,
+          userId: restriction.userId,
+        },
+        { session: this.session },
+      );
   }
 
   async liftRestriction(
@@ -204,6 +225,7 @@ export class StaffMongoRepository implements StaffGovernanceRepository {
             liftedByUserId: restriction.liftedByUserId,
           },
         },
+        { session: this.session },
       );
     return result.matchedCount === 1;
   }
@@ -211,13 +233,22 @@ export class StaffMongoRepository implements StaffGovernanceRepository {
   async insertInvitation(invitation: StaffInvitation): Promise<void> {
     await this.database
       .collection<InvitationDocument>(staffInvitationsCollection)
-      .insertOne({ ...invitation, _id: invitation.id });
+      .insertOne(
+        {
+          ...invitation,
+          _id: invitation.id,
+          ...(invitation.intendedUserId
+            ? { notice: pendingNotice(invitation.revision) }
+            : {}),
+        },
+        { session: this.session },
+      );
   }
 
   async findInvitationById(id: string): Promise<StaffInvitation | null> {
     const document = await this.database
       .collection<InvitationDocument>(staffInvitationsCollection)
-      .findOne({ _id: id });
+      .findOne({ _id: id }, { session: this.session });
     return document ? toInvitation(document) : null;
   }
 
@@ -226,14 +257,14 @@ export class StaffMongoRepository implements StaffGovernanceRepository {
   ): Promise<StaffInvitation | null> {
     const document = await this.database
       .collection<InvitationDocument>(staffInvitationsCollection)
-      .findOne({ tokenHash });
+      .findOne({ tokenHash }, { session: this.session });
     return document ? toInvitation(document) : null;
   }
 
   async listInvitations(): Promise<readonly StaffInvitation[]> {
     const documents = await this.database
       .collection<InvitationDocument>(staffInvitationsCollection)
-      .find({})
+      .find({}, { session: this.session })
       .sort({ createdAt: -1 })
       .toArray();
     return documents.map(toInvitation);
@@ -248,6 +279,7 @@ export class StaffMongoRepository implements StaffGovernanceRepository {
       .updateOne(
         { _id: invitation.id, revision: expectedRevision },
         { $set: serializeInvitation(invitation) },
+        { session: this.session },
       );
     return result.matchedCount === 1;
   }
@@ -255,20 +287,20 @@ export class StaffMongoRepository implements StaffGovernanceRepository {
   async insertAccessReview(review: StaffAccessReview): Promise<void> {
     await this.database
       .collection<AccessReviewDocument>(staffAccessReviewsCollection)
-      .insertOne({ ...review, _id: review.id });
+      .insertOne({ ...review, _id: review.id }, { session: this.session });
   }
 
   async findAccessReview(id: string): Promise<StaffAccessReview | null> {
     const document = await this.database
       .collection<AccessReviewDocument>(staffAccessReviewsCollection)
-      .findOne({ _id: id });
+      .findOne({ _id: id }, { session: this.session });
     return document ? toAccessReview(document) : null;
   }
 
   async listAccessReviews(): Promise<readonly StaffAccessReview[]> {
     const documents = await this.database
       .collection<AccessReviewDocument>(staffAccessReviewsCollection)
-      .find({})
+      .find({}, { session: this.session })
       .sort({ openedAt: -1 })
       .toArray();
     return documents.map(toAccessReview);
@@ -291,6 +323,7 @@ export class StaffMongoRepository implements StaffGovernanceRepository {
             revision: review.revision,
           },
         },
+        { session: this.session },
       );
     return result.matchedCount === 1;
   }
@@ -363,6 +396,7 @@ function toIndividualRestriction(
 
 function serializeInvitation(invitation: StaffInvitation) {
   return {
+    intendedUserId: invitation.intendedUserId,
     intendedEmail: invitation.intendedEmail,
     roles: [...invitation.roles],
     status: invitation.status,
@@ -383,6 +417,7 @@ function serializeInvitation(invitation: StaffInvitation) {
 function toInvitation(document: InvitationDocument): StaffInvitation {
   return {
     id: document._id,
+    intendedUserId: document.intendedUserId,
     intendedEmail: document.intendedEmail,
     roles: document.roles,
     status: document.status,

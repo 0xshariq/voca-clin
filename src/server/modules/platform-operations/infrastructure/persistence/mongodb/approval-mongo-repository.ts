@@ -1,27 +1,41 @@
+import {
+  noticeSources,
+  pendingNotice,
+} from "@/server/infrastructure/persistence/mongodb/notice-delivery";
 import "server-only";
 
-import type { Db, Document } from "mongodb";
+import type { ClientSession, Db, Document } from "mongodb";
 import type { ApprovalRequest } from "../../../domain/approvals/approval-request";
 import type { ApprovalRepository } from "../../../ports/approval-repository";
 
-export const approvalRequestsCollection = "vc_approval_requests";
+export const approvalRequestsCollection = noticeSources.approval;
 
 type ApprovalDocument = Document &
   ApprovalRequest & { _id: string; executionOrder?: number };
 
 export class ApprovalMongoRepository implements ApprovalRepository {
-  constructor(private readonly database: Db) {}
+  constructor(
+    private readonly database: Db,
+    private readonly session?: ClientSession,
+  ) {}
 
   async insert(request: ApprovalRequest): Promise<void> {
     await this.database
       .collection<ApprovalDocument>(approvalRequestsCollection)
-      .insertOne({ ...request, _id: request.id });
+      .insertOne(
+        {
+          ...request,
+          _id: request.id,
+          notice: pendingNotice(request.revision),
+        },
+        { session: this.session },
+      );
   }
 
   async findById(id: string): Promise<ApprovalRequest | null> {
     const document = await this.database
       .collection<ApprovalDocument>(approvalRequestsCollection)
-      .findOne({ _id: id });
+      .findOne({ _id: id }, { session: this.session });
     return document ? toApprovalRequest(document) : null;
   }
 
@@ -71,40 +85,51 @@ export class ApprovalMongoRepository implements ApprovalRepository {
       approvalRequestsCollection,
     );
     const filter = { _id: request.id, revision: expectedRevision };
-    const data = serializeApprovalRequest(request);
+    const data = {
+      ...serializeApprovalRequest(request),
+      ...(["approved", "rejected"].includes(request.status)
+        ? { notice: pendingNotice(request.revision) }
+        : {}),
+    };
     if (
       request.actionType !== "discovery_authorization" ||
       request.status !== "executed"
     ) {
       return (
-        (await approvals.updateOne(filter, { $set: data })).matchedCount === 1
+        (
+          await approvals.updateOne(
+            filter,
+            { $set: data },
+            { session: this.session },
+          )
+        ).matchedCount === 1
       );
     }
+    const execute = async (session: ClientSession) => {
+      const key = JSON.stringify([
+        request.targetType,
+        request.targetId,
+        request.targetVersion,
+      ]);
+      const sequence = await this.database
+        .collection<{ _id: string; order: number }>("discovery_execution_order")
+        .findOneAndUpdate(
+          { _id: key },
+          { $inc: { order: 1 } },
+          { upsert: true, returnDocument: "after", session },
+        );
+      if (!sequence) throw new Error("Discovery order unavailable.");
+      const result = await approvals.updateOne(
+        filter,
+        { $set: { ...data, executionOrder: sequence.order } },
+        { session },
+      );
+      return result.matchedCount === 1;
+    };
+    if (this.session) return execute(this.session);
     const session = this.database.client.startSession();
     try {
-      return await session.withTransaction(async () => {
-        const key = JSON.stringify([
-          request.targetType,
-          request.targetId,
-          request.targetVersion,
-        ]);
-        const sequence = await this.database
-          .collection<{ _id: string; order: number }>(
-            "discovery_execution_order",
-          )
-          .findOneAndUpdate(
-            { _id: key },
-            { $inc: { order: 1 } },
-            { upsert: true, returnDocument: "after", session },
-          );
-        if (!sequence) throw new Error("Discovery order unavailable.");
-        const result = await approvals.updateOne(
-          filter,
-          { $set: { ...data, executionOrder: sequence.order } },
-          { session },
-        );
-        return result.matchedCount === 1;
-      });
+      return await session.withTransaction(() => execute(session));
     } finally {
       await session.endSession();
     }

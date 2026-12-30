@@ -5,6 +5,8 @@ export const ORGANIZATION_INVITATION_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 export type OrganizationInvitation = Readonly<{
   id: string;
   organizationId: string;
+  intendedUserId?: string;
+  adultPolicy?: string;
   email: string;
   roles: readonly OrganizationRole[];
   tokenDigest: string;
@@ -49,6 +51,8 @@ export function createOrganizationInvitation(
   input: Readonly<{
     id: string;
     organizationId: string;
+    intendedUserId?: string;
+    adultPolicy?: string;
     email: string;
     roles: readonly OrganizationRole[];
     tokenDigest: string;
@@ -85,6 +89,8 @@ export function createOrganizationInvitation(
   return Object.freeze({
     id: input.id.trim(),
     organizationId: input.organizationId.trim(),
+    intendedUserId: input.intendedUserId,
+    adultPolicy: input.adultPolicy,
     email,
     roles: Object.freeze([...input.roles]),
     tokenDigest: input.tokenDigest,
@@ -123,7 +129,10 @@ export function acceptOrganizationInvitation(
   ) {
     throw new InvitationValidityError();
   }
-  if (invitation.email !== input.verifiedEmail.trim().toLowerCase()) {
+  if (
+    (invitation.intendedUserId && invitation.intendedUserId !== input.userId) ||
+    invitation.email !== input.verifiedEmail.trim().toLowerCase()
+  ) {
     throw new InvitationEmailMismatchError();
   }
   if (!input.userId.trim()) {

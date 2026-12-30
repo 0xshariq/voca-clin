@@ -28,6 +28,10 @@ import { Input } from "@/components/vocaclin/input";
 import { PageHeading } from "@/components/vocaclin/page-heading";
 import { updateLearnerProfileAction } from "@/server/actions/learner-profile-goals/update-profile";
 import type { LearnerProfile } from "@/server/modules/learner-profile-goals";
+import {
+  stages,
+  startingLevels,
+} from "@/shared/schemas/learner-profile-goals/profile-update";
 
 type ProfileSettingsScreenProps = Readonly<{
   profile: LearnerProfile;
@@ -250,7 +254,8 @@ export function ProfileSettingsScreen({
                         Personal profile
                       </CardTitle>
                       <CardDescription>
-                        Keep the name on your VocaClin profile up to date.
+                        Choose optional learning preferences and a time zone for
+                        deadlines.
                       </CardDescription>
                     </div>
                   </div>
@@ -286,6 +291,52 @@ export function ProfileSettingsScreen({
                           Managed by your sign-in provider.
                         </FieldDescription>
                       </Field>
+                      {(
+                        [
+                          ["profession", "Profession"],
+                          ["specialty", "Specialty"],
+                          ["destination", "Destination interest"],
+                          ["timeZone", "Time zone (blank uses your browser)"],
+                        ] as const
+                      ).map(([name, label]) => (
+                        <Field key={name}>
+                          <FieldLabel htmlFor={name}>{label}</FieldLabel>
+                          <Input
+                            id={name}
+                            name={name}
+                            maxLength={100}
+                            defaultValue={profile.personalization?.[name]}
+                            placeholder={
+                              name === "timeZone" ? "Asia/Kolkata" : "Optional"
+                            }
+                          />
+                        </Field>
+                      ))}
+                      {(
+                        [
+                          ["stage", "Education or professional stage", stages],
+                          [
+                            "startingLevel",
+                            "Self-reported starting level",
+                            startingLevels,
+                          ],
+                        ] as const
+                      ).map(([name, label, options]) => (
+                        <Field key={name}>
+                          <FieldLabel htmlFor={name}>{label}</FieldLabel>
+                          <select
+                            className="h-10 rounded-md border bg-background px-3"
+                            id={name}
+                            name={name}
+                            defaultValue={profile.personalization?.[name] ?? ""}
+                          >
+                            <option value="">Optional</option>
+                            {options.map((option) => (
+                              <option key={option}>{option}</option>
+                            ))}
+                          </select>
+                        </Field>
+                      ))}
                     </FieldGroup>
                     <div className="flex justify-end">
                       <Button type="submit" className="min-h-10 px-5">
@@ -376,6 +427,18 @@ export function ProfileSettingsScreen({
                     active. No consent choices are shown until there is an
                     approved, available purpose to explain.
                   </p>
+                  <a
+                    className="font-semibold text-primary underline"
+                    href="/learn/settings/access"
+                  >
+                    Pilot access and grant history
+                  </a>
+                  <a
+                    className="font-semibold text-primary underline"
+                    href="/learn/settings/privacy"
+                  >
+                    Personal data requests and account closure
+                  </a>
                   <div className="flex items-start gap-3 rounded-xl bg-muted p-4">
                     <Target
                       className="mt-0.5 size-4 shrink-0 text-brand-teal"

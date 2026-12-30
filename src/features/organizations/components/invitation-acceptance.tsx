@@ -106,6 +106,10 @@ export function InvitationAcceptance() {
           ) : (
             <form action={action}>
               <input type="hidden" name="token" value={token} />
+              <label>
+                <input type="checkbox" name="adult" value="yes" required /> I am
+                at least 18 years old.
+              </label>
               <Button type="submit" className="w-full" disabled={pending}>
                 {pending ? "Accepting…" : "Accept invitation"}
               </Button>

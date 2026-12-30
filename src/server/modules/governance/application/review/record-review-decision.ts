@@ -52,7 +52,29 @@ export async function recordReviewDecision(
       reason: input.reason,
       decidedAt: at,
     });
-    const updated = await repositories.reviews.update(decision, "pending");
+    if (
+      !repositories.reviewerAuthority ||
+      content.createdByUserId === actor.userId
+    )
+      throw new ApplicationError(
+        applicationErrorCodes.forbidden,
+        "An independent qualified reviewer is required.",
+      );
+    const requiredDomain = content.reviewDomain;
+    if (!requiredDomain)
+      throw new ApplicationError(
+        applicationErrorCodes.forbidden,
+        "The academic review domain is missing.",
+      );
+    const qualification = await repositories.reviewerAuthority.verify(
+      actor.userId,
+      requiredDomain,
+      at,
+    );
+    const updated = await repositories.reviews.update(
+      { ...decision, qualification },
+      "pending",
+    );
     if (!updated) {
       throw new ApplicationError(
         applicationErrorCodes.conflict,
@@ -86,6 +108,6 @@ export async function recordReviewDecision(
       },
       { repository: repositories.auditRecords, now: () => at },
     );
-    return decision;
+    return { ...decision, qualification };
   });
 }

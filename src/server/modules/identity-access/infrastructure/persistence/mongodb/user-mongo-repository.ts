@@ -42,6 +42,15 @@ export class UserMongoRepository implements UserRepository {
     );
   }
 
+  async applySuspension(userId: string, suspend: boolean, at: Date) {
+    const result = await this.collection().updateOne(
+      { _id: userId, status: suspend ? "active" : "suspended" },
+      { $set: { status: suspend ? "suspended" : "active", updatedAt: at } },
+      { session: this.session },
+    );
+    if (!result.modifiedCount) throw new Error("Account state changed.");
+  }
+
   async updateStatus(
     userId: string,
     status: UserStatus,

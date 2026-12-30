@@ -19,6 +19,7 @@ export const contentRegistryCollectionName = "governance_content_registry";
 type ContentRecordDocument = Document & {
   _id: ObjectId;
   contentType: string;
+  reviewDomain?: ContentRecord["reviewDomain"];
   owner: ContentRecord["owner"];
   source: ContentRecord["source"];
   currentVersion: ContentRecord["currentVersion"];
@@ -46,6 +47,7 @@ export class ContentRegistryMongoRepository
       {
         _id: toObjectId(record.id),
         contentType: record.contentType,
+        reviewDomain: record.reviewDomain,
         owner: record.owner,
         source: record.source,
         currentVersion: record.currentVersion,
@@ -142,6 +144,7 @@ function toContentRecord(document: ContentRecordDocument): ContentRecord {
   const record = createContentRecord({
     id: document._id.toHexString(),
     contentType: document.contentType,
+    reviewDomain: document.reviewDomain,
     owner: document.owner,
     source: document.source,
     currentVersion: document.currentVersion,

@@ -1,4 +1,5 @@
 import type { ContentReference } from "../content-record/content-record";
+import type { QualificationSnapshot } from "./reviewer-qualification";
 
 export type ContentReviewDecision = "pending" | "approved" | "rejected";
 
@@ -7,8 +8,10 @@ export type ContentReview = Readonly<{
   contentId: string;
   version: ContentReference;
   startedByUserId: string;
+  assignedReviewerId?: string;
   decision: ContentReviewDecision;
   reviewerUserId: string | null;
+  qualification?: QualificationSnapshot;
   decisionReason: string | null;
   startedAt: Date;
   decidedAt: Date | null;
@@ -27,6 +30,7 @@ export function startContentReview(
     contentId: string;
     version: ContentReference;
     startedByUserId: string;
+    assignedReviewerId?: string;
     startedAt: Date;
   }>,
 ): ContentReview {
@@ -49,6 +53,9 @@ export function startContentReview(
     contentId,
     version,
     startedByUserId,
+    ...(input.assignedReviewerId
+      ? { assignedReviewerId: input.assignedReviewerId }
+      : {}),
     decision: "pending",
     reviewerUserId: null,
     decisionReason: null,
@@ -78,6 +85,10 @@ export function decideContentReview(
       "A reviewer and decision reason are required.",
     );
   }
+  if (review.assignedReviewerId && reviewerUserId !== review.assignedReviewerId)
+    throw new ContentReviewInvariantError(
+      "Only the assigned reviewer may decide.",
+    );
   if (reviewerUserId === review.startedByUserId) {
     throw new ContentReviewInvariantError(
       "The user who submitted content for review cannot decide that review.",

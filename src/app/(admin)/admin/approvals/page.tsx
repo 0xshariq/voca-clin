@@ -15,12 +15,18 @@ import {
   labelize,
   statusTone,
 } from "@/features/admin/components/admin-ui";
+import { ProtectedView } from "@/features/admin/components/protected-view";
+import { replaceAttempt } from "@/server/actions/admin/attempt-replacement";
+import { changeCapacity } from "@/server/actions/admin/capacity";
 import { requestDiscovery } from "@/server/actions/admin/discovery";
+import { manageExamEligibility } from "@/server/actions/admin/exam-eligibility";
 import {
   invokeEmergencyAccessAction,
   requestPrivilegedAccessAction,
   reviewEmergencyAccessAction,
 } from "@/server/actions/admin/governance-actions";
+import { managePilot } from "@/server/actions/admin/pilot";
+import { pilotRequests } from "@/server/application/composition/pilot";
 import { getPlatformOperationsRuntime } from "@/server/application/composition/platform-operations";
 import { evaluateCurrentStaffAccess } from "@/server/application/composition/staff-access";
 import {
@@ -50,6 +56,7 @@ export default async function ApprovalCenterPage(
       />
     );
   }
+  const actorUserId = context.outcome.actor.userId;
   const capabilities = context.permissions.map((permission) => permission.code);
   const has = (code: string) => capabilities.includes(code);
   const runtime = await getPlatformOperationsRuntime();
@@ -69,6 +76,164 @@ export default async function ApprovalCenterPage(
         context.outcome.actor.sessionStartedAt?.toISOString() ?? null
       }
     >
+      {context.permissions.some(
+        (p) => p.code === "examinations.governance",
+      ) && (
+        <AdminSection title="Replacement attempt">
+          <form action={replaceAttempt} className="grid gap-3">
+            <Input
+              name="attempt"
+              aria-label="Original attempt ID"
+              placeholder="Original attempt ID"
+              required
+            />
+            <Input
+              name="evidence"
+              aria-label="Resolved incident or overturned appeal ID"
+              placeholder="Resolved incident or overturned appeal ID"
+              required
+            />
+            <Input
+              name="reason"
+              aria-label="Reason for replacement"
+              placeholder="Reason for replacement"
+              required
+              maxLength={500}
+            />
+            <Button type="submit">Request replacement attempt</Button>
+          </form>
+        </AdminSection>
+      )}
+      {context.permissions.some((p) => p.code === "settings.manage") && (
+        <AdminSection title="Capacity changes">
+          <form action={changeCapacity} className="grid gap-3">
+            <select
+              name="kind"
+              aria-label="Scope"
+              className="rounded border p-2"
+            >
+              <option value="pilot">Pilot</option>
+              <option value="institution">Institution</option>
+              <option value="personal">Personal</option>
+            </select>
+            <Input
+              name="owner"
+              aria-label="Owner ID"
+              placeholder="Owner ID or india-pilot-1"
+              required
+            />
+            <select
+              name="resource"
+              aria-label="Limit"
+              className="rounded border p-2"
+            >
+              {[
+                "maximumInstitutions",
+                "maximumParticipants",
+                "maximumSeats",
+                "maximumLearners",
+                "maximumStaff",
+                "maximumInvitations",
+                "cohorts",
+                "cohortLearners",
+                "goals",
+                "banks",
+                "questions",
+                "examinations",
+                "assignments",
+                "attempts",
+              ].map((item) => (
+                <option key={item}>{item}</option>
+              ))}
+            </select>
+            <Input
+              name="maximum"
+              type="number"
+              min={1}
+              aria-label="New limit"
+              placeholder="New limit"
+              required
+            />
+            <Input
+              name="reason"
+              aria-label="Reason"
+              placeholder="Reason"
+              maxLength={500}
+              required
+            />
+            <Button type="submit">Request capacity change</Button>
+          </form>
+        </AdminSection>
+      )}
+      {context.permissions.some((p) => p.code === "pilot.request") && (
+        <AdminSection title="Individual examination eligibility">
+          <form action={manageExamEligibility} className="grid gap-3">
+            <label htmlFor="eligibility-learner">
+              Learner ID
+              <Input id="eligibility-learner" name="learner" required />
+            </label>
+            <label htmlFor="eligibility-examId">
+              Examination ID
+              <Input id="eligibility-examId" name="examId" required />
+            </label>
+            <label htmlFor="eligibility-version">
+              Exact version
+              <Input id="eligibility-version" name="version" required />
+            </label>
+            <label htmlFor="eligibility-reason">
+              Reason
+              <Input
+                id="eligibility-reason"
+                name="reason"
+                maxLength={500}
+                required
+              />
+            </label>
+            <div className="flex flex-wrap gap-3">
+              <Button type="submit" name="operation" value="issue">
+                Request eligibility
+              </Button>
+              <Button type="submit" name="operation" value="revoke">
+                Request revocation
+              </Button>
+            </div>
+          </form>
+        </AdminSection>
+      )}
+      {context.permissions.some((p) => p.code === "pilot.request") && (
+        <AdminSection title="Pilot access requests">
+          {(
+            await (
+              await pilotRequests()
+            )
+              .find({ status: "pending" })
+              .limit(100)
+              .toArray()
+          ).map((item) => (
+            <form
+              className="grid gap-3 rounded border p-4"
+              key={item._id}
+              action={managePilot}
+            >
+              <p>
+                {item._id} · Adult and India residence confirmed{" "}
+                {item.confirmedAt.toISOString().slice(0, 10)}
+              </p>
+              <input type="hidden" name="userId" value={item._id} />
+              <label htmlFor={item._id + "-reason"}>
+                Invitation and eligibility evidence
+                <Input
+                  id={item._id + "-reason"}
+                  name="reason"
+                  required
+                  maxLength={500}
+                />
+              </label>
+              <Button>Request independent approval</Button>
+            </form>
+          ))}
+        </AdminSection>
+      )}
       <PageHeading
         description="Two-person control: an authorized requester and one separate, independently authorized approver. Requesting, deciding and executing are separate steps."
         title="Approval Center"
@@ -89,6 +254,16 @@ export default async function ApprovalCenterPage(
               action={requestDiscovery}
               className="grid gap-3 sm:grid-cols-2"
             >
+              <label>
+                Audience
+                <select
+                  name="audience"
+                  className="block w-full rounded border p-2"
+                >
+                  <option value="public">Public</option>
+                  <option value="learner">Signed-in learners</option>
+                </select>
+              </label>
               <label>
                 Resource type
                 <select className="block w-full rounded border p-2" name="kind">
@@ -170,14 +345,16 @@ export default async function ApprovalCenterPage(
                     required
                   />
                 </label>
+                <ProtectedTargetFields />
                 <label className="grid gap-1 text-sm">
                   Data category
                   <select
                     className="h-10 rounded-lg border border-input bg-background px-3"
                     name="category"
                   >
-                    {Object.values(learnerDataCategoryPolicies).map(
-                      (policy) => (
+                    {Object.values(learnerDataCategoryPolicies)
+                      .filter((policy) => policy.category !== "A")
+                      .map((policy) => (
                         <option
                           disabled={policy.unavailableInRelease1}
                           key={policy.category}
@@ -186,8 +363,7 @@ export default async function ApprovalCenterPage(
                           {policy.category} — {policy.classification}
                           {policy.unavailableInRelease1 ? " (unavailable)" : ""}
                         </option>
-                      ),
-                    )}
+                      ))}
                   </select>
                 </label>
                 <label className="grid gap-1 text-sm">
@@ -257,6 +433,10 @@ export default async function ApprovalCenterPage(
                       Recipient {grant.recipientUserId} · expires{" "}
                       {formatDateTime(grant.expiresAt)}
                     </p>
+                    {grant.recipientUserId === actorUserId &&
+                      grant.status === "active" && (
+                        <ProtectedView grantId={grant.id} />
+                      )}
                   </li>
                 ))}
               </ul>
@@ -306,6 +486,10 @@ export default async function ApprovalCenterPage(
                         ]}
                       />
                     </div>
+                    {grant.recipientUserId === actorUserId &&
+                      grant.status === "active" && (
+                        <ProtectedView grantId={grant.id} emergency />
+                      )}
                     {grant.retrospectiveReview.status === "pending" &&
                     has("emergency_access.review") ? (
                       <form
@@ -370,13 +554,14 @@ export default async function ApprovalCenterPage(
                         required
                       />
                     </label>
+                    <ProtectedTargetFields />
                     <label className="grid gap-1 text-sm">
                       Category (F prohibited)
                       <select
                         className="h-9 rounded-lg border border-input bg-background px-3"
                         name="category"
                       >
-                        {["A", "B", "C", "D", "E"].map((category) => (
+                        {["B", "C", "D", "E"].map((category) => (
                           <option key={category} value={category}>
                             {category}
                           </option>
@@ -432,5 +617,24 @@ export default async function ApprovalCenterPage(
         </div>
       </div>
     </AdminShell>
+  );
+}
+
+function ProtectedTargetFields() {
+  return (
+    <>
+      <label className="grid gap-1 text-sm">
+        Target learner ID
+        <input className="rounded border p-2" name="learnerUserId" required />
+      </label>
+      <label className="grid gap-1 text-sm">
+        Institution ID (if applicable)
+        <input className="rounded border p-2" name="organizationId" />
+      </label>
+      <label className="grid gap-1 text-sm">
+        Exact resource ID
+        <input className="rounded border p-2" name="resourceId" required />
+      </label>
+    </>
   );
 }

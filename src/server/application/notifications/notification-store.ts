@@ -5,17 +5,25 @@ import type { Reminder } from "./reminders";
 export type Notice = Omit<Reminder, "type" | "deadline"> & {
   type:
     | Reminder["type"]
+    | "staff-invitation"
+    | "institution-invitation"
+    | "institution-decision"
+    | "privacy-update"
+    | "assignment-withdrawn"
     | "assignment-published"
     | "assignment-updated"
     | "approval-request"
     | "approval-decision"
     | "case-assigned"
+    | "emergency-access"
     | "queue-handoff"
     | "appeal-outcome";
   deadline: Date | null;
+  deliverySource?: import("@/server/infrastructure/integrations/email").TransactionalEmail["source"];
 };
 type Notification = Notice & { readAt: Date | null; superseded: boolean };
-const retention = 90 * 86400000;
+
+import { retentionPolicy } from "../composition/retention-policy";
 
 export class NotificationStore {
   constructor(private readonly database: Db) {}
@@ -54,7 +62,14 @@ export class NotificationStore {
   }
 
   async insert(reminder: Notice) {
-    const { recipientUserId, type, sourceId, deadline } = reminder;
+    const {
+      recipientUserId,
+      type,
+      sourceId,
+      deadline,
+      deliverySource,
+      ...content
+    } = reminder;
     await this.records.updateOne(
       {
         recipientUserId,
@@ -63,7 +78,14 @@ export class NotificationStore {
         ...(type === "assignment-published" ? {} : { deadline }),
       },
       {
-        $setOnInsert: { ...reminder, readAt: null },
+        $setOnInsert: {
+          ...content,
+          recipientUserId,
+          type,
+          sourceId,
+          deadline,
+          readAt: null,
+        },
         $set: { superseded: false },
       },
       { upsert: true },
@@ -78,6 +100,11 @@ export class NotificationStore {
             type: {
               $in: [
                 "assignment-due",
+                "staff-invitation",
+                "institution-invitation",
+                "institution-decision",
+                "privacy-update",
+                "assignment-withdrawn",
                 "assignment-published",
                 "assignment-updated",
                 "appeal-outcome",
@@ -89,12 +116,23 @@ export class NotificationStore {
       $or: [
         {
           type: {
-            $nin: ["assignment-due", "access-expiring"] as Notice["type"][],
+            $nin: [
+              "assignment-due",
+              "access-expiring",
+              "approval-request",
+              "staff-invitation",
+              "institution-invitation",
+            ] as Notice["type"][],
           },
         },
         { deadline: { $gt: at } },
       ],
-      createdAt: { $gt: new Date(at.getTime() - retention), $lte: at },
+      createdAt: {
+        $gt: new Date(
+          at.getTime() - retentionPolicy().notifications * 86400000,
+        ),
+        $lte: at,
+      },
     };
   }
 

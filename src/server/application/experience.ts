@@ -62,6 +62,8 @@ export async function currentExperience() {
       ? "/admin"
       : remembered?.experience === "institution" && selected
         ? selected.href
-        : "/learn";
+        : remembered?.experience === "institution" && choices.length
+          ? "/institution"
+          : "/learn";
   return { userId, preferences, choices, authorizedStaff, destination };
 }

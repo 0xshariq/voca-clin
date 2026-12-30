@@ -22,3 +22,25 @@ describe("profile update boundary schema", () => {
     ).toBe(false);
   });
 });
+
+it("accepts optional self-reporting and rejects unrecognized levels and time zones", () => {
+  const input = {
+    displayName: "Learner",
+    personalization: {
+      stage: "Student",
+      startingLevel: "Not sure",
+      timeZone: "Asia/Kolkata",
+    },
+  };
+  expect(profileUpdateSchema.parse(input)).toEqual(input);
+  for (const invalid of [
+    { startingLevel: "Certified" },
+    { timeZone: "invalid/timezone" },
+    { stage: "Unknown" },
+  ]) {
+    expect(
+      profileUpdateSchema.safeParse({ ...input, personalization: invalid })
+        .success,
+    ).toBe(false);
+  }
+});

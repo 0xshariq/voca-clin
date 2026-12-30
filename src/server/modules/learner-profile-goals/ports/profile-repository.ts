@@ -1,3 +1,4 @@
+import type { Personalization } from "@/shared/schemas/learner-profile-goals/profile-update";
 import type { LearnerProfile } from "../domain/profile/profile";
 
 export interface ProfileRepository {
@@ -12,6 +13,7 @@ export interface ProfileRepository {
     input: Readonly<{
       userId: string;
       displayName: string;
+      personalization?: Personalization;
       at: Date;
     }>,
   ): Promise<LearnerProfile>;

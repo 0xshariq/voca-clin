@@ -72,6 +72,7 @@ it("uses the authorized instant when a grant expires during asynchronous start r
       replay: async () => null,
       active: async () => null,
       count: async () => 0,
+      claimReplacement: async () => null,
       insert: async (a) => {
         inserted.push(a);
       },

@@ -5,6 +5,7 @@ import {
 } from "@/server/application/composition/staff-access";
 import { ApplicationError } from "@/server/application/errors/application-error";
 import { applicationErrorCodes } from "@/server/application/errors/error-code";
+import { limitRequest } from "@/server/application/request-limits";
 
 export function readFormString(formData: FormData, key: string): string {
   const value = formData.get(key);
@@ -95,6 +96,7 @@ export async function requireStaffCapability(
   const context = await evaluateCurrentStaffAccess(permission, options);
   const outcome = context.outcome;
   if (outcome.status === "authorized") {
+    await limitRequest("operations", outcome.actor.userId);
     return { ...context, actorUserId: outcome.actor.userId };
   }
   if (outcome.status === "unauthenticated") {

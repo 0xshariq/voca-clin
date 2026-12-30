@@ -240,6 +240,36 @@ async function generateOrReuseCheckpoint(
   const throughSequence = tip?.sequence ?? 0;
   const chainHash = tip?.hash ?? initialAuditHash;
   const latest = await dependencies.checkpoints.findLatest();
+  const report = await verifyAuditIntegrity(dependencies);
+  // The checkpoint list and external anchors are read separately. If another
+  // writer advanced the tip, retry against the committed checkpoint before
+  // treating a mixed snapshot as an integrity incident.
+  const current = await dependencies.checkpoints.findLatest();
+  if (
+    (current?.id ?? null) !== (latest?.id ?? null) ||
+    report.lastCheckpointId !== (latest?.id ?? null)
+  ) {
+    throw new AuditCheckpointSequenceConflictError(throughSequence);
+  }
+  const retrying =
+    latest &&
+    latest.throughSequence === throughSequence &&
+    latest.chainHash === chainHash;
+  const failures = report.failures.filter(
+    (failure) =>
+      !(
+        retrying &&
+        failure.code === "anchor-missing" &&
+        failure.checkpointId === latest.id
+      ),
+  );
+  if (failures.length) {
+    await escalateAuditIntegrityFailure({ failures }, dependencies);
+    throw new ApplicationError(
+      applicationErrorCodes.unavailable,
+      "Checkpoint creation blocked by an audit integrity failure.",
+    );
+  }
   if (
     latest &&
     latest.throughSequence === throughSequence &&
@@ -437,29 +467,32 @@ export async function verifyAuditIntegrity(
     });
   }
 
-  if (dependencies.anchors && ordered.length > 0) {
+  if (dependencies.anchors) {
     const latestCheckpoint = ordered[ordered.length - 1];
     try {
       const latestAnchor = await dependencies.anchors.readLatest();
-      if (!latestAnchor) {
+      if (latestCheckpoint && !latestAnchor) {
         failures.push({
           code: "anchor-missing",
           message: "No external audit anchor could be found.",
           checkpointId: latestCheckpoint.id,
         });
-      } else if (latestAnchor.checkpointId !== latestCheckpoint.id) {
+      } else if (
+        latestAnchor &&
+        latestAnchor.checkpointId !== latestCheckpoint?.id
+      ) {
         failures.push({
           code: "anchor-inconsistent",
           message:
             "The latest external anchor is not the latest recorded checkpoint.",
-          checkpointId: latestCheckpoint.id,
+          checkpointId: latestCheckpoint?.id ?? latestAnchor?.checkpointId,
         });
       }
     } catch {
       failures.push({
         code: "anchor-unverifiable",
         message: "External anchor storage could not be read.",
-        checkpointId: latestCheckpoint.id,
+        checkpointId: latestCheckpoint?.id,
       });
     }
   }
@@ -552,5 +585,14 @@ export async function assertAuditIntegrityOperational(
       "Critical operations are blocked while audit integrity cannot be established.",
     );
   }
+  const unresolved = (await dependencies.findings.listFindings()).some(
+    (finding) =>
+      finding.source === "integrity-failure" && finding.status !== "resolved",
+  );
+  if (unresolved)
+    throw new ApplicationError(
+      applicationErrorCodes.unavailable,
+      "Independent resolution of the audit incident is required.",
+    );
   return report;
 }

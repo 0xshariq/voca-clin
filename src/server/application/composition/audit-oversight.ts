@@ -1,3 +1,4 @@
+import { assertAuditIntegrityOperational } from "../../modules/audit-oversight";
 import "server-only";
 
 import { ApplicationError } from "@/server/application/errors/application-error";
@@ -104,4 +105,9 @@ export async function getAuditOversightRuntime() {
     oversightDeps,
     anchorsConfigured: anchors !== undefined,
   } as const;
+}
+
+export async function requireOperationalAudit() {
+  const audit = await getAuditOversightRuntime();
+  await assertAuditIntegrityOperational(audit.integrityDeps);
 }

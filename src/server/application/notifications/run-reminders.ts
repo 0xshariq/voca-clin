@@ -5,26 +5,39 @@ import {
 } from "../../modules/examinations";
 import { LearningEnrolmentMongoRepository } from "../../modules/learning";
 import { listTargetedLearnerUserIds } from "../../modules/organizations";
+import { authorizePrivilegedLearnerDataAccess } from "../../modules/platform-operations";
 import { getOrganizationsRuntime } from "../composition/organizations";
 import { getPlatformOperationsRuntime } from "../composition/platform-operations";
+import { deliverNoticeEmail } from "./email";
 import { NotificationStore } from "./notification-store";
 import { assignmentReminder, privilegedReminder } from "./reminders";
 
-export async function evaluateGrantReminders() {
+export async function evaluateGrantReminders(grantId: string) {
   const runtime = await getPlatformOperationsRuntime();
   const store = new NotificationStore(runtime.database);
-  for (const grant of await runtime.privilegedAccess.listGrants()) {
-    const staff = await runtime.staff.findByUserId(grant.recipientUserId);
-    const caseStatus = grant.caseId
-      ? await runtime.privilegedDeps.caseStatusReader?.getCaseStatus(
-          grant.caseId,
-        )
-      : null;
+  const grant = await runtime.privilegedAccess.findGrantById(grantId);
+  if (!grant) throw new Error("Grant unavailable.");
+  {
+    const at = new Date();
+    const decision = await authorizePrivilegedLearnerDataAccess(
+      {
+        grantId,
+        actorUserId: grant.recipientUserId,
+        target: grant.target,
+        category: grant.category,
+        operation: "view",
+        at,
+      },
+      runtime.privilegedDeps,
+    );
+    const active =
+      (await runtime.identity.unitOfWork.findUser(grant.recipientUserId))
+        ?.status === "active";
     const current = privilegedReminder({
       grant,
-      at: new Date(),
-      activeStaff: staff?.status === "active",
-      caseStatus: caseStatus ?? null,
+      at,
+      activeStaff: active && decision.allowed,
+      caseStatus: grant.caseId && decision.allowed ? "open" : null,
     });
     await store.reconcile(
       grant.recipientUserId,
@@ -32,6 +45,7 @@ export async function evaluateGrantReminders() {
       grant.id,
       current,
     );
+    if (current) await deliverNoticeEmail(current);
   }
 }
 
@@ -101,11 +115,18 @@ export async function evaluateAssignmentReminders(
         (a) => a.assignmentId === assignmentId && a.status === "submitted",
       );
     }
+    const resolved = await runtime.resolveAssignmentAccess({
+      organizationId,
+      assignmentId,
+      learnerUserId,
+      at,
+      startedBeforeDeadline: false,
+    });
     const current = assignmentReminder({
       assignment,
       learnerUserId,
       cohortIdsForLearner,
-      accessible,
+      accessible: accessible && resolved.access.allowed,
       completed,
       at,
       deadlineSetAt: assignment.deadlineSetAt ?? assignment.updatedAt,
@@ -116,5 +137,6 @@ export async function evaluateAssignmentReminders(
       assignmentId,
       current,
     );
+    if (current) await deliverNoticeEmail(current);
   }
 }

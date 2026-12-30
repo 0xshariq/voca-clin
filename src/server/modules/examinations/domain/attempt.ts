@@ -8,6 +8,7 @@ import type { Loss } from "./deadline";
 import { present, requireExam, type Version } from "./examination";
 export type Attempt = Omit<Delivery, "serverNow"> & {
   loss?: Loss;
+  replacementFor?: string;
   learner: string;
   context: string;
   request: string;
@@ -108,8 +109,9 @@ export function validateAnswer(item: Item, a: string[]) {
     case "ordering":
       return a.length <= f.items.length && indices(f.items);
     case "short_answer":
+      return a.length <= 1 && (a[0]?.length ?? 0) <= 2000;
     case "extended_response":
-      return a.length <= 1;
+      return a.length <= 1 && (a[0]?.length ?? 0) <= 10000;
     case "spoken_response":
       return false;
   }

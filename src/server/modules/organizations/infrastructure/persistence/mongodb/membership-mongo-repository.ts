@@ -1,4 +1,5 @@
 import { type Collection, type Db, type Document, ObjectId } from "mongodb";
+import { OrganizationCapacityError } from "../../../domain/invitation/organization-invitation";
 import {
   createOrganizationMembership,
   LastOrganizationOwnerError,
@@ -7,6 +8,7 @@ import {
 import type { OrganizationRole } from "../../../domain/membership/organization-role";
 import { cohortMembershipsCollectionName } from "./collections";
 import { organizationsCollectionName } from "./organization-mongo-repository";
+import { enqueueParticipation } from "./participation-recovery";
 
 export const organizationMembershipsCollectionName = "organization_memberships";
 
@@ -90,6 +92,7 @@ export class MembershipMongoRepository {
   async changeRoles(input: {
     organizationId: string;
     userId: string;
+    actorUserId?: string;
     nextRoles: readonly OrganizationRole[];
     at: Date;
   }): Promise<OrganizationMembership | null> {
@@ -127,6 +130,30 @@ export class MembershipMongoRepository {
           );
           if (owners <= 1) throw new LastOrganizationOwnerError();
         }
+        const learner = input.nextRoles.includes("learner");
+        if (learner !== target.roles.includes("learner")) {
+          const count = await this.collection.countDocuments(
+            {
+              organizationId: input.organizationId,
+              status: "active",
+              roles: learner ? "learner" : { $ne: "learner" },
+            },
+            { session },
+          );
+          const policy = await this.database
+            .collection(organizationsCollectionName)
+            .findOne(
+              { _id: new ObjectId(input.organizationId) },
+              { session, projection: { maximumLearners: 1, maximumStaff: 1 } },
+            );
+          if (
+            count >=
+            (learner
+              ? (policy?.maximumLearners ?? 50)
+              : (policy?.maximumStaff ?? 10))
+          )
+            throw new OrganizationCapacityError();
+        }
         const result = await this.collection.findOneAndUpdate(
           { _id: target._id, status: "active" },
           {
@@ -138,6 +165,14 @@ export class MembershipMongoRepository {
           { session, returnDocument: "after" },
         );
         updated = result ? result : null;
+        if (result && input.actorUserId)
+          await enqueueParticipation(this.database, session, {
+            ...input,
+            actorId: input.actorUserId,
+            action: "organization.member.roles_changed",
+            resourceId: target._id.toHexString(),
+            learner: input.nextRoles.includes("learner"),
+          });
       });
       return updated ? toMembership(updated) : null;
     } finally {
@@ -146,7 +181,12 @@ export class MembershipMongoRepository {
   }
 
   async removeFromOrganization(
-    input: Readonly<{ organizationId: string; userId: string; at: Date }>,
+    input: Readonly<{
+      organizationId: string;
+      userId: string;
+      actorUserId?: string;
+      at: Date;
+    }>,
   ): Promise<boolean> {
     const session = this.database.client.startSession();
     try {
@@ -198,6 +238,14 @@ export class MembershipMongoRepository {
         );
         removed = result.modifiedCount === 1;
         if (removed) {
+          if (input.actorUserId)
+            await enqueueParticipation(this.database, session, {
+              ...input,
+              actorId: input.actorUserId,
+              action: "organization.member.removed",
+              resourceId: target._id.toHexString(),
+              learner: false,
+            });
           await this.database
             .collection(cohortMembershipsCollectionName)
             .updateMany(

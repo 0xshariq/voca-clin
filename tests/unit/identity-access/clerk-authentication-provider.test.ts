@@ -18,7 +18,7 @@ describe("ClerkAuthenticationProvider", () => {
   it("marks a session as MFA-verified when Clerk reports a second factor", async () => {
     auth.mockResolvedValue({
       userId: "clerk_user_1",
-      sessionClaims: { fva: [0, 2] },
+      sessionClaims: { fva: [0, 2], amr: ["totp"] },
     });
 
     await expect(
@@ -29,6 +29,22 @@ describe("ClerkAuthenticationProvider", () => {
       secondFactorVerified: true,
       secondFactorVerifiedAgeMinutes: 2,
     });
+  });
+
+  it.each([
+    undefined,
+    ["sms"],
+    ["email_otp"],
+    ["totp", "sms"],
+  ])("denies unproven or unsupported factor methods %s", async (amr) => {
+    auth.mockResolvedValue({
+      userId: "clerk_user_1",
+      sessionClaims: { fva: [0, 2], amr },
+    });
+    expect(
+      (await new ClerkAuthenticationProvider().getCurrentIdentity())
+        ?.secondFactorVerified,
+    ).toBe(false);
   });
 
   it("fails closed when Clerk reports no second-factor verification", async () => {

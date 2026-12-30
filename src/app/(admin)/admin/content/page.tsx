@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { buttonVariants } from "@/components/ui/button";
 import { PageHeading } from "@/components/vocaclin/page-heading";
 import { AdminAccessState } from "@/features/admin/components/admin-access-state";
 import { AdminShell } from "@/features/admin/components/admin-shell";
@@ -10,6 +11,7 @@ import {
   formatDateTime,
   statusTone,
 } from "@/features/admin/components/admin-ui";
+import { RecoveryForm } from "@/features/admin/components/recovery-form";
 import { getGovernanceRuntime } from "@/server/application/composition/governance";
 import { evaluateCurrentStaffAccess } from "@/server/application/composition/staff-access";
 
@@ -42,15 +44,50 @@ export default async function AdminContentPage() {
       }
     >
       <PageHeading
-        description="Governance of existing content and curriculum versions. Publication, unpublication and retirement require independent two-person approval for the exact version; LEG-01 remains closed."
+        description="Prepare drafts and review exact versions. Publication requires independent approval."
         title="Content, curriculum and editorial governance"
       />
-      <AdminSection title="Content records">
+      <Link
+        href="/admin/content/reference-data"
+        className="text-sm font-medium text-brand-teal hover:underline"
+      >
+        Reference data
+      </Link>
+      <Link
+        href="/admin/content/curricula"
+        className="text-sm font-medium text-brand-teal hover:underline"
+      >
+        Curricula
+      </Link>
+      <Link
+        href="/admin/content/reviewers"
+        className="text-sm font-medium text-brand-teal hover:underline"
+      >
+        Reviewer qualifications
+      </Link>
+      <Link
+        href="/admin/content/competencies"
+        className="text-sm font-medium text-brand-teal hover:underline"
+      >
+        Competencies
+      </Link>
+      <RecoveryForm
+        capabilities={capabilities.filter(
+          (code) => code === "learning.recover",
+        )}
+      />
+      <AdminSection
+        title="Content records"
+        action={
+          context.staff?.roles.includes("content_academic_administrator") ? (
+            <Link className={buttonVariants()} href="/admin/content/new">
+              New activity draft
+            </Link>
+          ) : undefined
+        }
+      >
         {records.length === 0 ? (
-          <AdminEmpty>
-            No content records are registered in governance. Platform authoring
-            interfaces are not introduced in Phase 14A.
-          </AdminEmpty>
+          <AdminEmpty>No content records have been registered.</AdminEmpty>
         ) : (
           <ul className="grid gap-2">
             {records.map((record) => (

@@ -81,9 +81,44 @@ export const privilegedAccessStatuses = [
 ] as const;
 export type PrivilegedAccessStatus = (typeof privilegedAccessStatuses)[number];
 
+export type ProtectedTarget = Readonly<{
+  learnerUserId: string;
+  organizationId: string | null;
+  resourceId: string;
+}>;
+
+function validTarget(
+  target: ProtectedTarget | undefined,
+): target is ProtectedTarget {
+  return Boolean(
+    target &&
+      typeof target.learnerUserId === "string" &&
+      target.learnerUserId.trim() &&
+      typeof target.resourceId === "string" &&
+      target.resourceId.trim() &&
+      (target.organizationId === null ||
+        (typeof target.organizationId === "string" &&
+          target.organizationId.trim())),
+  );
+}
+
+function matchesTarget(
+  granted: ProtectedTarget | undefined,
+  requested: ProtectedTarget,
+) {
+  return (
+    validTarget(granted) &&
+    validTarget(requested) &&
+    granted.learnerUserId === requested.learnerUserId &&
+    granted.organizationId === requested.organizationId &&
+    granted.resourceId === requested.resourceId
+  );
+}
+
 export type PrivilegedAccessGrant = Readonly<{
   id: string;
   category: LearnerDataCategory;
+  target: ProtectedTarget;
   recipientUserId: string;
   requestedByUserId: string;
   approverUserId: string;
@@ -110,6 +145,7 @@ export function createPrivilegedAccessGrant(
   input: Readonly<{
     id: string;
     category: LearnerDataCategory;
+    target: ProtectedTarget;
     recipientUserId: string;
     requestedByUserId: string;
     approverUserId: string;
@@ -120,6 +156,11 @@ export function createPrivilegedAccessGrant(
     expiresAt: Date;
   }>,
 ): PrivilegedAccessGrant {
+  if (!validTarget(input.target) || input.category === "A") {
+    throw new PrivilegedAccessInvariantError(
+      "Individual access requires an exact protected target and category B–E.",
+    );
+  }
   const policy = learnerDataCategoryPolicies[input.category];
   if (!policy) {
     throw new PrivilegedAccessInvariantError(
@@ -186,6 +227,7 @@ export function createPrivilegedAccessGrant(
   return Object.freeze({
     id: input.id,
     category: input.category,
+    target: Object.freeze({ ...input.target }),
     recipientUserId: input.recipientUserId,
     requestedByUserId: input.requestedByUserId,
     approverUserId: input.approverUserId,
@@ -208,6 +250,7 @@ export type PrivilegedAccessEvaluation = Readonly<{
     | "allowed"
     | "expired"
     | "revoked"
+    | "target-mismatch"
     | "recipient-mismatch"
     | "category-mismatch"
     | "category-unavailable"
@@ -224,6 +267,7 @@ export function evaluatePrivilegedAccess(
   grant: PrivilegedAccessGrant | null,
   input: Readonly<{
     at: Date;
+    target: ProtectedTarget;
     actorUserId: string;
     category: LearnerDataCategory;
     operation: "view" | "modify" | "delete" | "download" | "export" | "share";
@@ -265,6 +309,13 @@ export function evaluatePrivilegedAccess(
     input.operation !== "view"
   ) {
     return Object.freeze({ allowed: false, reason: "operation-prohibited" });
+  }
+  if (
+    !matchesTarget(grant.target, input.target) ||
+    input.at < grant.grantedAt ||
+    grant.category === "A"
+  ) {
+    return Object.freeze({ allowed: false, reason: "target-mismatch" });
   }
   return Object.freeze({ allowed: true, reason: "allowed" });
 }
@@ -308,6 +359,7 @@ export type EmergencyAccessRetrospectiveReview = Readonly<{
 export type EmergencyAccessGrant = Readonly<{
   id: string;
   invokerUserId: string;
+  target: ProtectedTarget;
   recipientUserId: string;
   category: LearnerDataCategory;
   caseId: string | null;
@@ -327,6 +379,7 @@ export function createEmergencyAccessGrant(
   input: Readonly<{
     id: string;
     invokerUserId: string;
+    target: ProtectedTarget;
     recipientUserId: string;
     category: LearnerDataCategory;
     caseId: string | null;
@@ -336,6 +389,11 @@ export function createEmergencyAccessGrant(
     expiresAt: Date;
   }>,
 ): EmergencyAccessGrant {
+  if (!validTarget(input.target) || input.category === "A") {
+    throw new PrivilegedAccessInvariantError(
+      "Emergency access requires an exact protected target and category B–E.",
+    );
+  }
   const policy = learnerDataCategoryPolicies[input.category];
   if (!policy) {
     throw new PrivilegedAccessInvariantError(
@@ -394,6 +452,7 @@ export function createEmergencyAccessGrant(
   return Object.freeze({
     id: input.id,
     invokerUserId: input.invokerUserId,
+    target: Object.freeze({ ...input.target }),
     recipientUserId: input.recipientUserId,
     category: input.category,
     caseId: input.caseId ? input.caseId.trim() : null,
@@ -423,6 +482,7 @@ export function evaluateEmergencyAccess(
   grant: EmergencyAccessGrant,
   input: Readonly<{
     at: Date;
+    target: ProtectedTarget;
     actorUserId: string;
     category: LearnerDataCategory;
     caseStatus?: "open" | "closed" | null;
@@ -453,6 +513,13 @@ export function evaluateEmergencyAccess(
   }
   if (grant.category !== input.category) {
     return Object.freeze({ allowed: false, reason: "category-mismatch" });
+  }
+  if (
+    !matchesTarget(grant.target, input.target) ||
+    input.at < grant.grantedAt ||
+    grant.category === "A"
+  ) {
+    return Object.freeze({ allowed: false, reason: "target-mismatch" });
   }
   return Object.freeze({ allowed: true, reason: "allowed" });
 }

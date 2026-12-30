@@ -2,6 +2,7 @@ import { ObjectId } from "mongodb";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { phase6Migrations } from "@/server/application/composition/phase-6-migrations";
 import { runMigrations } from "@/server/infrastructure/persistence/mongodb/migration-runner";
+import { auditOversightMigrations } from "@/server/modules/audit-oversight";
 import { createOrganizationAssignment } from "@/server/modules/organizations/domain/assignment/organization-assignment";
 import { createOrganizationCohort } from "@/server/modules/organizations/domain/cohort/cohort";
 import {
@@ -34,7 +35,10 @@ function getDatabase() {
 }
 beforeEach(async () => {
   testDatabase = await createMongoTestDatabase();
-  await runMigrations(testDatabase.database, phase6Migrations);
+  await runMigrations(testDatabase.database, [
+    ...phase6Migrations,
+    ...auditOversightMigrations,
+  ]);
 });
 afterEach(async () => {
   await testDatabase?.close();

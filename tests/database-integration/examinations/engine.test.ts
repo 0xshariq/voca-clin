@@ -56,6 +56,48 @@ async function setup() {
   );
   return { db, policy, runtime, run, id, q, bankId, input, exam };
 }
+it("consumes one exact-version remedy without changing the original submission", async () => {
+  const { run, id, db, runtime } = await setup();
+  const original = await run((r) => r.service.begin(id, uuid()));
+  await run((r) =>
+    r.service.mutate(id, original, { ...fixture().change, submit: true }),
+  );
+  const before = await runtime.repo.attempt("learner", id, original);
+  if (!before) throw new Error("Missing original");
+  await expect(run((r) => r.service.begin(id, uuid()))).rejects.toThrow();
+  const remedies = db.collection<
+    import("@/server/modules/examinations/infrastructure/persistence/mongodb/examinations").Replacement
+  >("examination_replacements");
+  await remedies.insertOne({
+    _id: original,
+    learner: before.learner,
+    examId: id,
+    context: before.context,
+    assignmentId: null,
+    version: before.version,
+    approvalId: "approval",
+    evidence: "incident",
+    replacementId: null,
+  });
+  const next = await run((r) => r.service.begin(id, uuid()));
+  expect(next).not.toBe(original);
+  expect(await runtime.repo.attempt("learner", id, next)).toMatchObject({
+    replacementFor: original,
+  });
+  expect(await remedies.findOne({ _id: original })).toMatchObject({
+    replacementId: next,
+  });
+  expect(await runtime.repo.attempt("learner", id, original)).toEqual(before);
+  await run((r) =>
+    r.service.mutate(id, next, {
+      ...fixture().change,
+      mutation: uuid(),
+      submit: true,
+    }),
+  );
+  await expect(run((r) => r.service.begin(id, uuid()))).rejects.toThrow();
+}, 60000);
+
 it("authoring, concurrent starts, stale writes, cross-owner denial and version-independent limits", async () => {
   const { run, id, db, policy, runtime, bankId, q, input, exam } =
     await setup();
@@ -345,6 +387,12 @@ it("backs off a failed deadline, drains later work and allows learner settlement
     expect((await batch(at)).failed).toEqual([a]);
   expect((await batch(140000)).parked).toEqual([a]);
   expect((await batch(250000)).checked).toBe(0);
+  expect(await one.run((r) => r.repo.retryParkedDeadline(a, 250000))).toBe(
+    true,
+  );
+  expect(await one.run((r) => r.repo.retryParkedDeadline(a, 250000))).toBe(
+    false,
+  );
   expect(
     await one.run((r) =>
       engine(r.repo, "learner", one.policy, () => 250000).mutate(

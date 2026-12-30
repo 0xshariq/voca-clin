@@ -137,6 +137,7 @@ async function authorizeStaffOperation(
 
 export async function createStaffInvitationForTarget(
   input: Readonly<{
+    intendedUserId?: string;
     intendedEmail: string;
     roles: readonly StaffRole[];
     reason: string;
@@ -144,25 +145,22 @@ export async function createStaffInvitationForTarget(
   }>,
   dependencies: StaffGovernanceDependencies,
 ) {
-  const actorCapabilities = await authorizeStaffOperation(
+  await authorizeStaffOperation(
     { actorUserId: input.actorUserId, requiredCapability: "staff.manage" },
     dependencies,
   );
   const roles = validateRoles(input.roles);
-  if (
-    hasPrivilegedStaffRole(roles) &&
-    !actorCapabilities.includes("staff.owner_manage")
-  ) {
+  if (hasPrivilegedStaffRole(roles))
     forbidden(
-      "Only a Platform Owner may invite Platform Owner or Platform Admin authority.",
+      "Invite an ordinary role first. Protected roles require independent approval.",
     );
-  }
   const now = nowOf(dependencies);
   const token = createStaffInvitationToken();
   let invitation: StaffInvitation;
   try {
     invitation = createStaffInvitation({
       id: randomUUID(),
+      intendedUserId: input.intendedUserId,
       intendedEmail: input.intendedEmail,
       roles,
       reason: input.reason,
@@ -259,6 +257,10 @@ export async function acceptStaffInvitationByToken(
     conflict(`The staff invitation cannot be accepted: ${acceptance.reason}.`);
   }
   const roles = validateRoles(invitation.roles);
+  if (hasPrivilegedStaffRole(roles))
+    forbidden(
+      "Protected roles require independent approval through staff role assignment.",
+    );
   const existing = await dependencies.repository.findByUserId(input.userId);
   if (existing && existing.status !== "pending") {
     conflict(
@@ -689,6 +691,13 @@ export async function grantIndividualCapability(
   if (!target || target.status !== "active") {
     validation("Individual grants require an active staff recipient.");
   }
+  if (
+    input.code === "reviewer_qualifications.manage" &&
+    (!hasPrivilegedStaffRole(target.roles) || input.scope !== "platform")
+  )
+    forbidden(
+      "Reviewer designation requires an eligible platform role and platform scope.",
+    );
   const now = nowOf(dependencies);
   let grant: StaffIndividualGrant;
   try {
@@ -745,6 +754,14 @@ export async function grantIndividualCapability(
       mapApprovalError(error);
     }
   }
+  if (
+    input.code === "reviewer_qualifications.manage" &&
+    (!executedApproval ||
+      executedApproval.requesterUserId !== input.actorUserId ||
+      !executedApproval.subjectUserIds.includes(input.targetUserId) ||
+      executedApproval.decidedByUserId === input.targetUserId)
+  )
+    forbidden("Independent designation approval is required.");
   await dependencies.repository.insertGrant(grant);
   if (executedApproval) {
     await markApprovalExecutedRecord(

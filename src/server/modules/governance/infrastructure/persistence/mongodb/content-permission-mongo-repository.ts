@@ -19,13 +19,16 @@ export const contentPermissionsCollectionName =
 
 type ContentRightsDocument = Document & {
   _id: ObjectId;
+  qualification?: ContentRights["qualification"];
   contentId: string;
   version: ContentRights["version"];
   permittedUse: string;
   permissionEvidenceReference: string;
+  licence?: ContentRights["licence"];
   recordedByUserId: string;
   status: ContentRights["status"];
   recordedAt: Date;
+  expiresAt?: Date | null;
   revokedAt: Date | null;
 };
 
@@ -49,9 +52,12 @@ export class ContentPermissionMongoRepository
         version: rights.version,
         permittedUse: rights.permittedUse,
         permissionEvidenceReference: rights.permissionEvidenceReference,
+        licence: rights.licence,
+        qualification: rights.qualification,
         recordedByUserId: rights.recordedByUserId,
         status: rights.status,
         recordedAt: rights.recordedAt,
+        expiresAt: rights.expiresAt,
         revokedAt: rights.revokedAt,
       },
       { session: this.session },
@@ -116,15 +122,20 @@ function toObjectId(id: string): ObjectId {
 }
 
 function toContentRights(document: ContentRightsDocument): ContentRights {
-  const rights = createContentRights({
-    id: document._id.toHexString(),
-    contentId: document.contentId,
-    version: document.version,
-    permittedUse: document.permittedUse,
-    permissionEvidenceReference: document.permissionEvidenceReference,
-    recordedByUserId: document.recordedByUserId,
-    recordedAt: document.recordedAt,
-  });
+  const rights = {
+    ...createContentRights({
+      id: document._id.toHexString(),
+      contentId: document.contentId,
+      version: document.version,
+      permittedUse: document.permittedUse,
+      permissionEvidenceReference: document.permissionEvidenceReference,
+      licence: document.licence,
+      recordedByUserId: document.recordedByUserId,
+      recordedAt: document.recordedAt,
+      expiresAt: document.expiresAt,
+    }),
+    qualification: document.qualification,
+  };
   return document.status === "revoked"
     ? revokeContentRights(rights, document.revokedAt ?? new Date(Number.NaN))
     : rights;
