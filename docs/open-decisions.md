@@ -144,3 +144,5 @@ The Phase 15 review package is prepared offline. Company review, rights clearanc
 See the [acceptance and operations checklist](phase-15-acceptance.md) for current engineering gaps, role tests and the external approval register.
 
 Phase 14B closed at its engineering boundary on 2026-12-29. Signed-in acceptance and intermittent Clerk development redirects are tracked under Phase 15 Q92. External delivery and scheduler activation remain gated.
+
+The 30 December Phase 15 amendment limits the remaining implementation to Release 1 foundations. Company clearance for content and retention, live delivery and scheduling, pilot activation and signed-in acceptance remain separate gates.

@@ -28,7 +28,7 @@ export type PrivacyRequest = {
     | "delivered"
     | "declined";
   assignedTo?: string;
-  approvalId?: string;
+  approvalId?: string | null;
   response?: string;
   readyUntil?: Date;
   revision: number;

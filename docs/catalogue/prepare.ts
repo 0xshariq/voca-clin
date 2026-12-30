@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
+import { practiceDrafts } from "../../src/server/application/composition/practice-drafts";
 import { createLearningActivity } from "../../src/server/modules/learning/domain/activity/learning-activity";
-import { authorQuestion } from "../../src/shared/contracts/question-bank/authoring";
 
 const read = (name: string) =>
   readFileSync(new URL(name + ".txt", import.meta.url), "utf8")
@@ -177,44 +177,6 @@ export function prepareCatalogue() {
     ...draft(line, `practice-${i + 1}`, i),
     domain: i < 20 ? "general-english" : "healthcare-english",
   }));
-  const examinations = groups("practice").map(([title, ...lines], i) => {
-    const domain = i < 2 ? "general_language" : "healthcare_language";
-    const questions = lines.map((line, j) => {
-      const [prompt, correct, other, third, explanation] = line.split("|");
-      const options = [correct, other, third].map((label, k) => ({
-        label,
-        id: `00000000-0000-4000-8000-${String(1000 * i + 10 * j + k).padStart(12, "0")}`,
-      }));
-      const option = options[0].id;
-      const type = "single_choice";
-      const item = authorQuestion.parse({
-        content: {
-          prompt,
-          domain,
-          difficulty: i % 2 ? "intermediate" : "beginner",
-          fields: {
-            type,
-            options: [...options.slice(j % 3), ...options.slice(0, j % 3)],
-          },
-        },
-        key: { type, option },
-      });
-      return {
-        id: `exam-${i + 1}-${j + 1}`,
-        version: 1,
-        explanation,
-        objective: title,
-        ...item,
-      };
-    });
-    return {
-      title,
-      domain,
-      instructions: "Choose one answer per question. This is practice only.",
-      durationMinutes: 30,
-      retakes: "unlimited",
-      questions,
-    };
-  });
+  const examinations = practiceDrafts(read("practice").join("\n"));
   return { provenance, courses, standalone, examinations };
 }

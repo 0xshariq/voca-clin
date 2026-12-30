@@ -103,6 +103,33 @@ export default async function AdminPrivacy({
                             )}
                           </>
                         )}
+                      {item.kind === "Erasure" &&
+                        item.status === "reviewed" && (
+                          <div className="grid gap-2">
+                            <label htmlFor={item._id + "-legal"}>
+                              Legal review reference for learner profile
+                              <Input
+                                id={item._id + "-legal"}
+                                name="legalReference"
+                                maxLength={200}
+                              />
+                            </label>
+                            <Button name="operation" value="requestHold">
+                              Request profile hold
+                            </Button>
+                            <Button name="operation" value="requestRelease">
+                              Request hold release
+                            </Button>
+                            <Button name="operation" value="requestErasure">
+                              Request profile erasure after closure
+                            </Button>
+                            {item.approvalId && (
+                              <Button name="operation" value="applyRetention">
+                                Apply approved profile decision
+                              </Button>
+                            )}
+                          </div>
+                        )}
                       {item.kind === "Export" && (
                         <Button name="operation" value="prepare">
                           Authorize profile download

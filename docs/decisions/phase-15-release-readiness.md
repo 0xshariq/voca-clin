@@ -3673,3 +3673,13 @@ Privacy processing now supports a reviewed account-closure request followed by i
 ### Current verification and handoff, 2026-12-29
 
 The [acceptance record](../phase-15-acceptance.md) consolidates the test results, manual checklist, traceability and open work. Automated checks include original draft validation, resource concurrency, exact-version remedies, account closure rollback and enforcement isolation. The previous reconciliation remains historical. No live email, production data changes or scheduler activation occurred.
+
+### Release 1 foundations, 30 December 2026
+
+The owner narrowed the remaining work to foundations. Q27 and Q40 use the existing CAA command route to stage one original practice set with its own scoped bank, 25 validated questions and pinned keys. A transaction also saves the author scope, receipt, governance draft and audit. The server reads the fixed catalogue source. The browser submits only the set index. Independent review, rights clearance and publication remain mandatory. Q54 rejects subjective, mismatched or unkeyed evaluated questions before staging. The exam detail restricts lookup to platform records.
+
+Q58–59 use the existing privacy request and Approval Center for profile retention. A reviewed erasure request needs a legal review reference, fresh privacy authority and independent approval. The original requester may execute the exact approved revision. A hold records owner, reason, effective date and 90-day review date. A release requires a separate decision. Erasure is limited to a closed account's profile and preferences. A shared transactional guard prevents concurrent hold and erasure, and records the erasure time for reconciliation. The audit and request outcome commit with the change. Other data categories require separate legal review.
+
+Q14–16 add a bounded local maintenance command using existing handlers. The worker records lease ownership, progress and backoff in vc_local_jobs. It handles deadline recovery, completion checks, credentials, reminders, transactional notices, review tasks and isolated notification cleanup. Access and approval expiry remain enforced when used. See src/worker/README.md. Production scheduling, live delivery and destructive retention automation require separate authorization. Verification pending.
+
+The [verification report](../phase-15-acceptance.md) supersedes the earlier engineering gap summary for these foundations. The owner’s revised scope leaves the final release acceptance and production gates open.

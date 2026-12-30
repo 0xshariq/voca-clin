@@ -6,6 +6,14 @@ import { phase14bMigrations } from "./phase-14b-migrations";
 export const phase15Migrations: MongoMigration[] = [
   ...phase14bMigrations,
   {
+    version: "2026-12-30-retention-001",
+    description: "Bounded profile hold reviews and local worker recovery",
+    async up(db) {
+      await db.collection("vc_profile_holds").createIndex({ reviewAt: 1 });
+      await db.collection("vc_local_jobs").createIndex({ state: 1, dueAt: 1 });
+    },
+  },
+  {
     version: "2026-12-29-notification-integrations-001",
     description:
       "Index application recovery and transactional email rate windows",

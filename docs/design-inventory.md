@@ -160,3 +160,5 @@ The existing staff settings page includes a transactional delivery review panel.
 Phase 15 extends the existing profile form with optional personalization and the Approval Center with capacity and examination eligibility requests. These use existing form and section components. The signed-in review should exercise both desktop and mobile layouts.
 
 The existing /admin/content/new and /admin/content/[versionId] screens now use the same admin form layout for structured activities and protected evaluation previews.
+
+The existing examination and privacy screens now include practice draft controls and profile retention actions. Both use the existing staff shell, form controls and section layout.

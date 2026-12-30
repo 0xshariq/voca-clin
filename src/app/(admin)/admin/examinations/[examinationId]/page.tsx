@@ -38,7 +38,7 @@ export default async function AdminExaminationDetailPage(
   const database = await getDatabase();
   const document = await database
     .collection("examinations")
-    .findOne({ _id: examinationId } as never);
+    .findOne({ _id: examinationId, "owner.kind": "platform" } as never);
   const scoped = await database
     .collection("platform_exam_authors")
     .findOne({ _id: examinationId, userId: actor.userId } as never);
@@ -82,7 +82,7 @@ export default async function AdminExaminationDetailPage(
       <AdminSection
         action={
           <AdminBadge tone={retired ? "critical" : "info"}>
-            {retired ? "retired" : "active"}
+            {retired ? "retired" : active ? "active" : "draft"}
           </AdminBadge>
         }
         title="Examination record"

@@ -8,6 +8,7 @@ import {
   privacyKinds,
   privacyRequests,
 } from "@/server/application/composition/privacy";
+import { changeProfileRetention } from "@/server/application/composition/profile-retention";
 import { dispatchNotice } from "@/server/application/notifications/events";
 import { limitRequest } from "@/server/application/request-limits";
 import { pendingNotice } from "@/server/infrastructure/persistence/mongodb/notice-delivery";
@@ -77,6 +78,10 @@ export async function processPrivacyAction(form: FormData) {
           "decline",
           "prepare",
           "requestClosure",
+          "requestHold",
+          "requestRelease",
+          "requestErasure",
+          "applyRetention",
           "close",
         ])
         .parse(form.get("operation"));
@@ -110,7 +115,104 @@ export async function processPrivacyAction(form: FormData) {
         )
           throw new Error("Unavailable");
         const change: Record<string, unknown> = {};
-        if (operation === "requestClosure" || operation === "close") {
+        if (
+          [
+            "requestHold",
+            "requestRelease",
+            "requestErasure",
+            "applyRetention",
+          ].includes(operation)
+        ) {
+          if (item.kind !== "Erasure" || item.status !== "reviewed")
+            throw new Error("Review required.");
+          const approvals = new ApprovalMongoRepository(
+            runtime.database,
+            session,
+          );
+          const dependencies = { ...deps, approvals };
+          const stored = item.approvalId
+            ? await approvals.findById(item.approvalId)
+            : null;
+          const executing = operation === "applyRetention";
+          const decision = z
+            .enum(["hold", "release", "erase"])
+            .parse(
+              executing
+                ? stored?.payload.operation
+                : operation === "requestHold"
+                  ? "hold"
+                  : operation === "requestRelease"
+                    ? "release"
+                    : "erase",
+            );
+          const evidence = z
+            .string()
+            .trim()
+            .min(1)
+            .max(200)
+            .parse(
+              executing ? stored?.payload.evidence : form.get("legalReference"),
+            );
+          const target = {
+            actionType: "privacy_fulfilment" as const,
+            targetType: "privacy_request",
+            targetId: id,
+            targetVersion: String(item.revision + (executing ? 0 : 1)),
+            scope: "learner_profile",
+            payload: { userId: item.userId, operation: decision, evidence },
+          };
+          if (!executing) {
+            if (
+              stored &&
+              ["pending", "approved"].includes(stored.status) &&
+              stored.expiresAt > new Date()
+            )
+              throw new Error("Pending approval.");
+            const approval = await requestApproval(
+              {
+                ...target,
+                summary: `Profile retention: ${decision}`,
+                reason,
+                requesterUserId: actor.actorUserId,
+                subjectUserIds: [item.userId],
+              },
+              dependencies,
+            );
+            change.approvalId = approval.id;
+          } else {
+            if (!stored || stored.requesterUserId !== actor.actorUserId)
+              throw new Error("Unavailable");
+            const approval = await requireApprovedExecution(
+              {
+                ...target,
+                approvalRequestId: stored.id,
+                executorUserId: actor.actorUserId,
+              },
+              dependencies,
+            );
+            await changeProfileRetention(runtime.database, session, {
+              userId: item.userId,
+              actor: actor.actorUserId,
+              reason: stored.reason,
+              evidence,
+              operation: decision,
+              at: new Date(),
+            });
+            await markApprovalExecutedRecord(
+              approval,
+              { executedByUserId: actor.actorUserId },
+              dependencies,
+            );
+            change.approvalId = null;
+            change.response =
+              decision === "hold"
+                ? "Your profile is subject to a retention exception."
+                : decision === "release"
+                  ? "The profile retention exception has ended."
+                  : "Your learner profile and preferences have been erased.";
+            if (decision === "erase") change.status = "delivered";
+          }
+        } else if (operation === "requestClosure" || operation === "close") {
           if (item.kind !== "Account closure" || item.status !== "reviewed")
             throw new Error("Review required.");
           const approvals = new ApprovalMongoRepository(
@@ -203,7 +305,7 @@ export async function processPrivacyAction(form: FormData) {
         if (
           operation !== "assign" &&
           operation !== "triage" &&
-          operation !== "requestClosure"
+          !operation.startsWith("request")
         )
           change.notice = pendingNotice(item.revision + 1);
         const saved = await requests.updateOne(

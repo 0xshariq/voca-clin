@@ -15,6 +15,7 @@ import {
 import {
   type Examination,
   freezeVersion,
+  requireDeliverableVersion,
   requireExam,
   type Version,
   validateDraft,
@@ -179,6 +180,7 @@ export function engine(
       }
       const v =
         action === "activate" ? freezeVersion(exam, questions) : undefined;
+      if (v) requireDeliverableVersion(v);
       if (v && owner.kind === "platform") {
         await policy.stage?.(v);
         // Stage an immutable candidate for exact-version review before publication.
@@ -204,6 +206,7 @@ export function engine(
       requireExam(
         v && sameOwner(v.owner, exam.owner) && (await policy.publish(v)),
       );
+      requireDeliverableVersion(v);
       await repo.write({
         ...exam,
         active: v.version,

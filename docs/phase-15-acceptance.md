@@ -50,9 +50,17 @@ The Phase 15 reconciliation lists all 29 acceptance conditions. The following ar
 | ACC-022–025 | Trust & Safety, notification outbox, provider mocks and reporting suites | Appeal remediation, delivery reconciliation and live operations |
 | ACC-026–029 | Migration replay, bounded recovery, permission checks and protected routes | Pilot load, full restore, retention and complete signed-in acceptance |
 
-## Remaining engineering work
+## Release 1 foundations and acceptance
 
-The current implementation still needs a full governed platform question and examination authoring journey for the draft catalogue, complete privacy fulfilment and legal-hold processing, and the remaining recurring work and operational safeguards. Recheck the approval and recovery paths with real roles. The pilot load test requires a production-like environment with isolated authenticated identities. The draft package and automated tests establish neither company approval nor release acceptance.
+The owner narrowed the remaining work to foundations on 30 December. The CAA can stage a practice set through the existing authoring and governance routes. A reviewed privacy request can initiate an independent decision for a learner profile hold, release or erasure after closure. Local workers can run bounded recovery, reminders, delivery, review tasks and notification cleanup.
+
+The wider retention schedule, other record categories, live scheduling and live email require separate authority. The owner still needs to verify the signed-in workflows. Company review, rights clearance, pilot load testing and full backup restoration remain open. The draft package is ready for review.
+
+### Additional staff checks
+
+- [ ] Select a practice set at /admin/examinations. Verify the bank, 25 pinned questions, draft status and assigned reviewer access. Check that a different author cannot submit or inspect the draft keys.
+- [ ] Process a synthetic erasure request at /admin/privacy. Verify the legal reference, independent decision, profile hold and release. Test that an active account or active hold blocks erasure.
+- [ ] Run the local maintenance command against disposable data. Check retry, expired leases, deduplication and audit records.
 
 ## Local prerequisites
 
@@ -70,3 +78,13 @@ Use the environment variable names in [.env.example](../.env.example). Keep test
 - The final pnpm build generated 97 pages successfully. The two failing mobile WebKit cases were repeated against that build. The learner routes passed on the first retry. The institution test repeated the Clerk handshake failure, then passed on a separate retry. All 100 browser cases have a passing result across runs. The redirects remain intermittent and require manual investigation. These results are not a clean single matrix run.
 - The final pnpm typecheck and pnpm lint --reporter=summary passed. The final database suite covered replacement attempts. The subsequent privacy changes were verified by the four-case identity suite and the eight API tests.
 - node --conditions=react-server --import tsx tests/helpers/examination-browser.ts passed on the isolated synthetic learner app. The first run exposed a case-sensitive HTTP method assertion. The next run timed out waiting for network inactivity while the shell polled. The helper now waits for visible controls and a persisted start receipt. The final run passed private authoring, edits, activation, rate limiting, autosave, reload, offline handling, recovery, review, submission and the released result. The test app does not mount the notifications endpoint, so its polling returned 404. The actual notification contract passed separately.
+
+## Foundation verification, 30 December 2026
+
+- pnpm test passed 400 tests in 94 files. The initial run exposed two historical assessment regressions. The objective validation now runs at activation and publication. Both original cases passed on rerun.
+- pnpm test:api passed eight cases in three files. pnpm test:database --maxWorkers=2 --testTimeout=90000 passed 112 cases in 30 files on isolated MongoDB 8.0.12. The platform and retention suites exercised exact draft staging, replay, actor scope, profile holds, erasure and worker leases.
+- pnpm typecheck, pnpm lint --reporter=summary, pnpm build and git diff --check passed. The build generated 97 pages. Biome reported 59 informational suggestions.
+- pnpm db:migrate:phase15 ran on the disposable replica set. The first pnpm worker:maintenance reviews invocation failed to load React in the standalone process. Using the existing worker bootstrap resolved the issue. Two successful invocations produced one quarterly review task.
+- Browser testing used a temporary Playwright configuration with next start and a 20-second assertion timeout. The desktop and mobile Chromium projects passed all 40 public and signed-out checks. Firefox and WebKit used isolated desktop libraries and software rendering. The temporary WebKit launcher preserved the library path. Host dependency preflight was disabled for the isolated runtime.
+- pnpm test:e2e --config=/tmp/vc-browser-only/built.config.ts --project=chromium --project=mobile-chromium --workers=2 --timeout=90000 passed 40 cases. The same command with --project=firefox --project=webkit --project=mobile-webkit passed 60 cases. Both runs completed with zero failures or skips.
+- Branch phase-15-implementation. The 30 December foundation milestone is complete. The next step is owner testing with signed-in roles. The launch and production gates remain open.

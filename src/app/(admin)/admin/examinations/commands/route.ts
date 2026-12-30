@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { readFile } from "node:fs/promises";
 import { z } from "zod";
 import { assessmentPolicy } from "@/server/application/composition/examinations";
 import { getGovernanceRuntime } from "@/server/application/composition/governance";
@@ -7,6 +8,7 @@ import {
   platformOwner,
 } from "@/server/application/composition/platform-authoring";
 import { getPlatformOperationsRuntime } from "@/server/application/composition/platform-operations";
+import { practiceDrafts } from "@/server/application/composition/practice-drafts";
 import {
   assessmentRetryAfter,
   engine,
@@ -27,6 +29,7 @@ import {
 
 const prior = z.strictObject({ id, revision: z.int().positive() }).optional();
 const commands = z.discriminatedUnion("op", [
+  z.strictObject({ op: z.literal("practice"), index: z.int().min(0).max(3) }),
   z.strictObject({ op: z.literal("bank"), title: label, existing: prior }),
   z.strictObject({
     op: z.literal("question"),
@@ -129,15 +132,16 @@ export async function POST(request: Request) {
             command.retire,
           );
         } else {
+          const existing = command.op === "exam" ? command.existing : undefined;
           if (
-            command.existing &&
-            !(await exams.findOne(
-              { _id: command.existing.id, userId },
-              { session },
-            ))
+            existing &&
+            !(await exams.findOne({ _id: existing.id, userId }, { session }))
           )
             throw new Error("Examination unavailable.");
-          if (!["practice", "mock"].includes(command.content.purpose))
+          if (
+            command.op === "exam" &&
+            !["practice", "mock"].includes(command.content.purpose)
+          )
             throw new Error("Unsupported purpose.");
           const service = engine(examStore(db, session), userId, {
             ...base,
@@ -191,18 +195,73 @@ export async function POST(request: Request) {
               }
             },
           });
+          let content: z.infer<typeof draft>;
+          if (command.op === "practice") {
+            const source = await readFile(
+              "docs/catalogue/practice.txt",
+              "utf8",
+            );
+            const practice = practiceDrafts(source)[command.index];
+            const bankId = await banks.saveBank(practice.title);
+            await bankScopes.insertOne({ _id: bankId, userId }, { session });
+            for (const item of practice.questions)
+              await banks.save(bankId, {
+                content: item.content,
+                key: item.key,
+              });
+            const stored = await banks.questions(bankId);
+            const questions = practice.questions.map((item) => {
+              const q = stored.find(
+                (q) => q.content.prompt === item.content.prompt,
+              );
+              if (!q) throw new Error("Missing practice question.");
+              return { id: q.id, version: q.version };
+            });
+            content = draft.parse({
+              title: practice.title,
+              domain: practice.domain,
+              description:
+                "Original AI-assisted practice draft. Academic review and rights clearance required.",
+              instructions: practice.instructions,
+              difficulty: "unspecified",
+              purpose: "practice",
+              visibility: "eligible_platform",
+              framework: null,
+              settings: {
+                durationMinutes: practice.durationMinutes,
+                attemptLimit: null,
+                shuffleQuestions: false,
+                shuffleOptions: false,
+                backward: true,
+                flagging: true,
+                allowUnanswered: true,
+                review: true,
+              },
+              sections: [
+                {
+                  id: crypto.randomUUID(),
+                  title: practice.title,
+                  instructions: practice.instructions,
+                  shuffle: null,
+                  groups: [
+                    { id: crypto.randomUUID(), material: null, questions },
+                  ],
+                },
+              ],
+            });
+          } else content = command.content;
           saved = await service.edit(
             platformOwner,
-            command.content,
-            command.existing,
-            command.action,
+            content,
+            existing,
+            command.op === "practice" ? "activate" : command.action,
             async (refs) => {
               const questions = await banks.resolve(refs);
               for (const q of questions) await requireBank(q.bankId);
               return questions;
             },
           );
-          if (!command.existing)
+          if (!existing)
             await exams.insertOne({ _id: saved, userId }, { session });
         }
         await requests.insertOne(
@@ -217,7 +276,8 @@ export async function POST(request: Request) {
           resourceId: saved,
           outcome: "success",
           reason:
-            command.op === "exam" && command.action === "activate"
+            command.op === "practice" ||
+            (command.op === "exam" && command.action === "activate")
               ? "Staged an exact version for independent review."
               : "Saved a platform draft.",
         });

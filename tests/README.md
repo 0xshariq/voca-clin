@@ -64,3 +64,7 @@ The examination engine database tests cover the single-use allowance, preserved 
 The privacy export API contract now checks optional profile projections. The identity deletion suite checks the shared account closure workflow.
 
 The [Phase 15 verification record](../docs/phase-15-acceptance.md) lists the observed counts, environment, browser retries and coverage gaps. The separate design preview lint result does not affect application lint.
+
+The Phase 15 platform suite covers practice staging, author scope and objective keys. The retention and maintenance suite covers legal hold protection, approval-bound data scope, rollback, leases and repeated review tasks.
+
+The 30 December verification passed all 100 browser cases across five projects. See the [verification record](../docs/phase-15-acceptance.md) for commands and the signed-in checklist.

@@ -10,6 +10,7 @@ import {
   update,
   validateDraft,
 } from "@/server/modules/examinations";
+import { requireDeliverableVersion } from "@/server/modules/examinations/domain/examination";
 import { createVersion, validKey } from "@/server/modules/question-bank";
 import { fixture, uuid } from "../../fixtures/examination";
 
@@ -321,4 +322,54 @@ it("enforces the approved examination configuration without rewriting historical
   }));
   expect(() => check({ sections: [{ ...section, groups }] })).toThrow();
   expect(version).toEqual(original);
+});
+
+it("requires objective keys for new platform delivery and preserves personal unmarked practice", () => {
+  const { version, question } = fixture();
+  const platform = {
+    ...version,
+    owner: { kind: "platform" as const, id: "platform" },
+    definition: {
+      ...version.definition,
+      settings: { ...version.definition.settings, evaluationIntent: undefined },
+    },
+  };
+  expect(() =>
+    requireDeliverableVersion({
+      ...platform,
+      questions: [{ ...question, key: null }],
+    }),
+  ).toThrow(/objective/);
+  expect(() =>
+    requireDeliverableVersion({
+      ...platform,
+      questions: [
+        {
+          ...question,
+          content: { ...question.content, domain: "healthcare_language" },
+        },
+      ],
+    }),
+  ).toThrow(/domain/);
+  const written = {
+    ...question,
+    content: { ...question.content, fields: { type: "short_answer" as const } },
+    key: { type: "short_answer" as const, reference: "Example" },
+  };
+  expect(() =>
+    requireDeliverableVersion({ ...platform, questions: [written] }),
+  ).toThrow(/objective/);
+  expect(() =>
+    requireDeliverableVersion({
+      ...version,
+      questions: [written],
+      definition: {
+        ...version.definition,
+        settings: {
+          ...version.definition.settings,
+          evaluationIntent: "self_practice",
+        },
+      },
+    }),
+  ).not.toThrow();
 });

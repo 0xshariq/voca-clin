@@ -85,6 +85,15 @@ export async function submitDraftReview(form: FormData) {
           applicationErrorCodes.validation,
           "Check the draft version and review reason.",
         );
+      if (
+        record.contentType === "examination" &&
+        !(await (
+          await getDatabase()
+        )
+          .collection<{ _id: string }>("platform_exam_authors")
+          .findOne({ _id: id, userId: actorId }))
+      )
+        throw new Error("Examination unavailable.");
       if (record.contentType === "curriculum") {
         const curriculum = await (
           await getCurriculumRuntime()

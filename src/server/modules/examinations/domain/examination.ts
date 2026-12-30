@@ -152,6 +152,30 @@ export function freezeVersion(
     questions: pinned,
   } satisfies Version;
 }
+export function requireDeliverableVersion(version: Version) {
+  const { owner, definition, questions } = version;
+  if (
+    owner.kind === "personal" &&
+    definition.settings.evaluationIntent === "self_practice"
+  )
+    return;
+  for (const question of questions) {
+    requireExam(
+      question.key &&
+        !["short_answer", "extended_response", "spoken_response"].includes(
+          question.content.fields.type,
+        ) &&
+        validKey(question.content, question.key),
+      "Complete every objective key for evaluated exams.",
+    );
+    requireExam(
+      owner.kind !== "platform" ||
+        question.content.domain === definition.domain,
+      "Use questions from the examination domain.",
+    );
+  }
+}
+
 function order<T>(items: T[], shuffle: boolean, random: () => number) {
   const copy = [...items];
   if (shuffle)

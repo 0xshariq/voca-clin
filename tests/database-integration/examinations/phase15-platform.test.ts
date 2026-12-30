@@ -106,7 +106,34 @@ it("stages an immutable platform candidate without activating it or exposing ans
         record?.currentVersion?.versionId ?? "",
       ),
     ).toBeTruthy();
+    const token = uuid();
+    const imported = await (
+      await command({ op: "practice", index: 0 }, token)
+    ).json();
+    expect(
+      await (await command({ op: "practice", index: 0 }, token)).json(),
+    ).toEqual(imported);
+    expect((await command({ op: "practice", index: 4 })).status).toBe(400);
+    const practice = await (await getGovernanceRuntime(db)).content.findById(
+      imported.id,
+    );
+    expect(practice?.status).toBe("draft");
+    const candidate = await examStore(db).version(
+      imported.id,
+      practice?.currentVersion?.versionId ?? "",
+    );
+    expect(candidate?.questions).toHaveLength(25);
+    expect(
+      candidate?.questions.every((q) => q.key?.type === "single_choice"),
+    ).toBe(true);
+    expect((await examStore(db).get(imported.id))?.active).toBeNull();
+    expect(
+      await db
+        .collection("platform_exam_authors")
+        .countDocuments({ _id: imported.id, userId: actor.id }),
+    ).toBe(1);
     actor.role = "platform_owner";
+    expect((await command({ op: "practice", index: 0 })).status).toBe(403);
     expect((await command({ op: "bank", title: "Another bank" })).status).toBe(
       403,
     );
