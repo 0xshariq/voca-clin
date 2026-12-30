@@ -93,7 +93,7 @@ async function PrivacyPage({
             Details
             <Textarea id="details" name="details" required maxLength={2000} />
           </label>
-          <Button>Submit request</Button>
+          <Button type="submit">Submit request</Button>
         </form>
         <h2 className="text-xl font-semibold">Your requests</h2>
         {!items.length && <p>No requests yet.</p>}
@@ -110,7 +110,7 @@ async function PrivacyPage({
               (item.readyUntil > new Date() ? (
                 <form action="/api/privacy/export" method="post">
                   <input type="hidden" name="id" value={item._id} />
-                  <Button>
+                  <Button type="submit">
                     Download personal data before{" "}
                     {item.readyUntil.toUTCString()}
                   </Button>

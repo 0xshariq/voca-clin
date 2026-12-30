@@ -193,6 +193,7 @@ export default async function AdminSettingsPage(
                   required
                 />
                 <Button
+                  type="submit"
                   name="operation"
                   value={delivery.state === "pending" ? "record" : "verify"}
                 >
@@ -238,6 +239,7 @@ export default async function AdminSettingsPage(
                         maxLength={500}
                       />
                       <Button
+                        type="submit"
                         name="decision"
                         value={verify ? "verify" : "retry"}
                       >

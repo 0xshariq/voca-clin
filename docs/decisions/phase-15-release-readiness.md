@@ -3698,3 +3698,17 @@ The owner restored the full approved Release 1 engineering scope after the earli
 - The approved draft package remains subject to academic and rights review. The PR checks are prepared for company-controlled CI. No production scheduler, service, credential, migration, reviewer designation, deployment or live message was activated.
 
 The [final audit and verification](../phase-15-acceptance.md) records the 12 review areas, local verification, signed-in acceptance and external gates. The product owner will conduct manual role testing. The approved engineering pass is ready for code review.
+
+### Owner bootstrap review fix
+
+The bootstrap command requires an explicit environment selector in the process environment. Development and test now read and normalize the allowlisted email after loading local files. Production uses process configuration only.
+
+30 December 2026, phase-15-implementation. tests/unit/bootstrap-platform-owner.test.ts passed all three cases with pnpm test bootstrap-platform-owner. The temporary file supplied a mixed-case address with surrounding whitespace. The mocked lookup received the normalized value. The other cases covered an explicit process override and denial before local file loading in production. No real owner was created.
+
+pnpm lint --reporter=summary passed with 95 informational style suggestions. pnpm typecheck, node scripts/check-boundaries.mjs, git diff --check and pnpm build passed. pnpm test passed 406 cases, pnpm test:api passed 9 and pnpm test:database --maxWorkers=2 --testTimeout=90000 passed 117 on an isolated loopback replica set. The bootstrap browser run passed 99 of 100 cases. Mobile WebKit encountered an intermittent protected-route redirect loop. Automatic approval review blocked the retry due to a usage limit.
+
+### Privacy and recovery form review
+
+The learner privacy request and download, staff privacy processing, recovery and mandatory notification follow-up forms explicitly submit their existing actions. Base UI defaults to a non-submitting button. The selected decision and operation values travel with the form. Server-side permissions, validation and audit remain in the owning actions.
+
+30 December 2026. A local DOM check rendered all 19 affected buttons with the application components and confirmed click submission, including the retry and verify values. The final pnpm test run passed 406 cases and pnpm test:api passed 9. Lint, type checking, architecture checks and git diff --check passed. The final Turbopack build encountered font network restrictions and then a CSS worker port restriction. The Webpack build was started separately. Signed-in acceptance remains open.

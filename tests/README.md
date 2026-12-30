@@ -72,3 +72,7 @@ The 30 December verification passed all 100 browser cases across five projects. 
 ## Final Release 1 regression map
 
 The closure checks cover staff redirects, transactional bootstrap, scoped participation recovery, privacy redaction and category holds, reviewer succession, monitoring thresholds and authenticated worker gates. Use the temporary replica set and the full browser matrix as described in the acceptance record. Signed-in testing requires separate authorized test identities.
+
+The owner bootstrap regression uses a synthetic .env.local and mocked Clerk and MongoDB boundaries. Verify address normalization, process precedence and production isolation without provisioning an account.
+
+The privacy and settings form regression checks the rendered submit controls and the selected recovery decision.

@@ -10,10 +10,6 @@ const bootstrapEnvironment = process.env.PHASE14A_BOOTSTRAP_ENVIRONMENT;
 const allowedEnvironments = ["development", "test", "production"] as const;
 type BootstrapEnvironment = (typeof allowedEnvironments)[number];
 
-const allowlistedEmail = (process.env.PLATFORM_OWNER_BOOTSTRAP_EMAIL ?? "")
-  .trim()
-  .toLowerCase();
-
 async function findVerifiedClerkSubject(email: string): Promise<string | null> {
   try {
     const client = await clerkClient();
@@ -52,6 +48,9 @@ async function main(environment: BootstrapEnvironment) {
     for (const envFile of [`.env.${environment}.local`, ".env.local", ".env"]) {
       if (existsSync(envFile)) process.loadEnvFile(envFile);
     }
+  const allowlistedEmail = (process.env.PLATFORM_OWNER_BOOTSTRAP_EMAIL ?? "")
+    .trim()
+    .toLowerCase();
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(allowlistedEmail)) {
     throw new Error(
       "Set PLATFORM_OWNER_BOOTSTRAP_EMAIL to the single allowlisted owner email.",

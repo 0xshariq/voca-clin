@@ -76,7 +76,7 @@ export default async function AdminPrivacy({
                   maxLength={500}
                   required
                 />
-                <Button name="operation" value="verifyErasure">
+                <Button type="submit" name="operation" value="verifyErasure">
                   Verify erasure
                 </Button>
               </form>
@@ -113,23 +113,31 @@ export default async function AdminPrivacy({
                 <div className="flex flex-wrap gap-2">
                   {process ? (
                     <>
-                      <Button name="operation" value="assign">
+                      <Button type="submit" name="operation" value="assign">
                         Assign
                       </Button>
-                      <Button name="operation" value="review">
+                      <Button type="submit" name="operation" value="review">
                         Record review
                       </Button>
-                      <Button name="operation" value="decline">
+                      <Button type="submit" name="operation" value="decline">
                         Decline
                       </Button>
                       {item.kind === "Account closure" &&
                         item.status === "reviewed" && (
                           <>
-                            <Button name="operation" value="requestClosure">
+                            <Button
+                              type="submit"
+                              name="operation"
+                              value="requestClosure"
+                            >
                               Request independent closure approval
                             </Button>
                             {item.approvalId && (
-                              <Button name="operation" value="close">
+                              <Button
+                                type="submit"
+                                name="operation"
+                                value="close"
+                              >
                                 Execute approved closure
                               </Button>
                             )}
@@ -157,17 +165,33 @@ export default async function AdminPrivacy({
                                 ))}
                               </select>
                             </label>
-                            <Button name="operation" value="requestHold">
+                            <Button
+                              type="submit"
+                              name="operation"
+                              value="requestHold"
+                            >
                               Request profile hold
                             </Button>
-                            <Button name="operation" value="requestRelease">
+                            <Button
+                              type="submit"
+                              name="operation"
+                              value="requestRelease"
+                            >
                               Request hold release
                             </Button>
-                            <Button name="operation" value="requestErasure">
+                            <Button
+                              type="submit"
+                              name="operation"
+                              value="requestErasure"
+                            >
                               Request category erasure after closure
                             </Button>
                             {item.approvalId && (
-                              <Button name="operation" value="applyRetention">
+                              <Button
+                                type="submit"
+                                name="operation"
+                                value="applyRetention"
+                              >
                                 Apply approved profile decision
                               </Button>
                             )}
@@ -181,31 +205,43 @@ export default async function AdminPrivacy({
                               aria-label="Corrected display name"
                               maxLength={100}
                             />
-                            <Button name="operation" value="correct">
+                            <Button
+                              type="submit"
+                              name="operation"
+                              value="correct"
+                            >
                               Apply correction
                             </Button>
                           </>
                         )}
                       {item.status === "reviewed" &&
                         item.kind === "Consent withdrawal" && (
-                          <Button name="operation" value="withdraw">
+                          <Button
+                            type="submit"
+                            name="operation"
+                            value="withdraw"
+                          >
                             Withdraw selected consent
                           </Button>
                         )}
                       {item.status === "reviewed" &&
                         item.kind === "Grievance" && (
-                          <Button name="operation" value="resolve">
+                          <Button
+                            type="submit"
+                            name="operation"
+                            value="resolve"
+                          >
                             Resolve with recorded response
                           </Button>
                         )}
                       {["Access", "Export"].includes(item.kind) && (
-                        <Button name="operation" value="prepare">
+                        <Button type="submit" name="operation" value="prepare">
                           Authorize profile download
                         </Button>
                       )}
                     </>
                   ) : (
-                    <Button name="operation" value="triage">
+                    <Button type="submit" name="operation" value="triage">
                       Record triage
                     </Button>
                   )}
