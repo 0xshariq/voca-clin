@@ -1,6 +1,7 @@
 import { SignIn, SignUp } from "@clerk/nextjs";
 import Link from "next/link";
 import { Suspense } from "react";
+import { LegalLinks } from "@/components/public/legal-links";
 import { AppBrand } from "@/components/shell/app-brand";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
@@ -175,7 +176,7 @@ export function ClerkAccessPage({ mode }: ClerkAccessPageProps) {
               </p>
             ) : null}
           </CardContent>
-          <CardFooter className="clerk-access-footer">
+          <CardFooter className="clerk-access-footer flex-col gap-3">
             {isStaff ? (
               <Link href="/">Return to VocaClin</Link>
             ) : (
@@ -185,6 +186,7 @@ export function ClerkAccessPage({ mode }: ClerkAccessPageProps) {
                   : "VocaClin team member? Staff sign-in"}
               </Link>
             )}
+            {isSignUp && <LegalLinks />}
           </CardFooter>
         </Card>
       </section>

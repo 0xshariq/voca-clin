@@ -34,3 +34,5 @@ Phase 15 includes the 16 planned paths and the final workflow follow-up. See the
 The [Phase 15 acceptance checklist](docs/phase-15-acceptance.md) covers local role testing, draft review, recovery and external gates. Current implementation status is in [scope §27](scope.md#27-phase-completion-record).
 
 The [local maintenance guide](src/worker/README.md) documents the Release 1 worker commands. Practice drafts use the existing examination workspace and profile retention uses the privacy queue and Approval Center.
+
+The [Phase 16 public website](docs/decisions/phase-16-public-website.md) adds informational routes and improves shared public navigation. The approved amendment uses repository-managed content.

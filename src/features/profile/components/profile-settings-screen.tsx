@@ -9,6 +9,7 @@ import {
   Settings2,
   Target,
 } from "lucide-react";
+import { LegalLinks } from "@/components/public/legal-links";
 import { AppBrand } from "@/components/shell/app-brand";
 import {
   Field,
@@ -459,8 +460,9 @@ export function ProfileSettingsScreen({
               </Card>
             </section>
 
-            <footer className="mt-8 flex items-center justify-between border-t border-border pt-4 text-xs text-muted-foreground">
+            <footer className="mt-8 flex flex-wrap items-center justify-between gap-3 border-t border-border pt-4 text-xs text-muted-foreground">
               <span>VocaClin · Learner account</span>
+              <LegalLinks />
               <a
                 className="inline-flex items-center gap-1 hover:text-brand-teal"
                 href="/"

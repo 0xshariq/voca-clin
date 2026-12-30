@@ -76,3 +76,9 @@ The closure checks cover staff redirects, transactional bootstrap, scoped partic
 The owner bootstrap regression uses a synthetic .env.local and mocked Clerk and MongoDB boundaries. Verify address normalization, process precedence and production isolation without provisioning an account.
 
 The privacy and settings form regression checks the rendered submit controls and the selected recovery decision.
+
+Phase 16 coverage checks the public route directory, existing enquiry links, mobile navigation, the article reader, unknown slugs, legal indexing and sitemap isolation. Public content checks use the same five browser projects as the application shell.
+
+The 30 December 2026 run passed all 15 Phase 16 cases. The desktop WebKit learner redirect passed on the full single-worker project rerun after two failures. See the [verification record](../docs/decisions/phase-16-public-website.md#verification).
+
+All 125 browser tests passed on 30 December 2026. The Version 1.0 draft checks in tests/e2e/phase16-public-website.spec.ts cover both documents, 34 section destinations, keyboard navigation, return links, mobile width, draft notices, the open effective date, the support email, noindex and registration links outside the form. Signed-in account verification requires local test accounts.
