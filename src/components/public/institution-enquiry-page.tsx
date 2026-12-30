@@ -55,8 +55,8 @@ function EnquiryFooter() {
         <span>© VocaClin</span>
         <nav aria-label="Legal and contact links">
           <Link href="/contact">Contact us</Link>
-          <Link href="/privacy">Privacy notice</Link>
-          <Link href="/terms">Terms of use</Link>
+          <Link href="/privacy">Privacy Policy</Link>
+          <Link href="/terms">Terms of Service</Link>
         </nav>
       </div>
     </footer>
@@ -240,7 +240,7 @@ export function InstitutionEnquiryPage({ status }: { status?: string }) {
                           target="_blank"
                           rel="noopener noreferrer"
                         >
-                          Privacy notice
+                          Privacy Policy
                         </Link>
                         .
                       </FieldLabel>

@@ -45,8 +45,8 @@ export function WebsiteFooter() {
           <h3>Resources</h3>
           <Link href="/faq">FAQs</Link>
           <Link href="/discovery/search">Search learning resources</Link>
-          <Link href="/privacy">Privacy notice</Link>
-          <Link href="/terms">Terms of use</Link>
+          <Link href="/privacy">Privacy Policy</Link>
+          <Link href="/terms">Terms of Service</Link>
         </div>
       </div>
       <div className="site-container public-footer-bottom">

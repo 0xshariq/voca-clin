@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
+import { LegalLinks } from "@/components/public/legal-links";
 import { Textarea } from "@/components/ui/textarea";
 import { Button } from "@/components/vocaclin/button";
 import { LearnerLearningShell } from "@/features/learning/components/learner-learning-shell";
@@ -49,6 +50,7 @@ async function PrivacyPage({
         <Link href="/learn/settings" className="underline">
           View and correct your profile
         </Link>
+        <LegalLinks />
         <p>
           Sign in again within five minutes of sending a request or downloading
           a personal data export. Account closure and erasure require review.

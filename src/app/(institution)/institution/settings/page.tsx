@@ -1,6 +1,7 @@
 import { ObjectId } from "mongodb";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
+import { LegalLinks } from "@/components/public/legal-links";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/vocaclin/button";
 import { InstitutionShell } from "@/components/vocaclin/institution-shell";
@@ -148,6 +149,7 @@ async function InstitutionSettings({
               </section>
             ),
           )}
+        <LegalLinks />
       </main>
     </InstitutionShell>
   );
