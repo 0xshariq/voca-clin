@@ -30,7 +30,9 @@ export function WebsiteFooter() {
         <div className="footer-link-group">
           <h3>Institutions</h3>
           <Link href="/institutions/enquiry">Make an enquiry</Link>
-          <Link href="/sign-in">Institution sign in</Link>
+          <Link href="/sign-in?redirect_url=%2Finstitution">
+            Institution sign in
+          </Link>
           <Link href="/partners">Clients and partners</Link>
           <Link href="/testimonials">Testimonials</Link>
         </div>
