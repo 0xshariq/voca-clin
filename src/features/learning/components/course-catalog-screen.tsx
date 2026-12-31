@@ -73,6 +73,7 @@ export function CourseCatalogScreen({
               </CardHeader>
               <CardContent>
                 <Button
+                  nativeButton={false}
                   render={
                     <a
                       href={`/learn/courses/${encodeURIComponent(curriculum.id)}?version=${curriculum.version}`}

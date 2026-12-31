@@ -463,9 +463,12 @@ it("atomically limits independent learner buckets across clients and recovers be
     const other = peer.db(test.databaseName);
     const start = `start:${learner}`;
     const author = `author:${learner}`;
+    // Seed from the database clock so the skew case is independent of host time.
+    const { localTime } = await db.command({ hello: 1 });
+    const ahead = new Date(localTime.getTime() + 5_000);
     await buckets.insertMany([
-      { _id: start, recent: Array(29).fill(new Date()) },
-      { _id: author, recent: Array(59).fill(new Date()) },
+      { _id: start, recent: Array(29).fill(ahead) },
+      { _id: author, recent: Array(59).fill(ahead) },
     ]);
     for (const category of ["start", "author"] as const) {
       const replies = await Promise.all(

@@ -2,6 +2,7 @@ import { currentUser } from "@clerk/nextjs/server";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { connection } from "next/server";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/vocaclin/badge";
 import { Button } from "@/components/vocaclin/button";
@@ -88,6 +89,7 @@ function RoleLegend() {
 export default async function OrganizationMembersPage({
   searchParams,
 }: PageProps<"/institution/members">) {
+  await connection();
   const user = await currentUser();
   if (!user) redirect("/sign-in?redirect_url=%2Finstitution%2Fmembers");
   const actor = await resolveAuthenticatedActor(

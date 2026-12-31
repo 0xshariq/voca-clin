@@ -23,6 +23,8 @@ import {
 } from "@/server/modules/governance";
 import { ReviewerQualificationMongoRepository } from "@/server/modules/governance/infrastructure/persistence/mongodb/reviewer-qualification-mongo-repository";
 export const metadata = { title: "Reviewer qualifications | VocaClin" };
+export const instant = false;
+
 export default async function ReviewerPage(
   props: PageProps<"/admin/content/reviewers">,
 ) {

@@ -69,11 +69,9 @@ export async function retryAfter(
     );
   if (!bucket) throw new Error("Rate check unavailable");
   if (bucket.allowed) return 0;
-  return Math.max(
-    1,
-    Math.ceil(
-      (bucket.recent[0].getTime() + 2 * windowMs - bucket.expiresAt.getTime()) /
-        1000,
-    ),
-  );
+  // Older buckets may contain timestamps from a client clock ahead of MongoDB.
+  // A rejected request should never advertise more than one full window.
+  const remainingMs =
+    bucket.recent[0].getTime() + 2 * windowMs - bucket.expiresAt.getTime();
+  return Math.max(1, Math.ceil(Math.min(windowMs, remainingMs) / 1000));
 }

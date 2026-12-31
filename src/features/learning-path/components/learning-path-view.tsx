@@ -147,6 +147,7 @@ export function LearningPathView({
                         {explainLearningRecommendation(recommendation)}
                       </p>
                       <Button
+                        nativeButton={false}
                         render={
                           <a href={href}>
                             Open lesson

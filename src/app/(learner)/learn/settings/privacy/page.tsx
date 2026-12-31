@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { connection } from "next/server";
 import { Suspense } from "react";
 import { LegalLinks } from "@/components/public/legal-links";
 import { Textarea } from "@/components/ui/textarea";
@@ -17,6 +18,7 @@ import { resolveAuthenticatedActor } from "@/server/modules/identity-access";
 async function PrivacyPage({
   searchParams,
 }: PageProps<"/learn/settings/privacy">) {
+  await connection();
   const actor = await resolveAuthenticatedActor(
     await getIdentityAccessRuntime(),
   );

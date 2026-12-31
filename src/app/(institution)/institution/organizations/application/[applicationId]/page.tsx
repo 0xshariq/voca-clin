@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
+import { connection } from "next/server";
 import { Suspense } from "react";
 import { Button } from "@/components/vocaclin/button";
 import { OrganizationForm } from "@/features/organizations/components/organization-form";
@@ -13,6 +14,7 @@ async function ApplicationPage({
   params,
   searchParams,
 }: PageProps<"/institution/organizations/application/[applicationId]">) {
+  await connection();
   const actor = await resolveAuthenticatedActor(
     await getIdentityAccessRuntime(),
   );

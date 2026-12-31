@@ -128,6 +128,7 @@ export function CourseLessonScreen({
       >
         {previousLesson ? (
           <Button
+            nativeButton={false}
             render={
               <a
                 href={`/learn/courses/${encodeURIComponent(courseId)}/lessons/${encodeURIComponent(previousLesson.id)}?version=${curriculumVersion}${enrolmentQuery}`}
@@ -142,6 +143,7 @@ export function CourseLessonScreen({
         )}
         {nextLesson ? (
           <Button
+            nativeButton={false}
             render={
               <a
                 href={`/learn/courses/${encodeURIComponent(courseId)}/lessons/${encodeURIComponent(nextLesson.id)}?version=${curriculumVersion}${enrolmentQuery}`}
