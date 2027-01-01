@@ -186,6 +186,7 @@ export function CourseDetailScreen({
                   </div>
                   {canOpenLessons ? (
                     <Button
+                      nativeButton={false}
                       render={
                         <a
                           aria-label={`Open lesson ${lesson.label}`}
@@ -213,6 +214,7 @@ export function CourseDetailScreen({
         <div className="flex flex-wrap items-center gap-4">
           {firstLesson ? (
             <Button
+              nativeButton={false}
               render={
                 <a
                   href={`/learn/courses/${encodeURIComponent(curriculum.id)}/lessons/${encodeURIComponent(firstLesson.id)}?version=${curriculum.version}`}
@@ -251,6 +253,7 @@ export function CourseDetailScreen({
         <div className="flex flex-wrap items-center gap-4">
           {firstLesson ? (
             <Button
+              nativeButton={false}
               render={
                 <a
                   href={`/learn/courses/${encodeURIComponent(curriculum.id)}/lessons/${encodeURIComponent(firstLesson.id)}?version=${curriculum.version}${enrolmentQuery}`}

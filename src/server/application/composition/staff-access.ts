@@ -1,5 +1,6 @@
 import "server-only";
 
+import { connection } from "next/server";
 import { getDatabase } from "@/server/infrastructure/persistence/mongodb";
 import {
   evaluateStaffAccess,
@@ -32,6 +33,8 @@ export async function evaluateCurrentStaffAccess(
   permission: StaffPermissionCode,
   options: Readonly<{ sensitive?: boolean }> = {},
 ): Promise<CurrentStaffContext> {
+  // Session evaluation and MongoDB reads require an incoming request.
+  await connection();
   const database = await getDatabase();
   const [identity, staffRepository, activityRepository] = await Promise.all([
     getIdentityAccessRuntime(),

@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
+import { connection } from "next/server";
 import { LearnerDashboardScreen } from "@/features/dashboard/components/learner-dashboard-screen";
 import { getCurrentLearner } from "@/server/application/auth/current-learner";
 import { getCredentialsRuntime } from "@/server/application/composition/credentials";
@@ -16,6 +17,7 @@ export const metadata: Metadata = {
 export const instant = false;
 
 export default async function LearnerDashboardPage() {
+  await connection();
   const learner = await getCurrentLearner();
   if (!learner) redirect("/sign-in?redirect_url=%2Flearn");
 

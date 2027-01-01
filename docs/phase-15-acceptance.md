@@ -165,3 +165,27 @@ The five-project browser matrix covered 100 public and signed-out cases. The ini
 - All 100 cases passed across the original and targeted runs, with no skips. The browser matrix is public and signed-out coverage. Signed-in owner acceptance, formal approvals and operational launch evidence remain open.
 
 The 12 review areas have implementation changes in this branch. The application enforces the configured notification window, token invalidation, category-specific holds and approved erasure. The wider retention schedule is configurable. Policies requiring legal judgment or an external ledger require authorized review. The restored-ledger checker is a callable consistency check. A full operational restoration, destructive policy run and controlled delivery require the separate authority above.
+
+## Release 1 acceptance continuation · 31 December 2026
+
+Branch phase-acceptance-implementation from 2a43f5f. The owner authorized synthetic fixtures and isolated identity simulation for business tests. A temporary loopback copy uses a separate migrated database and an allowlist of synthetic identities. Its provider supplies session and factor evidence. Real application permission checks, audit and ownership checks remain in use. This setup provides no Clerk MFA or middleware evidence. The deployable source contains no simulation.
+
+The examination rate limiter now caps the advertised retry delay at the configured window when client timestamps run ahead of MongoDB. The atomic admission decision remains in MongoDB. Nine learning and progress links rendered through Button now declare non-native semantics. Authenticated server rendering waits for a request before database and clock access in the institution application, support, privacy, learner dashboard, results, lessons, assignment, membership, staff overview, approvals, reviewer and staff settings surfaces. These changes address the observed prerendering errors after successful writes. No schema changes are required.
+
+### Partial verification · 31 December 2026
+
+The shared staff access boundary waits for the request before session evaluation. Reviewer qualifications uses blocking navigation. The database regression seeds both buckets five seconds ahead of the database clock. The isolated two-client test passed. Cross-tenant assignment rejection and concurrent checkpoint convergence passed on rerun.
+
+On the current branch pnpm lint --reporter=summary passed with 101 informational suggestions. pnpm typecheck, node scripts/check-boundaries.mjs, pnpm test (406 in 96 files), pnpm test:api (9 in four files) and git diff --check passed. The interrupted database, browser and production build runs lack final totals. Earlier results remain historical.
+
+The learning-path anchor exposed a button role and keyboard navigation timed out. Support submission persisted once but confirmation was absent at reload. Sign-in hydration errors recurred. The simulated capacity request failed and the staff matrix remains incomplete. See the local internal-docs/full-system-testing.md register. Real MFA, WebKit, external approvals and unfinished ACC workflows remain open. No release acceptance is claimed.
+
+### Dashboard routing · 31 December 2026
+
+The shared Clerk sign-in fallback uses /sign-in/complete. The server resolves the active identity and existing experience permissions before redirecting. An explicit personal preference opens /learn. An institutional preference with active memberships opens /institution. Otherwise authorized staff open /admin, members open /institution and learners open /learn. Missing identities return to sign-in. The institution footer explicitly requests /institution for representatives who may still be applying. The staff entry retains its /admin fallback and MFA gate. Clerk preserves protected return links. No new grants, persistence or configuration are required. Verification pending under ACC-011, ACC-016 and ACC-017.
+
+The eight dashboard cases in tests/unit/identity-access/sign-in-dashboard.test.ts passed using a mocked experience resolver. The development server returned HTTP 307 to /sign-in for an anonymous request to /sign-in/complete after an initial compilation timeout. A signed-in browser attempt ended with an error before confirming the redirect. Live role-specific sign-in remains open. Lint passed with 101 informational suggestions. Type checking, architecture checks, git diff --check, all 414 unit tests and all 9 API tests passed. The test suites ran sequentially with one worker. No new database or build result is claimed for this change.
+
+### Registration redirect retest · 31 December 2026
+
+FST-030 exposed a missing registration fallback. A new verified learner reached the public homepage. SignUp now uses the same /sign-in/complete fallback as SignIn, retaining Clerk return links and server-side experience authorization. No new data or permissions are required. Verification pending.

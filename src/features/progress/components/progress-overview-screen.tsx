@@ -185,6 +185,7 @@ export function ProgressOverviewScreen({
       {olderCursor && (
         <div className="mt-5">
           <Button
+            nativeButton={false}
             render={
               <a
                 href={`/learn/progress?beforeAt=${encodeURIComponent(olderCursor.occurredAt.toISOString())}&beforeId=${encodeURIComponent(olderCursor.id)}`}

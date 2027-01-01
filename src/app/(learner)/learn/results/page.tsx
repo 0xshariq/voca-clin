@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { connection } from "next/server";
 import { Badge } from "@/components/vocaclin/badge";
 import { buttonVariants } from "@/components/vocaclin/button";
 import {
@@ -40,6 +41,7 @@ const attemptStatusLabel: Record<string, string> = {
 };
 
 export default async function LearnerResultsPage() {
+  await connection();
   const learner = await getCurrentLearner();
   if (!learner)
     redirect(`/sign-in?redirect_url=${encodeURIComponent("/learn/results")}`);

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { connection } from "next/server";
 import { Badge } from "@/components/vocaclin/badge";
 import { Button } from "@/components/vocaclin/button";
 import { Input } from "@/components/vocaclin/input";
@@ -125,6 +126,7 @@ function ResourceField({
 export default async function AssignmentsPage({
   searchParams,
 }: PageProps<"/institution/assignments">) {
+  await connection();
   const params = await searchParams;
   const { membership, organization, organizationId, runtime } =
     await loadInstitutionMembership({

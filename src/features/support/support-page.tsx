@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { connection } from "next/server";
 import { Suspense } from "react";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -35,6 +36,7 @@ export function supportPage(
     );
   };
   async function SupportContent({ searchParams }: Props) {
+    await connection();
     const params = await searchParams;
     const restricted = scope === "account";
     const org = scope === "institution" ? params.organizationId : "";

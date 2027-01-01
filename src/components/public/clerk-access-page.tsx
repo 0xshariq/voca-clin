@@ -156,13 +156,14 @@ export function ClerkAccessPage({ mode }: ClerkAccessPageProps) {
               {isSignUp ? (
                 <SignUp
                   appearance={appearance}
+                  fallbackRedirectUrl="/sign-in/complete"
                   routing="hash"
                   signInUrl="/sign-in"
                 />
               ) : (
                 <SignIn
                   appearance={appearance}
-                  fallbackRedirectUrl={isStaff ? "/admin" : undefined}
+                  fallbackRedirectUrl={isStaff ? "/admin" : "/sign-in/complete"}
                   routing="hash"
                   signUpUrl={isStaff ? undefined : "/sign-up"}
                 />

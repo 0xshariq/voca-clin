@@ -65,5 +65,12 @@ export async function currentExperience() {
         : remembered?.experience === "institution" && choices.length
           ? "/institution"
           : "/learn";
-  return { userId, preferences, choices, authorizedStaff, destination };
+  return {
+    userId,
+    preferences,
+    choices,
+    authorizedStaff,
+    destination,
+    rememberedExperience: remembered?.experience,
+  };
 }

@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
+import { connection } from "next/server";
 import { CourseLessonScreen } from "@/features/learning/components/learning-activity-screens";
 import { getCurrentLearner } from "@/server/application/auth/current-learner";
 import { getLearningDeliveryRuntime } from "@/server/application/composition/learning-delivery";
@@ -17,6 +18,7 @@ export default async function LearnerCourseLessonPage({
   params,
   searchParams,
 }: PageProps<"/learn/courses/[courseId]/lessons/[lessonId]">) {
+  await connection();
   const [{ courseId, lessonId }, query] = await Promise.all([
     params,
     searchParams,

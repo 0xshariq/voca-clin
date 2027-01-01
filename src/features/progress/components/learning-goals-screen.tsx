@@ -341,6 +341,7 @@ export function LearningGoalsScreen({
                         />
                       )}
                     <Button
+                      nativeButton={false}
                       render={
                         <a
                           href={`/learn/learning-path?goalId=${encodeURIComponent(goal.id)}`}
